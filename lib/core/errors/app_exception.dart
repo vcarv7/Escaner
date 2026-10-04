@@ -5,11 +5,54 @@ class AppException implements Exception {
   final String message;
   final int? statusCode;
 
+  /// Detalle que devolvió el backend (ej. `detail` de DRF/SimpleJWT).
+  ///
+  /// Se conserva sin mostrar al operador: sirve para distinguir un 401 por
+  /// credenciales inválidas de un 401 espurio (proxy con la app caída, página
+  /// HTML de mantenimiento). Sin esto todo 401 terminaba en
+  /// "Usuario o contraseña incorrectos" y culpaba al operador de un fallo del
+  /// servidor.
+  final String? backendDetail;
+
   const AppException({
     required this.type,
     required this.message,
     this.statusCode,
+    this.backendDetail,
   });
+
+  /// Extrae un detalle legible del cuerpo de la respuesta.
+  ///
+  /// DRF/SimpleJWT devuelven `{"detail": "..."}`; los errores de validación
+  /// usan `non_field_errors` o claves por campo. Un proxy caído devuelve HTML
+  /// como `String`: se trunca para no guardar páginas enteras.
+  static String? extractDetail(dynamic data) {
+    if (data == null) return null;
+    if (data is Map) {
+      final detail = data['detail'];
+      if (detail is String && detail.trim().isNotEmpty) {
+        return detail.trim();
+      }
+      final nonFieldErrors = data['non_field_errors'];
+      if (nonFieldErrors is List && nonFieldErrors.isNotEmpty) {
+        final joined = nonFieldErrors.map((e) => e.toString()).join(' ').trim();
+        if (joined.isNotEmpty) return joined;
+      }
+      for (final key in ['message', 'error', 'msg']) {
+        final value = data[key];
+        if (value is String && value.trim().isNotEmpty) {
+          return value.trim();
+        }
+      }
+      return null;
+    }
+    if (data is String) {
+      final trimmed = data.trim();
+      if (trimmed.isEmpty) return null;
+      return trimmed.length > 300 ? trimmed.substring(0, 300) : trimmed;
+    }
+    return null;
+  }
 
   factory AppException.fromDioException(DioException e) {
     switch (e.type) {
@@ -33,7 +76,10 @@ class AppException implements Exception {
       case DioExceptionType.badResponse:
         final statusCode = e.response?.statusCode;
         if (statusCode != null) {
-          return AppException.fromStatusCode(statusCode);
+          return AppException.fromStatusCode(
+            statusCode,
+            backendDetail: AppException.extractDetail(e.response?.data),
+          );
         }
         return AppException(
           type: AppErrorType.unknown,
@@ -57,55 +103,63 @@ class AppException implements Exception {
     }
   }
 
-  factory AppException.fromStatusCode(int statusCode) {
+  factory AppException.fromStatusCode(int statusCode, {String? backendDetail}) {
     switch (statusCode) {
       case >= 500:
         return AppException(
           type: AppErrorType.serverError,
           message: 'Error del servidor. Intenta más tarde.',
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 401:
         return AppException(
           type: AppErrorType.unauthorized,
           message: 'Sesión expirada. Inicia sesión nuevamente.',
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 403:
         return AppException(
           type: AppErrorType.forbidden,
           message: 'Acceso denegado.',
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 404:
         return AppException(
           type: AppErrorType.notFound,
           message: 'Recurso no encontrado.',
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 408:
         return AppException(
           type: AppErrorType.timeout,
           message: 'Tiempo de espera de la petición agotado.',
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 429:
         return AppException(
           type: AppErrorType.tooManyRequests,
           message: 'Demasiadas peticiones. Espera un momento e intenta de nuevo.',
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case >= 400:
         return AppException(
           type: AppErrorType.clientError,
           message: 'Error en la petición ($statusCode).',
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       default:
         return AppException(
           type: AppErrorType.unknown,
           message: 'Error inesperado.',
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
     }
   }
@@ -126,7 +180,7 @@ class AppException implements Exception {
 
   @override
   String toString() {
-    return 'AppException(type: ${type.name}, message: $message, statusCode: $statusCode)';
+    return 'AppException(type: ${type.name}, message: $message, statusCode: $statusCode, backendDetail: $backendDetail)';
   }
 }
 

@@ -183,11 +183,27 @@ test('éxito: guarda tokens, setea autenticado', () async {
         expect(result.error, contains('Credenciales inválidas'));
       });
 
-      test('401 con statusCode se reporta como credenciales incorrectas', () async {
-        // El test anterior lanza la excepción SIN statusCode, así que nunca
-        // entra por la rama del 401. Esta es la rama que convierte cualquier 401
-        // en "contraseña incorrecta", y la que hace que un 401 emitido por un
-        // proxy con la aplicación caída culpe al operador.
+      test('401 con detail de credenciales inválidas se reporta como incorrectas', () async {
+        // SimpleJWT responde 401 con {"detail": "No active account found..."}.
+        // Solo en ese caso se culpa al operador.
+        when(mockAuthApi.login('user', 'mala', cancelToken: anyNamed('cancelToken')))
+            .thenThrow(AppException(
+          type: AppErrorType.unauthorized,
+          message: 'Sesión expirada. Inicia sesión nuevamente.',
+          statusCode: 401,
+          backendDetail: 'No active account found with the given credentials',
+        ));
+
+        final result = await authProvider.login('user', 'mala');
+
+        expect(result.success, isFalse);
+        expect(result.error, 'Usuario o contraseña incorrectos');
+      });
+
+      test('401 SIN detail NO culpa al operador: es error del servidor', () async {
+        // Un 401 emitido por un proxy con la aplicación caída llega sin el
+        // detail de SimpleJWT. Antes culpaba al operador; ahora debe dar
+        // error del servidor aunque las credenciales sean correctas.
         when(mockAuthApi.login('user', 'correcta', cancelToken: anyNamed('cancelToken')))
             .thenThrow(AppException(
           type: AppErrorType.unauthorized,
@@ -198,7 +214,77 @@ test('éxito: guarda tokens, setea autenticado', () async {
         final result = await authProvider.login('user', 'correcta');
 
         expect(result.success, isFalse);
+        expect(result.error, contains('servidor'));
+        expect(result.error, isNot(contains('incorrectos')));
+      });
+
+      test('401 con HTML de proxy se reporta como error del servidor', () async {
+        when(mockAuthApi.login('user', 'correcta', cancelToken: anyNamed('cancelToken')))
+            .thenThrow(AppException(
+          type: AppErrorType.unauthorized,
+          message: 'Sesión expirada. Inicia sesión nuevamente.',
+          statusCode: 401,
+          backendDetail: '<html><body>Proxy Error: upstream down</body></html>',
+        ));
+
+        final result = await authProvider.login('user', 'correcta');
+
+        expect(result.success, isFalse);
+        expect(result.error, contains('servidor'));
+        expect(result.error, isNot(contains('incorrectos')));
+      });
+
+      test('401 con detail desconocido se reporta como error del servidor', () async {
+        when(mockAuthApi.login('user', 'correcta', cancelToken: anyNamed('cancelToken')))
+            .thenThrow(AppException(
+          type: AppErrorType.unauthorized,
+          message: 'Sesión expirada. Inicia sesión nuevamente.',
+          statusCode: 401,
+          backendDetail: 'Authentication credentials were not provided.',
+        ));
+
+        final result = await authProvider.login('user', 'correcta');
+
+        expect(result.success, isFalse);
+        expect(result.error, contains('servidor'));
+        expect(result.error, isNot(contains('incorrectos')));
+      });
+
+      test('Dio 401 crudo con detail de credenciales se reporta como incorrectas', () async {
+        when(mockAuthApi.login('user', 'mala', cancelToken: anyNamed('cancelToken')))
+            .thenThrow(DioException(
+          requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
+            statusCode: 401,
+            data: {'detail': 'No active account found with the given credentials'},
+          ),
+        ));
+
+        final result = await authProvider.login('user', 'mala');
+
+        expect(result.success, isFalse);
         expect(result.error, 'Usuario o contraseña incorrectos');
+      });
+
+      test('Dio 401 crudo sin detail se reporta como error del servidor', () async {
+        when(mockAuthApi.login('user', 'correcta', cancelToken: anyNamed('cancelToken')))
+            .thenThrow(DioException(
+          requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
+            statusCode: 401,
+            data: '<html>Bad Gateway</html>',
+          ),
+        ));
+
+        final result = await authProvider.login('user', 'correcta');
+
+        expect(result.success, isFalse);
+        expect(result.error, contains('servidor'));
+        expect(result.error, isNot(contains('incorrectos')));
       });
 
       test('un error de conexión NO se reporta como credenciales incorrectas', () async {

@@ -82,7 +82,20 @@ class AuthApiDatasource {
     }
 
     if (response.statusCode == 200) {
-      final tokens = AuthTokens.fromJson(response.data as Map<String, dynamic>);
+      final AuthTokens tokens;
+      try {
+        tokens = AuthTokens.fromJson(response.data as Map<String, dynamic>);
+      } catch (_) {
+        // Un 200 con cuerpo inesperado (ej. HTML de un proxy con la app
+        // caída) no es un login válido: es un fallo del servidor, no del
+        // operador. Sin esto reventaba con TypeError y llegaba como
+        // "Error: type 'String' is not a subtype...".
+        throw AppException(
+          type: AppErrorType.serverError,
+          message: 'Error del servidor. Intenta más tarde.',
+          statusCode: response.statusCode,
+        );
+      }
       await _tokenStorage.saveTokens(
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken,
@@ -92,7 +105,10 @@ class AuthApiDatasource {
       );
       return tokens;
     }
-    throw AppException.fromStatusCode(response.statusCode!);
+    throw AppException.fromStatusCode(
+      response.statusCode!,
+      backendDetail: AppException.extractDetail(response.data),
+    );
   }
 
   /// Comprueba que el servidor esté alcanzable y, de paso, recoge el token CSRF.
@@ -176,7 +192,16 @@ class AuthApiDatasource {
     }
 
     if (response.statusCode == 200) {
-      final tokens = AuthTokens.fromJson(response.data as Map<String, dynamic>);
+      final AuthTokens tokens;
+      try {
+        tokens = AuthTokens.fromJson(response.data as Map<String, dynamic>);
+      } catch (_) {
+        throw AppException(
+          type: AppErrorType.serverError,
+          message: 'Error del servidor. Intenta más tarde.',
+          statusCode: response.statusCode,
+        );
+      }
       await _tokenStorage.saveTokens(
         accessToken: tokens.accessToken,
         // Si el servidor no rota el refresh, la respuesta no lo trae: conservar
@@ -189,7 +214,10 @@ class AuthApiDatasource {
       return tokens;
     }
     await _tokenStorage.clear();
-    throw AppException.fromStatusCode(response.statusCode!);
+    throw AppException.fromStatusCode(
+      response.statusCode!,
+      backendDetail: AppException.extractDetail(response.data),
+    );
   }
 
   Future<bool> verifyToken(String accessToken) async {

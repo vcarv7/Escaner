@@ -155,6 +155,51 @@ class AuthProvider extends ChangeNotifier {
       e is AppException &&
       (e.type == AppErrorType.unauthorized || e.type == AppErrorType.forbidden);
 
+  /// Un 401 en el login SOLO significa "credenciales malas" si el backend lo
+  /// dice con su `detail` (SimpleJWT: "No active account found with the given
+  /// credentials").
+  ///
+  /// Sin detalle, o con HTML de un proxy / página de mantenimiento, es un fallo
+  /// del servidor o de la red: culpar al operador con "contraseña incorrecta"
+  /// lo manda a reintentar algo que no puede corregir.
+  static bool _isInvalidCredentials(AppException e) {
+    if (e.statusCode != 401) return false;
+    final detail = e.backendDetail?.toLowerCase() ?? '';
+    if (detail.isEmpty) return false;
+    const markers = [
+      'no active account',
+      'given credentials',
+      'invalid credentials',
+      'invalid username',
+      'invalid password',
+      'bad credentials',
+      'wrong password',
+      'wrong credentials',
+      'incorrect password',
+      'incorrect credentials',
+      'authentication failed',
+      'unable to log in',
+      'no se encontr',
+      'cuenta activa',
+      'credenciales',
+      'incorrecto',
+      'incorrecta',
+      'incorrectos',
+      'ncorrectas',
+      'inválid',
+      'invalid',
+      'contraseña',
+    ];
+    return markers.any(detail.contains);
+  }
+
+  /// Mensaje para un 401 de login que NO es por credenciales: nunca se culpa
+  /// al operador. Sea HTML de proxy, detail desconocido o respuesta vacía,
+  /// es un fallo del lado del servidor/red.
+  static String _serverErrorForAmbiguous401() {
+    return 'Error del servidor. Intenta más tarde.';
+  }
+
   Future<LoginResult> login(String username, String password, {CancelToken? cancelToken}) async {
     if (username.trim().isEmpty || password.trim().isEmpty) {
       notifyListeners();
@@ -177,12 +222,18 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return const LoginResult.success();
     } on AppException catch (e) {
-      // En el login un 401 no es "sesión expirada": son credenciales malas.
-      // El mensaje genérico de sesión expirada hace pensar al operador que
-      // su sesión se cayó y lo manda a reiniciar algo que no se cayó.
-      final error = e.statusCode == 401
-          ? 'Usuario o contraseña incorrectos'
-          : _mapError(e);
+      // En el login un 401 solo son credenciales malas si el backend lo
+      // confirma con su `detail`. Un 401 sin detail (proxy con la app caída,
+      // HTML de mantenimiento) es error del servidor: culpar al operador lo
+      // manda a corregir algo que no está en sus manos.
+      final String error;
+      if (e.statusCode == 401) {
+        error = _isInvalidCredentials(e)
+            ? 'Usuario o contraseña incorrectos'
+            : _serverErrorForAmbiguous401();
+      } else {
+        error = _mapError(e);
+      }
       _isAuthenticated = false;
       _username = null;
       _isLoading = false;
@@ -207,7 +258,16 @@ class AuthProvider extends ChangeNotifier {
         return const LoginResult.cancelled();
       }
       final appEx = AppException.fromDioException(e);
-      final error = _mapError(appEx);
+      // Misma regla que en AppException: un 401 crudo solo culpa al operador
+      // si trae detail de credenciales inválidas.
+      final String error;
+      if (appEx.statusCode == 401) {
+        error = _isInvalidCredentials(appEx)
+            ? 'Usuario o contraseña incorrectos'
+            : _serverErrorForAmbiguous401();
+      } else {
+        error = _mapError(appEx);
+      }
       _isAuthenticated = false;
       _username = null;
       _isLoading = false;
