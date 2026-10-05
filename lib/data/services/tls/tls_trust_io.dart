@@ -55,7 +55,7 @@ Future<void> initPlatformTls() async {
 ///
 /// El socket se abre contra [_addressOverride] pero `SecureSocket.secure` recibe
 /// `url.host` como nombre a verificar: BoringSSL valida el certificado contra
-/// `alimentacion-preview.din.uci.cu` y no contra `10.11.2.55`.
+/// el hostname de `baseUrl` y no contra la IP del gateway.
 ///
 /// Devuelve `null` si no hay CA, no hay override, o la URL ya es una IP, para
 /// que Dio conserve su adapter por defecto.
