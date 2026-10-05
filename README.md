@@ -1,174 +1,461 @@
-# Escáner de Solapines
+# SIGA — Escáner de Solapines
 
-Aplicación móvil Flutter para el escaneo de Solapines (códigos de barras y QR), diseñada específicamente para la gestión de identificadores de solapines.
+Aplicación móvil Flutter para el control de acceso por solapín (códigos de barras
+y QR) en los comedores de la UCI. Registra quién entró, a qué evento y por qué
+puerta, y exporta la lista a Excel.
 
-## Características
+La aplicación se llama **SIGA**. Ese nombre vive en `AppConstants.appName` y debe
+coincidir con el `android:label` del manifest: hay un test que falla si alguien
+renombra la app en un lado y no en el otro.
 
-- Escaneo de Solapines en tiempo real
-- Gestión de datos mediante archivos CSV
-- Almacenamiento seguro de información
-- Exportación y compartición de resultados
-- Feedback visual y sonoro al escanear
+> **Plataforma objetivo: Android.** La app depende de la CA corporativa de la red
+> interna de la UCI y de una IP fija, y no está configurada para iOS. Ver
+> [Permisos y plataforma](#permisos-y-plataforma).
 
-## Stack Tecnológico
+## Flujo de uso
 
-| Tecnología | Propósito |
-|------------|-----------|
-| Flutter 3.x | Framework UI multiplataforma |
-| Provider | Gestión de estado |
-| mobile_scanner | Escaneo de Solapines |
-| excel_community | Manipulación de archivos Excel/CSV |
-| flutter_secure_storage | Almacenamiento cifrado |
-| audioplayers | Reproducción de sonidos |
-| vibration | Feedback háptico |
+1. **Login** con usuario y contraseña del backend de alimentación. La app intenta
+   recuperar la sesión al arrancar antes de mostrar la pantalla de login.
+2. **Sincronizar Personas** desde Ajustes. Es la única operación que exige sesión
+   porque es la única que habla con el servidor. Descarga la lista completa y la
+   guarda en caché local.
+3. **Seleccionar evento y puerta.** El evento se autoselecciona por la hora actual
+   (desayuno 6-10, almuerzo 11-15, comida 18-22); la puerta se pide la primera vez
+   y queda recordada.
+4. **Escanear** con la cámara o **ingresar el código manualmente** (botón `+`).
+   Ambos caminos comparten exactamente la misma validación.
+5. **Recibir feedback**: visual (overlay), sonoro o háptico según la configuración.
+6. **Filtrar y exportar** a Excel desde el menú lateral.
 
-## Estructura del Proyecto
+El escaneo **no funciona sin la lista de Personas sincronizada**. Con la lista
+vacía, cualquier solapín se interpretaría como "Usuario Inactivo", así que la app
+bloquea la cámara y el ingreso manual en lugar de dejar que el operador registre
+decisiones de acceso equivocadas.
 
-```
-lib/
-├── main.dart                 # Punto de entrada
-├── app.dart                  # Configuración global
-├── core/                     # Configuración compartida
-│   ├── constants/            # Constantes de la aplicación
-│   ├── theme/               # Tema y estilos
-│   └── utils/               # Utilidades generales
-├── data/                     # Capa de datos
-│   ├── datasources/         # Fuentes de datos (Local + CSV)
-│   ├── models/              # Modelos de datos
-│   └── repositories/        # Implementación de repositorios
-├── domain/                   # Capa de dominio
-│   ├── entities/           # Entidades del negocio
-│   └── repositories/        # Interfaces de repositorios
-├── presentation/            # Capa de presentación
-│   ├── pages/              # Pantallas
-│   ├── widgets/            # Widgets reutilizables
-│   └── providers/          # Providers de estado
-```
+## Requisitos previos
 
-## Requisitos Previos
-
-- Flutter SDK 3.x o superior
-- Dart 3.x o superior
-- Android SDK (para Android)
-- Xcode (para iOS)
+- Flutter SDK con Dart `^3.10.7`
+- Android SDK (Android es la plataforma soportada)
+- JDK 17 en el PATH (lo exige `kotlinOptions.jvmTarget`)
+- Acceso a la red corporativa de la UCI para hablar con el backend
 
 ## Instalación
 
-1. Clonar el repositorio:
-   ```bash
-   git clone <url-repositorio>
-   cd escaner_1
-   ```
-
-2. Instalar dependencias:
-   ```bash
-   flutter pub get
-   ```
-
-3. Ejecutar la aplicación:
-   ```bash
-   flutter run
-   ```
-
-## Comandos de Desarrollo
-
 ```bash
-# Ejecutar app en modo desarrollo
-flutter run
-
-# Analizar código (lint)
-flutter analyze
-
-# Build debug APK
-flutter build apk --debug
-
-# Build release APK
-flutter build apk --release
-
-# Actualizar dependencias
+git clone <url-repositorio>
+cd escaner_1
 flutter pub get
-
-# Generar icons de app
-flutter pub run flutter_launcher_icons
+flutter run
 ```
 
-## Versionado
+## Configuración del entorno
 
-El número de versión se define en `pubspec.yaml` con el formato `x.y.z+build`
-(por ejemplo `version: 0.8.5+1`). El sufijo `+N` es el `versionCode` que exige
-Play Store: debe incrementarse en cada release, si no el upload es rechazado.
+Todo lo que apunta a un servidor vive en **un solo archivo**:
+`lib/core/constants/api_constants.dart`.
+
+```dart
+static const String baseUrl = 'https://alimentacion-preview.din.uci.cu/';
+static const String previewAddress = '10.11.2.55';
+```
+
+### Por qué hay un hostname y una IP separados
+
+El DNS de la red corporativa **no resuelve** los hosts internos, así que la app
+se conecta contra la IP. Pero el certificado lo emite una CA corporativa que solo
+puede avalar el *hostname* `alimentacion-preview.din.uci.cu`.
+
+La solución es separar las dos cosas:
+
+- `baseUrl` (hostname) es contra lo que se valida el certificado.
+- `previewAddress` (IP) se aplica en `main.dart` vía `setPlatformAddress()` antes
+  de arrancar la app.
+
+El certificado tiene `NameConstraints`: no abre un boquete, solo puede avalar ese
+host y esa IP, nunca otro sitio.
+
+### Certificados
+
+El mismo certificado está en dos formatos porque Flutter los consume en capas
+distintas:
+
+| Ruta | Consumidor |
+|------|-----------|
+| `assets/certs/ca_corporativa.pem` | El `HttpClientAdapter` de Dart (BoringSSL) en `lib/data/services/tls/` |
+| `android/app/src/main/res/raw/ca_corporativa.crt` | Android, vía `network_security_config.xml` |
+
+En Android el `network-security-config` usa `<base-config>` y **no**
+`<domain-config>`: el matching de `<domain>` es por hostname y no matchea IPs
+literales, así que un `<domain-config>` con la IP nunca cargaba el certificado y el
+handshake moría con `unable to get local issuer certificate`.
+
+`lib/data/services/tls/` tiene tres archivos porque el proyecto es multiplataforma
+y el API de TLS existe solo en IO:
+
+- `tls_trust.dart` — exporta condicionalmente según la plataforma.
+- `tls_trust_io.dart` — implementación real (Android/iOS).
+- `tls_trust_stub.dart` — no-op para web, donde el adapter es `null`.
+
+### Timeouts y reintentos
+
+| Parámetro | Valor | Motivo |
+|-----------|-------|--------|
+| `connectTimeout` | 60 s | El endpoint de personas tarda por el peso de las fotos |
+| `receiveTimeout` | 90 s | Ídem |
+| `sendTimeout` | 30 s | Requests de lectura |
+| `defaultPageSize` | 50 | Bajó de 200: con fotos la respuesta pasa de cientos de KB a varios MB y el backend tarda tanto que la petición moría por timeout. El backend rechaza `page_size > 200` con HTTP 400. |
+| `personasSyncConcurrency` | 6 | Mantiene el servidor holgado |
+
+El `_RetryInterceptor` reintenta **solo errores 5xx**, hasta 2 veces con backoff
+exponencial (1 s, 2 s). Nunca reintenta timeouts: un `receiveTimeout` de 90 s
+reintentado dos veces son casi tres minutos para terminar mostrando el mismo
+error, y el operador ve la app "colgada" sin saber si crasheó.
+
+## Autenticación
+
+| Endpoint | Uso |
+|----------|-----|
+| `POST /api/v1/auth/token/` | Login |
+| `POST /api/v1/auth/token/refresh/` | Renovación de access token |
+| `POST /api/v1/auth/token/verify/` | Validación de token vigente |
+
+- Al arrancar, `AuthProvider` intenta **auto-login**: verifica el token
+  guardado y, si falla, intenta el refresh. Solo si ambos caen va al login.
+- La sesión **no es persistente**: se guarda el `username` (para no escribirlo en
+  cada arranque) y los tokens, no una promesa de sesión.
+- El `AuthInterceptor` adjunta el token y el CSRF, y ante un 401 no recuperable
+  limpia los tokens y dispara `SessionEvents.onExpired` para que el estado en
+  memoria de la UI siga al almacenamiento.
+- Cerrar sesión limpia los tokens **y aísla la lista local de Personas**: los
+  datos de un operador no se mezclan con los del siguiente.
+
+### Un 401 en el login no siempre son credenciales malas
+
+Solo se muestra "Usuario o contraseña incorrectos" si el backend confirma el motivo
+en su campo `detail` (SimpleJWT: *"No active account found with the given
+credentials"*). Sin `detail`, o con HTML de un proxy o de una página de
+mantenimiento, el mensaje es **"Error del servidor. Intenta más tarde."**
+
+La diferencia importa: culpar al operador con "contraseña incorrecta" lo manda a
+reintentar algo que no puede corregir.
+
+## Sincronización de Personas
+
+`GET /api/v1/base/personas/` devuelve la lista paginada. La sincronización:
+
+- Descarga página a página, **6 en paralelo** tras la primera.
+- Muestra **progreso inline** (página actual, total, recibidos, descartados,
+  elapsed) con botón de cancelar.
+- Cancelar **mantiene la lista anterior**: nunca se pierde un catálogo bueno por
+  un sync interrumpido.
+- Guarda el resultado en caché local junto con los metadatos de última
+  sincronización, para que la app abra con datos sin red.
+- Descarta personas que llegan sin código válido (queda el conteo, que se muestra
+  como informativo).
+
+## Reglas de escaneo
+
+### Validación del código
+
+| Tipo | Regla |
+|------|-------|
+| Solapín | 5 a 15 caracteres, con al menos un dígito |
+| Tarjeta | 5 a 15 caracteres, solo letras |
+
+Ambos casos comparten el mismo mensaje unificado: **"Solapín inválido"**.
+
+### Duplicados
+
+Un registro se considera duplicado por la combinación **código + evento + mismo
+día**. El segundo intento del mismo evento el mismo día se deniega
+(`status: denied`) y se guarda como un `EventoScan` propio con su resultado.
+
+Un escaneo legítimo de **otro evento u otro día** recalcula el estado del
+registro y lo desmarca: los eventos ya registrados nunca se degradan.
+
+### Estados
+
+| Estado | Significado |
+|--------|-------------|
+| `reserved` | La Persona está en la lista y el escaneo pasa |
+| `inactive` | El código no existe en la lista de Personas |
+| `denied` | Segundo intento del mismo evento el mismo día |
+| `notReserved` | La UI lo sabe pintar ("No reservado") pero el flujo actual no lo produce; queda para cuando exista el concepto de reserva |
+
+`persona.categoriaResidente` distingue **Interno** (1) de **Externo** en el
+mensaje al operador.
+
+### Eventos
+
+`Desayuno`, `Almuerzo` y `Comida`, cada uno con variante **Doble**. Se
+autoseleccionan por franja horaria: desayuno 6-10, almuerzo 11-15, comida 18-22.
+Fuera de esas franjas el operador debe elegirlo a mano.
+
+### Puertas
+
+16 puertas en 3 comedores (`domain/entities/puerta.dart`), agrupadas por comedor
+en el selector.
+
+## Datos locales y ciclo de vida
+
+- **Almacenamiento cifrado** vía `flutter_secure_storage`: `encryptedSharedPreferences`
+  en Android, Keychain con `first_unlock` en iOS.
+- Se persisten los escaneos (`scanned_records`) y la papelera (`trash_records`).
+- **Limpieza automática cada hora**: a los **15 días** el registro pasa a la
+  papelera; a los **30 días** se elimina definitivamente. El operador recibe un
+  aviso con lo movido y lo eliminado.
+- La papelera permite restaurar uno por uno, restaurar todo o vaciarla.
+- **Filtros**: fecha única, rango predefinido (hoy, ayer, últimos 7, últimos 30,
+  esta semana, este mes) o rango personalizado; más filtro por evento y por
+  puerta. Orden ascendente o descendente.
+- **Tema claro/oscuro** y **feedback** (ninguno, sonido, vibración) persistidos en
+  `shared_preferences`. El sonido es `assets/sounds/scan_sound.mp3`.
+- Todos los ajustes (tema, feedback, filtros, orden) sobreviven al reinicio.
+
+## Estructura del proyecto
+
+```
+lib/
+├── main.dart                     # Arranque: logger, IP, CA, runApp
+├── app.dart                      # MultiProvider + tema
+├── core/
+│   ├── constants/                # api_constants.dart, app_constants.dart
+│   ├── errors/                   # app_exception.dart
+│   ├── theme/                    # app_theme.dart
+│   └── utils/                    # app_logger, date_utils, validation_utils
+├── data/
+│   ├── datasources/              # auth_api, persona_api
+│   ├── repositories/             # persona_repository_impl.dart
+│   └── services/
+│       ├── api_client.dart       # Dio singleton + interceptores
+│       ├── auth_interceptor.dart
+│       ├── auth_token_storage.dart
+│       ├── session_events.dart
+│       ├── persona_cache_service.dart
+│       ├── storage_service.dart  # Secure storage de escaneos y papelera
+│       ├── excel_service.dart
+│       ├── filter_service.dart
+│       ├── auto_delete_service.dart
+│       └── tls/                  # tls_trust{,_io,_stub}.dart
+├── domain/
+│   ├── entities/                 # evento, persona, puerta, scan_record
+│   └── repositories/             # persona_repository.dart (interfaz)
+└── presentation/
+    ├── pages/                    # home_page, login_page, settings_page
+    ├── providers/                # auth, evento, persona, puerta, scan, settings
+    └── widgets/
+        ├── scanner/              # scanner_widget.dart
+        ├── scan_item/            # scan_record_card.dart
+        ├── dialogs/              # manual, evento, filtro, logout, puerta
+        ├── drawer/               # menú lateral, perfil y papelera
+        ├── overlay/              # overlay_message.dart
+        ├── common/               # empty_state, math_curve_loader
+        ├── home_app_bar.dart, home_nav_bar.dart
+        ├── solapines_list.dart
+        └── sync_progress_inline.dart
+
+test/
+├── unit/                         # 9 archivos: dominio, datos, branding
+├── widget/                       # 4 archivos: login, overlays, estados vacíos
+└── provider/                     # 4 archivos: auth, persona, scan, sync
+```
+
+El layout es adaptativo con `LayoutBuilder`: breakpoint en 600 px y ancho máximo de
+800 px, de modo que la misma UI sirve para handset, tablet y escritorio.
+
+## Stack tecnológico
+
+| Tecnología | Propósito |
+|------------|-----------|
+| Flutter / Dart 3.10 | Framework UI multiplataforma |
+| Provider | Gestión de estado (`ChangeNotifier`) |
+| mobile_scanner | Escaneo de códigos de barras y QR |
+| dio | Cliente HTTP con interceptores |
+| excel_community | Generación del XLSX de exportación |
+| share_plus | Compartir el XLSX exportado |
+| flutter_secure_storage | Almacenamiento cifrado de escaneos y tokens |
+| shared_preferences | Ajustes del operador (tema, feedback, filtros) |
+| audioplayers | Feedback sonoro |
+| vibration | Feedback háptico |
+| path_provider | Directorio de documentos para el XLSX |
+| uuid | Identificador de cada escaneo |
+| logging | Log de red en debug |
+
+**Dev:** `flutter_test`, `mockito` + `build_runner`, `flutter_lints`,
+`flutter_launcher_icons`.
+
+> `file_picker` figura en `pubspec.yaml` pero no se usa en ninguna parte de `lib/`.
+> La exportación escribe en el directorio de documentos de la app y comparte con
+> `share_plus`, porque Android 11+ no acepta `File` sobre las URIs que devolvía
+> `FilePicker.saveFile`. Es una dependencia pendiente de eliminar.
+
+## Exportación
+
+Desde el menú lateral, **Exportar** genera un `.xlsx` con los registros que pasan
+el filtro activo, respetando el orden configurado. Se escribe en el directorio de
+documentos de la app como `solapines_<fecha>.xlsx` y se abre el selector de
+compartir del sistema.
+
+Columnas: `#`, `nombre_y_apellidos`, `solapin`, `evento`, `tipo`, `fecha`.
+
+## Comandos de desarrollo
+
+```bash
+flutter pub get                     # Instalar dependencias
+flutter run                         # Ejecutar en modo desarrollo
+flutter analyze                     # Análisis estático (lint)
+flutter test                        # Suite de tests
+flutter build apk --debug           # APK de debug
+flutter build apk --release         # APK firmado
+flutter build appbundle --release   # AAB para Google Play Store
+dart run flutter_launcher_icons     # Regenerar iconos de la app
+dart run build_runner build         # Regenerar mocks de Mockito
+```
+
+## Testing
+
+17 archivos de test repartidos en tres niveles:
+
+| Directorio | Qué cubre |
+|------------|-----------|
+| `test/unit/` | Dominio y datos: `scan_record`, `persona`, `validation_utils`, `app_exception`, tokens, page size, probe de auth |
+| `test/widget/` | UI: login, dialog de logout, overlay de mensajes, estado vacío, progreso inline |
+| `test/provider/` | Estado: `auth`, `persona`, `scan`, progreso de sincronización |
+
+Las dependencias externas se aíslan con **mockito** (`@GenerateMocks` +
+`build_runner`). Los `.mocks.dart` generados **están commiteados**, así que un
+clone limpio puede correr `flutter test` sin instalar nada.
+
+`test/unit/app_branding_test.dart` es un guard de release: verifica que
+`AppConstants.appName` coincide con el `android:label` del manifest, que el patrón
+del APK es `SIGA-${buildType.name}.apk`, que `AppConstants.appVersion` coincide con
+la versión de `pubspec.yaml`, y que los textos al operador no dicen "catálogo".
+
+## Versionado y branding
+
+La versión se declara en `pubspec.yaml` con formato `x.y.z+build`:
+
+```yaml
+version: 0.8.7+1
+```
+
+- El sufijo `+N` es el `versionCode` que exige Play Store. **Debe incrementarse en
+  cada release**, si no el upload es rechazado.
+- `AppConstants.appVersion` (`0.8.7`) **debe coincidir con el nombre de la versión
+  en `pubspec.yaml`**. El manifest y Gradle no pueden usar constantes Dart, así que
+  el valor está duplicado a propósito y `app_branding_test.dart` verifica que no se
+  desincronice.
+- El `android:label` del manifest debe ser `SIGA`.
 
 ## Release (firma de producción)
 
-La app se firma con un keystore propio (no el de debug). Los secretos nunca
-se suben al repositorio: `android/key.properties` y `android/keystore/` están
-en `.gitignore`.
+La app se firma con un keystore propio, no el de debug. Los secretos nunca se
+suben: `android/key.properties` y `android/keystore/` están en `.gitignore`.
 
 1. Generar el keystore (requiere el JDK en el PATH):
+
    ```bash
    keytool -genkey -v -keystore android/keystore/siga-escaner-release.keystore \
      -alias siga-escaner -keyalg RSA -keysize 2048 -validity 10000
    ```
-2. Crear `android/key.properties` con:
+
+2. Crear `android/key.properties`:
+
    ```properties
    storeFile=../keystore/siga-escaner-release.keystore
    storePassword=TU_PASSWORD
    keyAlias=siga-escaner
    keyPassword=TU_PASSWORD
    ```
+
+   Gradle **falla explícitamente** si falta cualquiera de los cuatro campos, en
+   lugar de compilar sin firmar.
+
 3. Build de release:
+
    ```bash
-    flutter build apk --release          # APK: SIGA-release.apk
+   flutter build apk --release          # SIGA-release.apk
    flutter build appbundle --release    # AAB para Google Play Store
    ```
-   La configuración de firma (`signingConfigs.release`) ya está en
-   `android/app/build.gradle.kts` y lee `android/key.properties`.
 
-> Guarda el keystore en un lugar seguro. Si se pierde, no podrás actualizar la
+   La configuración `signingConfigs.release` ya está en
+   `android/app/build.gradle.kts` y lee `android/key.properties`. El build de
+   release activa `isMinifyEnabled` y `isShrinkResources` con R8.
+
+> **Guarda el keystore en un lugar seguro.** Si se pierde, no podrás actualizar la
 > app en Play Store con la misma firma.
+>
+> **Aviso conocido:** `android/app/proguard-rules.pro` está listado en `.gitignore`
+> (regla heredada del template de Flutter) pero `build.gradle.kts` lo referencia en
+> `proguardFiles`. El archivo no está trackeado, así que un clone limpio no puede
+> compilar release. Hay que quitar esa línea del `.gitignore` y commitear el
+> archivo antes del próximo release.
 
-## Configuración
+## Permisos y plataforma
 
-### Permisos requeridos (Android)
+### Android (ya configurado)
 
-Agregar en `android/app/src/main/AndroidManifest.xml`:
+`android/app/src/main/AndroidManifest.xml` declara:
+
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
 <uses-permission android:name="android.permission.VIBRATE" />
 <uses-permission android:name="android.permission.INTERNET" />
+<uses-feature android:name="android.hardware.camera" android:required="true" />
 ```
 
-### Permisos requeridos (iOS)
+Además apunta a `@xml/network_security_config`, que es quien carga la CA
+corporativa.
 
-Agregar en `ios/Runner/Info.plist`:
+### iOS (no configurado)
+
+**iOS no está soportado en este momento.** `ios/Runner/Info.plist` no declara
+`NSCameraUsageDescription`, así que la cámara fallaría en runtime, y falta la
+excepción de App Transport Security que el backend con certificado corporativo
+exige. `ios/` se conserva del template de Flutter pero no se usa.
+
+Si alguna vez se soporta iOS hay que añadir como mínimo:
+
 ```xml
 <key>NSCameraUsageDescription</key>
 <string>Se requiere acceso a la cámara para escanear Solapines</string>
 ```
 
+más la configuración de ATS y del certificado de la CA.
+
 ## Contribución
 
 1. Crear una rama feature: `feature/nombre-feature`
-2. Realizar los cambios y commits necesarios
-3. Crear un Pull Request hacia la rama `main`
-4. Ejecutar `flutter analyze` antes de commit
-5. Mantener la separación de capas (UI/Datos/Dominio)
+2. Ejecutar `flutter analyze` y `flutter test` antes de commitear
+3. Commits en formato Conventional Commit (`fix(sync):`, `feat(auth):`,
+   `refactor(ui):`), sin atribución de IA
+4. Crear un Pull Request hacia `DevAll`
+5. Mantener la separación de capas (UI / Datos / Dominio)
 
-## Convenciones de Código
+Las ramas de largo plazo son dos: **`DevAll`** es donde aterriza el trabajo diario
+—`main` va 39 commits por detrás— y **`main`** es la que se publica. Ojo:
+`AGENTS.md` todavía dice que los PR van a `main`, y eso ya no describe el flujo
+real.
 
-- **Archivos**: Kebab-case (`login_page.dart`)
+## Convenciones de código
+
+- **Archivos**: kebab-case (`login_page.dart`)
 - **Clases**: PascalCase (`class LoginPage`)
 - **Variables/Funciones**: snake_case
 - Máximo 80-100 líneas por función
 - Usar `const` siempre que sea posible
+- Comentarios que expliquen **por qué**, no qué: el código es la explicación, el
+  comentario justifica la decisión y sus trade-offs
+- Textos al operador: Español, sin jerga interna. La palabra "catálogo" no se le
+  muestra a nadie; hay un test que lo verifica
 
 ## Seguridad
 
-- No hardcodear credenciales o URLs en código
-- Usar variables de entorno para secrets
-- Validar datos del servidor antes de usarlos
-- Usar almacenamiento cifrado para datos sensibles
+- No hardcodear credenciales, URLs ni IPs de servidor
+- Tokens y escaneos en almacenamiento cifrado, nunca en claro
+- No commitear `android/key.properties`, `android/keystore/` ni el keystore
+- Validar cualquier dato del servidor antes de usarlo
+- Los errores de red nunca deben culpar al operador cuando el fallo es del servidor
 
 ## Licencia
 
-MIT License
+MIT License. El repositorio todavía no incluye el archivo `LICENSE`.
