@@ -58,3 +58,10 @@ test/*.mocks.dart
 /android/key.properties
 /android/keystore/
 .atl/
+
+
+AGENTS.md
+
+analysis_options.yaml
+.metadata
+pubspect.lock
