@@ -8,6 +8,10 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const String fontFamily = 'TitilliumWeb';
 
+  /// Alto de la barra superior. 64 (y no los 56 por defecto) porque el título
+  /// de tres líneas (SIGA + evento + puerta) no cabe con el texto escalado.
+  static const double appBarHeight = 64;
+
   // Principales
   static const Color primary = Color(0xFFCC092F);
   static const Color onPrimary = Color(0xFFFFFFFF);
@@ -77,6 +81,7 @@ class AppTheme {
         foregroundColor: primary,
         centerTitle: true,
         elevation: 0,
+        toolbarHeight: appBarHeight,
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
           color: onSurface,

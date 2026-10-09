@@ -21,4 +21,9 @@ class AppConstants {
   static const int maxCodeLength = 15;
   static const int pageSize = 50;
   static const Duration scanCooldown = Duration(milliseconds: 2800);
+
+  /// Multiplicador de tamaño de texto de la app. Los operadores son personas
+  /// mayores: se aplica ENCIMA del escalado del sistema (no lo reemplaza),
+  /// así que un teléfono ya configurado con letra grande sigue escalando.
+  static const double textScaleFactor = 1.18;
 }
