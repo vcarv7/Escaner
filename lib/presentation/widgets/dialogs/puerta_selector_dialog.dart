@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/puerta.dart';
 
 class PuertaSelectorDialog extends StatefulWidget {
@@ -36,6 +37,9 @@ class _PuertaSelectorDialogState extends State<PuertaSelectorDialog> {
   @override
   Widget build(BuildContext context) {
     final comedores = PuertaService.comedores;
+    final puertas = _comedorSeleccionado == null
+        ? const <Puerta>[]
+        : PuertaService.getPuertasPorComedor(_comedorSeleccionado!);
 
     return AlertDialog(
       titlePadding: const EdgeInsets.only(top: 12, left: 20, right: 16),
@@ -75,28 +79,16 @@ class _PuertaSelectorDialogState extends State<PuertaSelectorDialog> {
               },
             ),
             const SizedBox(height: 12),
-            if (_comedorSeleccionado != null)
+            if (puertas.isNotEmpty)
               SizedBox(
                 height: 180,
                 child: ListView.builder(
                   shrinkWrap: true,
-                  itemCount: PuertaService.getPuertasPorComedor(_comedorSeleccionado!).length,
-                  itemBuilder: (context, index) {
-                    final puerta = PuertaService.getPuertasPorComedor(_comedorSeleccionado!)[index];
-                    final isSelected = _puertaSeleccionada == puerta.numero;
-                    return ListTile(
-                      leading: Icon(
-                        isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                        color: isSelected ? Theme.of(context).colorScheme.primary : null,
-                        size: 22,
-                      ),
-                      title: Text(
-                        puerta.numero,
-                        style: const TextStyle(fontSize: 15),
-                      ),
-                      onTap: () => setState(() => _puertaSeleccionada = puerta.numero),
-                    );
-                  },
+                  itemCount: puertas.length,
+                  itemBuilder: (context, index) => _buildOpcion(
+                    puertas[index],
+                    esUltima: index == puertas.length - 1,
+                  ),
                 ),
               ),
           ],
@@ -105,17 +97,46 @@ class _PuertaSelectorDialogState extends State<PuertaSelectorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar', style: TextStyle(fontSize: 14)),
+          child: const Text('Cancelar', style: TextStyle(fontSize: 15)),
         ),
-        ElevatedButton(
+        FilledButton(
           onPressed: _puertaSeleccionada != null
               ? () => Navigator.of(context).pop(_puertaSeleccionada)
               : null,
-          style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          ),
-          child: const Text('OK', style: TextStyle(fontSize: 14)),
+          child: const Text('Aceptar', style: TextStyle(fontSize: 15)),
         ),
+      ],
+    );
+  }
+
+  /// Misma fila que el selector de eventos: radio de 26 con crimson al
+  /// seleccionar y gris cuando no, texto 16 y separador entre opciones.
+  Widget _buildOpcion(Puerta puerta, {required bool esUltima}) {
+    final seleccionada = _puertaSeleccionada == puerta.numero;
+    return Column(
+      children: [
+        InkWell(
+          onTap: () => setState(() => _puertaSeleccionada = puerta.numero),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  seleccionada
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  size: 26,
+                  color: seleccionada
+                      ? AppTheme.primary
+                      : AppTheme.textDescription,
+                ),
+                const SizedBox(width: 12),
+                Text(puerta.numero, style: const TextStyle(fontSize: 16)),
+              ],
+            ),
+          ),
+        ),
+        if (!esUltima) const Divider(height: 1),
       ],
     );
   }
