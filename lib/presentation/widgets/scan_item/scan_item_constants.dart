@@ -4,7 +4,11 @@ import '../../../core/utils/date_utils.dart' as app_date;
 
 class ScanItemColors {
   static const Color solapine = AppTheme.primary;
-  static const Color tarjeta = AppTheme.secondary;
+
+  /// Azul de la paleta SIGA (chart-1). Antes era `AppTheme.secondary`, que
+  /// ahora es el gris de marca: sin este color propio, "Tarjeta" perdería su
+  /// identidad frente a "Solapín".
+  static const Color tarjeta = Color(0xFF3B82F6);
 
   static const Color duplicate = Color(0xFFB71C1C);
   static const Color duplicateBackground = Color(0x33B71C1C);
@@ -12,8 +16,8 @@ class ScanItemColors {
   static const Color denied = Color(0xFFB71C1C);
   static const Color inactive = Color(0xFFFF9800);
 
-  static const Color solapineBackground = Color(0x1AFF0000);
-  static const Color tarjetaBackground = Color(0x1A2196F3);
+  static const Color solapineBackground = Color(0x1ACC092F);
+  static const Color tarjetaBackground = Color(0x1A3B82F6);
 
   static Color getTypeColor(bool isSolapine) {
     return isSolapine ? solapine : tarjeta;
