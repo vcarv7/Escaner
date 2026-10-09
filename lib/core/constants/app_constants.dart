@@ -11,6 +11,12 @@ class AppConstants {
   /// solapín como "Usuario Inactivo" contra una lista vacía.
   static const String sinPersonasMensaje = 'Sin Personas, sincroniza primero';
 
+  /// Avisos cuando falta la selección previa al escaneo. Cámara e ingreso
+  /// manual quedan bloqueados hasta tener evento y puerta: sin ellos
+  /// `_registrarScan` descartaría el código en vez de registrarlo.
+  static const String sinEventoMensaje = 'Selecciona un evento';
+  static const String sinPuertaMensaje = 'Selecciona una puerta';
+
   /// Un único texto para los dos caminos que rechazan un solapín: la cámara
   /// (ScannerWidget) y el ingreso manual (HomePage). Antes cada uno tenía su
   /// propia redacción, lo que hacía que el mismo rechazo se anunciara de dos

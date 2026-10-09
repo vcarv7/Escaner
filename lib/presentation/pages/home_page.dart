@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/scan_gate.dart';
 import '../../core/utils/validation_utils.dart';
 import '../../data/services/auto_delete_service.dart';
 import '../../domain/entities/scan_record.dart';
@@ -37,6 +38,10 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // El evento disponible por horario se resuelve al abrir la pantalla:
+      // con el escaneo bloqueado hasta tener evento y puerta, este es el
+      // único punto donde puede auto-seleccionarse en horario de comida.
+      context.read<EventoProvider>().autoSeleccionarEvento();
       context.read<ScanProvider>().init();
       _escucharLimpieza();
     });
@@ -91,7 +96,7 @@ class _HomePageState extends State<HomePage> {
 
     if (!eventoProvider.tieneEventoSeleccionado) {
       if (!mounted) return;
-      OverlayMessage.error(context, 'Selecciona un evento');
+      OverlayMessage.error(context, AppConstants.sinEventoMensaje);
       return;
     }
 
@@ -178,6 +183,16 @@ class _HomePageState extends State<HomePage> {
             }
 
             final personaProvider = context.watch<PersonaProvider>();
+            final eventoProvider = context.watch<EventoProvider>();
+            final puertaProvider = context.watch<PuertaProvider>();
+
+            // Cámara e ingreso manual comparten el bloqueo: sin catálogo,
+            // evento o puerta, `_registrarScan` descartaría el código.
+            final mensajeBloqueo = mensajeBloqueoEscaneo(
+              catalogoListo: personaProvider.puedeEscanear,
+              eventoListo: eventoProvider.tieneEventoSeleccionado,
+              puertaLista: puertaProvider.tienePuertaSeleccionada,
+            );
 
             return Scaffold(
               key: _scaffoldKey,
@@ -216,8 +231,8 @@ class _HomePageState extends State<HomePage> {
                                 ),
                                 child: ScannerWidget(
                                   onSolapineScanned: _onItemScanned,
-                                  enabled: personaProvider.puedeEscanear,
-                                  disabledMessage: AppConstants.sinPersonasMensaje,
+                                  enabled: mensajeBloqueo == null,
+                                  disabledMessage: mensajeBloqueo,
                                 ),
                               ),
                               Expanded(
@@ -238,16 +253,14 @@ class _HomePageState extends State<HomePage> {
               ),
               floatingActionButton: _selectedIndex == 0
                   ? Semantics(
-                      // Sin catálogo el ingreso manual no puede registrarse: el
-                      // diálogo se cierra antes de validar, así que el botón
-                      // deshabilitado es la única forma de que el operador
-                      // entienda por qué no puede agregar.
-                      label: personaProvider.puedeEscanear
-                          ? 'Agregar Solapín manualmente'
-                          : AppConstants.sinPersonasMensaje,
+                      // Sin catálogo, evento o puerta el ingreso manual no
+                      // puede registrarse: el diálogo se cierra antes de
+                      // validar, así que el botón deshabilitado con el motivo
+                      // es la única forma de que el operador entienda.
+                      label: mensajeBloqueo ?? 'Agregar Solapín manualmente',
                       child: FloatingActionButton(
                         key: const ValueKey('fab_add'),
-                        onPressed: personaProvider.puedeEscanear
+                        onPressed: mensajeBloqueo == null
                             ? _showAddManualDialog
                             : null,
                         backgroundColor: Theme.of(context).colorScheme.primary,
