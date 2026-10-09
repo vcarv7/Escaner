@@ -21,25 +21,25 @@ class PuertaSelectorDialog extends StatefulWidget {
 
 class _PuertaSelectorDialogState extends State<PuertaSelectorDialog> {
   String? _puertaSeleccionada;
-  String? _comedorSeleccionado;
+  String? _complejoSeleccionado;
 
   @override
   void initState() {
     super.initState();
     _puertaSeleccionada = widget.initialPuerta;
     if (_puertaSeleccionada != null) {
-      _comedorSeleccionado = PuertaService.puertas
+      _complejoSeleccionado = PuertaService.puertas
           .firstWhere((p) => p.numero == _puertaSeleccionada)
-          .comedor;
+          .complejo;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final comedores = PuertaService.comedores;
-    final puertas = _comedorSeleccionado == null
+    final complejos = PuertaService.complejos;
+    final puertas = _complejoSeleccionado == null
         ? const <Puerta>[]
-        : PuertaService.getPuertasPorComedor(_comedorSeleccionado!);
+        : PuertaService.getPuertasPorComplejo(_complejoSeleccionado!);
 
     return AlertDialog(
       titlePadding: const EdgeInsets.only(top: 12, left: 20, right: 16),
@@ -59,21 +59,21 @@ class _PuertaSelectorDialogState extends State<PuertaSelectorDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<String>(
-              initialValue: _comedorSeleccionado,
+              initialValue: _complejoSeleccionado,
               decoration: const InputDecoration(
-                labelText: 'Comedor',
+                labelText: 'Complejo',
                 border: OutlineInputBorder(),
                 contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
-              items: comedores.map((comedor) {
+              items: complejos.map((complejo) {
                 return DropdownMenuItem(
-                  value: comedor,
-                  child: Text(comedor, style: const TextStyle(fontSize: 14)),
+                  value: complejo,
+                  child: Text(complejo, style: const TextStyle(fontSize: 14)),
                 );
               }).toList(),
               onChanged: (value) {
                 setState(() {
-                  _comedorSeleccionado = value;
+                  _complejoSeleccionado = value;
                   _puertaSeleccionada = null;
                 });
               },

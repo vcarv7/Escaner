@@ -50,6 +50,10 @@ void main() {
       onResult: (r) => seleccion = r,
     );
 
+    // El primer nivel es el Complejo, no el comedor.
+    expect(find.text('Complejo 1'), findsOneWidget);
+    expect(find.textContaining('Comedor'), findsNothing);
+
     final marcado = tester.widget<Icon>(find.byIcon(Icons.radio_button_checked));
     expect(marcado.color, AppTheme.primary);
 
