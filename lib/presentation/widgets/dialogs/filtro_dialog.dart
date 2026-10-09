@@ -63,15 +63,15 @@ class _FiltroDialogState extends State<FiltroDialog> {
       actions: [
         TextButton(
           onPressed: _limpiarFiltro,
-          child: const Text('Limpiar'),
+          child: const Text('Limpiar', style: TextStyle(fontSize: 15)),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: const Text('Cancelar', style: TextStyle(fontSize: 15)),
         ),
-        ElevatedButton(
+        FilledButton(
           onPressed: _aplicarFiltro,
-          child: const Text('Aplicar'),
+          child: const Text('Aplicar', style: TextStyle(fontSize: 15)),
         ),
       ],
     );
