@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'presentation/providers/scan_provider.dart';
 import 'presentation/providers/settings_provider.dart';
@@ -31,6 +32,20 @@ class App extends StatelessWidget {
             darkTheme: AppTheme.getTheme(true),
             themeMode: settings.isDarkTheme ? ThemeMode.dark : ThemeMode.light,
             debugShowCheckedModeBanner: false,
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              // Escalado propio (personas mayores) multiplicado por el del
+              // sistema: nunca se pisa el ajuste de accesibilidad del equipo.
+              final systemFactor = media.textScaler.scale(16) / 16;
+              return MediaQuery(
+                data: media.copyWith(
+                  textScaler: TextScaler.linear(
+                    systemFactor * AppConstants.textScaleFactor,
+                  ),
+                ),
+                child: child!,
+              );
+            },
             home: const HomePage(),
           );
         },
