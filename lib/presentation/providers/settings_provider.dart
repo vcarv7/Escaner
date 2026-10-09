@@ -19,14 +19,37 @@ class _Sentinel {
 
 const _sentinel = _Sentinel();
 
+/// Migración del filtro viejo (un solo evento por índice) a lista de nombres.
+List<String> _migrarEvento(int? index) {
+  if (index == null || index < 0 || index >= Evento.values.length) {
+    return const [];
+  }
+  return [Evento.values[index].name];
+}
+
+/// Migración del filtro viejo (una sola puerta) a lista.
+List<String> _migrarPuerta(String? puerta) {
+  if (puerta == null || puerta.isEmpty) return const [];
+  return [puerta];
+}
+
+Evento? _eventoPorNombre(String name) {
+  for (final evento in Evento.values) {
+    if (evento.name == name) return evento;
+  }
+  return null;
+}
+
 class FiltroData {
   final DateTime fecha;
   final TipoRangoFecha tipoRango;
   final RangoPredefinido predefinido;
   final DateTime? fechaInicio;
   final DateTime? fechaFin;
-  final Evento? evento;
-  final String? puerta;
+
+  /// Eventos y puertas seleccionados. Listas vacías = sin filtro ("todos").
+  final List<Evento> eventos;
+  final List<String> puertas;
 
   FiltroData({
     required this.fecha,
@@ -34,20 +57,20 @@ class FiltroData {
     this.predefinido = RangoPredefinido.hoy,
     this.fechaInicio,
     this.fechaFin,
-    this.evento,
-    this.puerta,
+    this.eventos = const [],
+    this.puertas = const [],
   });
 
-  // El patrón sentinel permite poner evento/fechaInicio/fechaFin/puerta a null.
-  // Usar `filtro.copyWith(evento: null)` ahora SÍ anula el campo.
+  // El patrón sentinel permite vaciar las listas (`copyWith(eventos: [])`) y
+  // anular fechaInicio/fechaFin, distinguiéndolo de "no pasar el argumento".
   FiltroData copyWith({
     DateTime? fecha,
     TipoRangoFecha? tipoRango,
     RangoPredefinido? predefinido,
     Object? fechaInicio = _sentinel,
     Object? fechaFin = _sentinel,
-    Object? evento = _sentinel,
-    Object? puerta = _sentinel,
+    Object? eventos = _sentinel,
+    Object? puertas = _sentinel,
   }) {
     return FiltroData(
       fecha: fecha ?? this.fecha,
@@ -59,14 +82,14 @@ class FiltroData {
       fechaFin: identical(fechaFin, _sentinel)
           ? this.fechaFin
           : fechaFin as DateTime?,
-      evento: identical(evento, _sentinel) ? this.evento : evento as Evento?,
-      puerta: identical(puerta, _sentinel) ? this.puerta : puerta as String?,
+      eventos: identical(eventos, _sentinel)
+          ? this.eventos
+          : eventos as List<Evento>,
+      puertas: identical(puertas, _sentinel)
+          ? this.puertas
+          : puertas as List<String>,
     );
   }
-
-  String? get eventoNombre => evento?.displayName;
-
-  bool get esDoble => evento?.isDoble ?? false;
 
   TipoRangoFecha get tipoRangoEffective => tipoRango;
 
@@ -152,6 +175,9 @@ class SettingsProvider extends ChangeNotifier {
   static const _keyFiltroFecha = 'filtro_fecha';
   static const _keyFiltroFechaInicio = 'filtro_fecha_inicio';
   static const _keyFiltroFechaFin = 'filtro_fecha_fin';
+  static const _keyFiltroEventos = 'filtro_eventos';
+  static const _keyFiltroPuertas = 'filtro_puertas';
+  // Claves viejas (un solo valor): solo se leen para migrar filtros guardados.
   static const _keyFiltroEvento = 'filtro_evento';
   static const _keyFiltroPuerta = 'filtro_puerta';
 
@@ -180,8 +206,10 @@ class SettingsProvider extends ChangeNotifier {
     final fechaMillis = prefs.getInt(_keyFiltroFecha);
     final fechaInicioMillis = prefs.getInt(_keyFiltroFechaInicio);
     final fechaFinMillis = prefs.getInt(_keyFiltroFechaFin);
-    final eventoIndex = prefs.getInt(_keyFiltroEvento);
-    final puerta = prefs.getString(_keyFiltroPuerta);
+    final eventosGuardados = prefs.getStringList(_keyFiltroEventos) ??
+        _migrarEvento(prefs.getInt(_keyFiltroEvento));
+    final puertasGuardadas = prefs.getStringList(_keyFiltroPuertas) ??
+        _migrarPuerta(prefs.getString(_keyFiltroPuerta));
 
     _filtro = FiltroData(
       fecha: fechaMillis != null ? DateTime.fromMillisecondsSinceEpoch(fechaMillis) : DateTime.now(),
@@ -189,8 +217,8 @@ class SettingsProvider extends ChangeNotifier {
       predefinido: RangoPredefinido.values[predefinidoIndex.clamp(0, 5)],
       fechaInicio: fechaInicioMillis != null ? DateTime.fromMillisecondsSinceEpoch(fechaInicioMillis) : null,
       fechaFin: fechaFinMillis != null ? DateTime.fromMillisecondsSinceEpoch(fechaFinMillis) : null,
-      evento: eventoIndex != null ? Evento.values[eventoIndex.clamp(0, Evento.values.length - 1)] : null,
-      puerta: puerta,
+      eventos: eventosGuardados.map(_eventoPorNombre).whereType<Evento>().toList(),
+      puertas: puertasGuardadas,
     );
 
     notifyListeners();
@@ -218,8 +246,11 @@ class SettingsProvider extends ChangeNotifier {
     await prefs.setInt(_keyFiltroFecha, filtro.fecha.millisecondsSinceEpoch);
     await prefs.setInt(_keyFiltroFechaInicio, filtro.fechaInicio?.millisecondsSinceEpoch ?? 0);
     await prefs.setInt(_keyFiltroFechaFin, filtro.fechaFin?.millisecondsSinceEpoch ?? 0);
-    await prefs.setInt(_keyFiltroEvento, filtro.evento?.index ?? -1);
-    await prefs.setString(_keyFiltroPuerta, filtro.puerta ?? '');
+    await prefs.setStringList(_keyFiltroEventos, filtro.eventos.map((e) => e.name).toList());
+    await prefs.setStringList(_keyFiltroPuertas, filtro.puertas);
+    // Claves del formato viejo: ya migradas, no dejarlas crecer.
+    await prefs.remove(_keyFiltroEvento);
+    await prefs.remove(_keyFiltroPuerta);
     notifyListeners();
   }
 

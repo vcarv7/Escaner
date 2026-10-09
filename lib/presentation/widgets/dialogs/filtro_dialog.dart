@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/puerta.dart';
 import '../../providers/settings_provider.dart';
@@ -26,8 +27,8 @@ class _FiltroDialogState extends State<FiltroDialog> {
   late RangoPredefinido _predefinido;
   late DateTime? _fechaInicio;
   late DateTime? _fechaFin;
-  Evento? _eventoSeleccionado;
-  String? _puertaSeleccionada;
+  final Set<Evento> _eventosSeleccionados = {};
+  final Set<String> _puertasSeleccionadas = {};
 
   @override
   void initState() {
@@ -37,8 +38,8 @@ class _FiltroDialogState extends State<FiltroDialog> {
     _predefinido = widget.filtroInicial.predefinido;
     _fechaInicio = widget.filtroInicial.fechaInicio;
     _fechaFin = widget.filtroInicial.fechaFin;
-    _eventoSeleccionado = widget.filtroInicial.evento;
-    _puertaSeleccionada = widget.filtroInicial.puerta;
+    _eventosSeleccionados.addAll(widget.filtroInicial.eventos);
+    _puertasSeleccionadas.addAll(widget.filtroInicial.puertas);
   }
 
   @override
@@ -54,24 +55,24 @@ class _FiltroDialogState extends State<FiltroDialog> {
             const SizedBox(height: 16),
             _buildFechaSelector(),
             const SizedBox(height: 16),
-            _buildEventoSelector(),
+            _buildEventosSelector(),
             const SizedBox(height: 16),
-            _buildPuertaSelector(),
+            _buildPuertasSelector(),
           ],
         ),
       ),
       actions: [
         TextButton(
           onPressed: _limpiarFiltro,
-          child: const Text('Limpiar'),
+          child: const Text('Limpiar', style: TextStyle(fontSize: 15)),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: const Text('Cancelar', style: TextStyle(fontSize: 15)),
         ),
-        ElevatedButton(
+        FilledButton(
           onPressed: _aplicarFiltro,
-          child: const Text('Aplicar'),
+          child: const Text('Aplicar', style: TextStyle(fontSize: 15)),
         ),
       ],
     );
@@ -182,51 +183,84 @@ class _FiltroDialogState extends State<FiltroDialog> {
     );
   }
 
-  Widget _buildEventoSelector() {
-    return DropdownButton<Evento?>(
-      value: _eventoSeleccionado,
-      hint: const Text('Todos los eventos'),
-      isExpanded: true,
-      items: [
-        const DropdownMenuItem<Evento?>(
-          value: null,
-          child: Text('Todos los eventos'),
-        ),
-        ...Evento.values.map((evento) {
-          return DropdownMenuItem<Evento?>(
-            value: evento,
-            child: Text(evento.displayName),
-          );
-        }),
-      ],
-      onChanged: (value) {
-        setState(() => _eventoSeleccionado = value);
-      },
+  Widget _buildEventosSelector() {
+    return _buildSeleccionMultiple(
+      titulo: 'Eventos:',
+      chips: Evento.values.map((evento) {
+        return _buildChip(
+          label: evento.displayName,
+          seleccionado: _eventosSeleccionados.contains(evento),
+          onSelected: (value) => setState(() {
+            if (value) {
+              _eventosSeleccionados.add(evento);
+            } else {
+              _eventosSeleccionados.remove(evento);
+            }
+          }),
+        );
+      }).toList(),
     );
   }
 
-  Widget _buildPuertaSelector() {
-    final puertas = PuertaService.puertas.map((p) => p.numero).toSet().toList()..sort();
-    
-    return DropdownButton<String?>(
-      value: _puertaSeleccionada,
-      hint: const Text('Todas las puertas'),
-      isExpanded: true,
-      items: [
-        const DropdownMenuItem<String?>(
-          value: null,
-          child: Text('Todas las puertas'),
+  Widget _buildPuertasSelector() {
+    final puertas =
+        PuertaService.puertas.map((p) => p.numero).toSet().toList()..sort();
+
+    return _buildSeleccionMultiple(
+      titulo: 'Puertas:',
+      chips: puertas.map((puerta) {
+        return _buildChip(
+          label: puerta,
+          seleccionado: _puertasSeleccionadas.contains(puerta),
+          onSelected: (value) => setState(() {
+            if (value) {
+              _puertasSeleccionadas.add(puerta);
+            } else {
+              _puertasSeleccionadas.remove(puerta);
+            }
+          }),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildSeleccionMultiple({
+    required String titulo,
+    required List<Widget> chips,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          titulo,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
-        ...puertas.map((puerta) {
-          return DropdownMenuItem<String?>(
-            value: puerta,
-            child: Text('Puerta $puerta'),
-          );
-        }),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 4, children: chips),
+        const SizedBox(height: 4),
+        const Text(
+          'Sin selección = todos',
+          style: TextStyle(fontSize: 12, color: AppTheme.textDescription),
+        ),
       ],
-      onChanged: (value) {
-        setState(() => _puertaSeleccionada = value);
-      },
+    );
+  }
+
+  Widget _buildChip({
+    required String label,
+    required bool seleccionado,
+    required ValueChanged<bool> onSelected,
+  }) {
+    return FilterChip(
+      label: Text(label),
+      selected: seleccionado,
+      selectedColor: AppTheme.primarySoft,
+      checkmarkColor: AppTheme.primary,
+      labelStyle: TextStyle(
+        color: seleccionado ? AppTheme.primary : null,
+        fontWeight: seleccionado ? FontWeight.w600 : FontWeight.w400,
+      ),
+      onSelected: onSelected,
     );
   }
 
@@ -282,8 +316,8 @@ class _FiltroDialogState extends State<FiltroDialog> {
       predefinido: _tipoRango == TipoRangoFecha.predefinido ? _predefinido : RangoPredefinido.hoy,
       fechaInicio: _tipoRango == TipoRangoFecha.personalizado ? inicio : null,
       fechaFin: _tipoRango == TipoRangoFecha.personalizado ? fin : null,
-      evento: _eventoSeleccionado,
-      puerta: _puertaSeleccionada,
+      eventos: _eventosSeleccionados.toList(),
+      puertas: _puertasSeleccionadas.toList(),
     );
     final settings = context.read<SettingsProvider>();
     settings.setFiltro(filtro);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/app_theme.dart';
 import '../providers/evento_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/puerta_provider.dart';
@@ -18,7 +19,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(AppTheme.appBarHeight);
 
   static Future<FiltroData?> _showFiltroDialog(BuildContext context, FiltroData filtro) async {
     return showDialog<FiltroData>(

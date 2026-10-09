@@ -149,7 +149,9 @@ class _SolapinesListState extends State<SolapinesList> {
   }
 
   Widget _buildFiltroChips(BuildContext context, FiltroData filtro) {
-    if (filtro.evento == null && filtro.tipoRangoEffective == TipoRangoFecha.unico && filtro.puerta == null) {
+    if (filtro.eventos.isEmpty &&
+        filtro.tipoRangoEffective == TipoRangoFecha.unico &&
+        filtro.puertas.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -175,27 +177,35 @@ class _SolapinesListState extends State<SolapinesList> {
                 );
               },
             ),
-          if (filtro.evento != null)
+          for (final evento in filtro.eventos)
             Chip(
               label: Text(
-                filtro.evento!.displayName,
+                evento.displayName,
                 style: const TextStyle(fontSize: 12),
               ),
               onDeleted: () {
                 context.read<SettingsProvider>().setFiltro(
-                  filtro.copyWith(evento: null),
+                  filtro.copyWith(
+                    eventos: filtro.eventos
+                        .where((e) => e != evento)
+                        .toList(),
+                  ),
                 );
               },
             ),
-          if (filtro.puerta != null)
+          for (final puerta in filtro.puertas)
             Chip(
               label: Text(
-                'Puerta ${filtro.puerta}',
+                'Puerta $puerta',
                 style: const TextStyle(fontSize: 12),
               ),
               onDeleted: () {
                 context.read<SettingsProvider>().setFiltro(
-                  filtro.copyWith(puerta: null),
+                  filtro.copyWith(
+                    puertas: filtro.puertas
+                        .where((p) => p != puerta)
+                        .toList(),
+                  ),
                 );
               },
             ),

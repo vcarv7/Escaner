@@ -37,6 +37,15 @@ flutter:
     - assets/images/
     - assets/sounds/
     - assets/certs/
+  fonts:
+    - family: TitilliumWeb
+      fonts:
+        - asset: assets/fonts/TitilliumWeb-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/TitilliumWeb-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/TitilliumWeb-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   image_path: "assets/images/logo_icon.png"

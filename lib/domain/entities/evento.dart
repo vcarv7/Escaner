@@ -11,7 +11,7 @@ enum Evento {
 
   const Evento(this.nombre, this.esDoble);
 
-  String get displayName => esDoble ? '$nombre Doble' : nombre;
+  String get displayName => esDoble ? 'Doble ${nombre.toLowerCase()}' : nombre;
 
   bool get isDoble => esDoble;
 
