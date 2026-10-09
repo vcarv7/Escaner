@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/presentation/providers/settings_provider.dart';
 import 'package:escaner_1/presentation/widgets/dialogs/filtro_dialog.dart';
 
@@ -39,5 +42,40 @@ void main() {
       final texto = tester.widget<Text>(find.text(label));
       expect(texto.style?.fontSize, 15);
     }
+  });
+
+  testWidgets('permite varios eventos y varias puertas y los aplica',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = SettingsProvider();
+
+    await tester.binding.setSurfaceSize(const Size(600, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<SettingsProvider>.value(
+        value: settings,
+        child: MaterialApp(
+          home: Scaffold(
+            body: FiltroDialog(filtroInicial: FiltroData(fecha: DateTime.now())),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Desayuno'));
+    await tester.tap(find.text('Almuerzo'));
+    await tester.tap(find.text('111'));
+    await tester.tap(find.text('112'));
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Aplicar'));
+    await tester.pumpAndSettle();
+
+    expect(
+      settings.filtro.eventos,
+      containsAll([Evento.desayuno, Evento.almuerzo]),
+    );
+    expect(settings.filtro.puertas, containsAll(['111', '112']));
   });
 }
