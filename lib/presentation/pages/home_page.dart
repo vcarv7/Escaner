@@ -5,7 +5,6 @@ import '../../core/constants/app_constants.dart';
 import '../../core/utils/scan_gate.dart';
 import '../../core/utils/validation_utils.dart';
 import '../../data/services/auto_delete_service.dart';
-import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
 import '../providers/evento_provider.dart';
 import '../providers/persona_provider.dart';
@@ -83,7 +82,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// El escaneo necesita el catálogo local. Con la lista vacía, `processScan`
-  /// marca cada solapín como inactivo, así que se corta antes de registrar nada.
+  /// descartaría todo como inactivo, así que se corta antes de intentarlo.
   bool _catalogoDisponible() => context.read<PersonaProvider>().puedeEscanear;
 
   void _onItemScanned(String code) => _registrarScan(code);
@@ -127,43 +126,40 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
-    final isNew = provider.processScan(
+    final outcome = provider.processScan(
       code,
       eventoProvider.eventoActual!,
       puerta,
       personaProvider,
     );
 
-    _showScanFeedback(code, isNew, provider);
+    _showScanFeedback(code, outcome, provider);
   }
 
-  void _showScanFeedback(String code, bool isNew, ScanProvider provider) {
+  void _showScanFeedback(String code, ScanOutcome outcome, ScanProvider provider) {
     if (!mounted) return;
 
-    // processScan siempre deja el registro del código recién escaneado, así que
-    // se resuelve por código. Usar `records.last` mostraba el nombre de OTRA
-    // persona cuando el solapín ya existía (los registros no se reordenan).
+    if (outcome == ScanOutcome.inactivo) {
+      // Solapín fuera del catálogo: no se registró nada, solo se avisa.
+      OverlayMessage.warning(context, 'Usuario Inactivo');
+      return;
+    }
+    if (outcome == ScanOutcome.invalido) return;
+
+    // Registrado o duplicado: el registro del código existe, se resuelve por
+    // código. Usar `records.last` mostraba el nombre de OTRA persona cuando el
+    // solapín ya existía (los registros no se reordenan).
     final item = provider.records.firstWhere(
       (r) => r.code.toUpperCase() == code.toUpperCase(),
     );
 
-    if (isNew) {
+    if (outcome == ScanOutcome.registrado) {
       context.read<SettingsProvider>().triggerScanFeedback();
-      if (item.status == ScanStatus.reserved) {
-        final categoria = item.categoriaResidente == 1 ? 'Interno' : 'Externo';
-        OverlayMessage.success(context, '${item.personaNombre} - $categoria');
-      } else {
-        // Un escaneo nuevo solo puede quedar reserved (está en la lista) o
-        // inactive: código fuera del catálogo, o sea una persona inactiva.
-        OverlayMessage.warning(context, 'Usuario Inactivo');
-      }
+      final categoria = item.categoriaResidente == 1 ? 'Interno' : 'Externo';
+      OverlayMessage.success(context, '${item.personaNombre} - $categoria');
     } else {
-      if (item.status == ScanStatus.denied) {
-        final veces = item.vecesEnDiaDe(item.eventos.last);
-        OverlayMessage.error(context, 'Acceso Denegado ($vecesª vez)');
-      } else {
-        OverlayMessage.error(context, 'Duplicado');
-      }
+      final veces = item.vecesEnDiaDe(item.eventos.last);
+      OverlayMessage.error(context, 'Acceso Denegado ($vecesª vez)');
     }
   }
 

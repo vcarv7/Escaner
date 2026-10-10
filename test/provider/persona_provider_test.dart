@@ -248,14 +248,14 @@ void main() {
       SessionEvents.instance.notifyExpired();
       await Future<void>.delayed(Duration.zero);
 
-      final esNuevo = scanProvider.processScan(
+      final outcome = scanProvider.processScan(
         'ABC123',
         Evento.almuerzo,
         'Puerta 1',
         provider,
       );
 
-      expect(esNuevo, isTrue);
+      expect(outcome, ScanOutcome.registrado);
       expect(scanProvider.records, hasLength(1));
       expect(scanProvider.records.first.status, ScanStatus.reserved);
       expect(scanProvider.records.first.personaNombre, 'Juan Perez');

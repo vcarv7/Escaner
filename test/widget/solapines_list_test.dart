@@ -29,6 +29,24 @@ void main() {
             solapin: '001',
             nombreCompleto: 'Uno',
           ),
+          Persona(
+            idPersona: '2',
+            codigoSolapin: 'ABC002',
+            solapin: '002',
+            nombreCompleto: 'Dos',
+          ),
+          Persona(
+            idPersona: '3',
+            codigoSolapin: 'ABC003',
+            solapin: '003',
+            nombreCompleto: 'Tres',
+          ),
+          Persona(
+            idPersona: '4',
+            codigoSolapin: 'ABC004',
+            solapin: '004',
+            nombreCompleto: 'Cuatro',
+          ),
         ]);
     when(mockRepository.hasCache()).thenAnswer((_) async => true);
     when(mockCacheService.loadMeta()).thenAnswer((_) async => null);
