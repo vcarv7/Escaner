@@ -132,7 +132,12 @@ class ScanRecord {
     eventos: (json['eventos'] as List<dynamic>?)
         ?.map((e) => EventoScan.fromJson(e as Map<String, dynamic>))
         .toList() ?? [],
-    status: ScanStatus.values.firstWhere((s) => s.name == json['status']),
+    // Un status desconocido (dato viejo/futuro o corrupto) no debe botar el
+    // registro completo: se trata como reserved, igual que EventoScan.
+    status: ScanStatus.values.firstWhere(
+      (s) => s.name == json['status'],
+      orElse: () => ScanStatus.reserved,
+    ),
     isDuplicate: json['isDuplicate'] as bool? ?? false,
   );
 }
