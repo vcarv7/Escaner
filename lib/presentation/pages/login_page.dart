@@ -257,22 +257,38 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildFooter(ColorScheme colorScheme) {
-    // Bloque de marca alineado a la izquierda: las tres líneas legales se
-    // leen mejor con un borde izquierdo común que centradas.
+    // Bloque de marca centrado bajo el formulario: acompaña la simetría del
+    // login (logo, título y campos también van centrados).
     final estilo = Theme.of(
       context,
     ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Divider(color: colorScheme.outlineVariant),
         const SizedBox(height: 12),
-        Text('Versión ${AppConstants.appVersion}', style: estilo),
+        Text(
+          'Versión ${AppConstants.appVersion}',
+          style: estilo,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 8),
-        Text(AppConstants.universidad, style: estilo),
-        Text(AppConstants.copyright, style: estilo),
-        Text(AppConstants.desarrolladoPor, style: estilo),
+        Text(
+          AppConstants.universidad,
+          style: estilo,
+          textAlign: TextAlign.center,
+        ),
+        Text(
+          AppConstants.copyright,
+          style: estilo,
+          textAlign: TextAlign.center,
+        ),
+        Text(
+          AppConstants.desarrolladoPor,
+          style: estilo,
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }

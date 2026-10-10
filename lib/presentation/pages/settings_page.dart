@@ -369,8 +369,7 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _buildAboutCard(ColorScheme colorScheme) {
-    // Misma marca que el login, alineada a la izquierda como el resto de la
-    // tarjeta: se lee mejor que centrada.
+    // Misma marca que el login, centrada bajo la fila de versión.
     final estiloMarca = TextStyle(
       fontSize: 13,
       color: colorScheme.onSurface.withValues(alpha: 0.7),
@@ -397,9 +396,26 @@ class SettingsPage extends StatelessWidget {
           const SizedBox(height: 16),
           _divider(colorScheme),
           const SizedBox(height: 12),
-          Text(AppConstants.universidad, style: estiloMarca),
-          Text(AppConstants.copyright, style: estiloMarca),
-          Text(AppConstants.desarrolladoPor, style: estiloMarca),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                AppConstants.universidad,
+                style: estiloMarca,
+                textAlign: TextAlign.center,
+              ),
+              Text(
+                AppConstants.copyright,
+                style: estiloMarca,
+                textAlign: TextAlign.center,
+              ),
+              Text(
+                AppConstants.desarrolladoPor,
+                style: estiloMarca,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ],
       ),
     );
