@@ -153,7 +153,8 @@ class _HomePageState extends State<HomePage> {
       }
     } else {
       if (item.status == ScanStatus.denied) {
-        OverlayMessage.error(context, 'Acceso Denegado');
+        final veces = item.vecesEnDiaDe(item.eventos.last);
+        OverlayMessage.error(context, 'Acceso Denegado ($vecesª vez)');
       } else {
         OverlayMessage.error(context, 'Duplicado');
       }

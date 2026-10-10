@@ -56,4 +56,76 @@ void main() {
     expect(find.text('Ana Lopez'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('sin filtro: denegado con contador y último intento visibles',
+      (tester) async {
+    final record = ScanRecord(
+      id: '3',
+      code: 'ABC001',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 9, 8),
+      personaNombre: 'Pedro',
+      personaSolapine: '1234',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8),
+        ),
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8, 5),
+          status: ScanStatus.denied,
+        ),
+        EventoScan(
+          evento: Evento.desayunoDoble,
+          timestamp: DateTime(2026, 10, 9, 8, 30),
+        ),
+      ],
+      status: ScanStatus.reserved,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+    );
+
+    expect(find.text('Desayuno'), findsOneWidget);
+    expect(find.text('Denegado ×2'), findsOneWidget);
+    expect(find.text('Doble desayuno'), findsOneWidget);
+    expect(find.text('Reservado'), findsOneWidget);
+  });
+
+  testWidgets('denegado con tres pases muestra ×3', (tester) async {
+    final record = ScanRecord(
+      id: '4',
+      code: 'ABC001',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 9, 8),
+      personaNombre: 'Pedro',
+      personaSolapine: '1234',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8),
+        ),
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8, 5),
+          status: ScanStatus.denied,
+        ),
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8, 9),
+          status: ScanStatus.denied,
+        ),
+      ],
+      status: ScanStatus.denied,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+    );
+
+    expect(find.text('Denegado ×3'), findsOneWidget);
+    expect(find.text('Acceso Denegado'), findsOneWidget);
+  });
 }

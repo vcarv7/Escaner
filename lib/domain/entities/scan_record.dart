@@ -41,6 +41,11 @@ class EventoScan {
   );
 }
 
+/// Evento con intentos denegados en un día: [veces] es el total de pases de
+/// ese evento ese día (incluye el primer pase válido que abrió el bloqueo) y
+/// [ultimo] el último intento registrado (para puerta/hora).
+typedef IntentoDenegado = ({Evento evento, int veces, EventoScan ultimo});
+
 class ScanRecord {
   final String id;
   final String code;
@@ -76,6 +81,44 @@ class ScanRecord {
     return eventos
         .map((e) => e.timestamp)
         .reduce((a, b) => a.isAfter(b) ? a : b);
+  }
+
+  /// Cantidad de intentos del mismo evento en el mismo día calendario que
+  /// [intento]: "cuántas veces pasó".
+  int vecesEnDiaDe(EventoScan intento) {
+    return eventos
+        .where((e) =>
+            e.evento == intento.evento &&
+            e.timestamp.year == intento.timestamp.year &&
+            e.timestamp.month == intento.timestamp.month &&
+            e.timestamp.day == intento.timestamp.day)
+        .length;
+  }
+
+  /// Eventos del día de [referencia] cuyo último intento del día quedó
+  /// denegado, agrupados por evento y en orden cronológico de aparición.
+  /// [IntentoDenegado.veces] incluye el primer pase válido del día.
+  List<IntentoDenegado> denegadosDelDia(EventoScan referencia) {
+    final delDia = eventos.where((e) =>
+        e.timestamp.year == referencia.timestamp.year &&
+        e.timestamp.month == referencia.timestamp.month &&
+        e.timestamp.day == referencia.timestamp.day);
+
+    final resultado = <IntentoDenegado>[];
+    final procesados = <Evento>{};
+    for (final intento in delDia) {
+      if (!procesados.add(intento.evento)) continue;
+      final delEvento =
+          delDia.where((e) => e.evento == intento.evento).toList();
+      if (delEvento.last.status == ScanStatus.denied) {
+        resultado.add((
+          evento: intento.evento,
+          veces: delEvento.length,
+          ultimo: delEvento.last,
+        ));
+      }
+    }
+    return resultado;
   }
 
   ScanRecord copyWith({

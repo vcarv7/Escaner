@@ -202,6 +202,74 @@ void main() {
     });
   });
 
+  group('ScanRecord - intentos por día', () {
+    ScanRecord conEventos(List<EventoScan> eventos) => ScanRecord(
+          id: 'id-1',
+          code: 'ABC123',
+          type: ScanType.solapine,
+          scannedAt: eventos.first.timestamp,
+          eventos: eventos,
+          status: eventos.last.status,
+        );
+
+    EventoScan intento(
+      Evento evento,
+      DateTime timestamp, {
+      ScanStatus status = ScanStatus.reserved,
+    }) =>
+        EventoScan(evento: evento, timestamp: timestamp, status: status);
+
+    test('vecesEnDiaDe cuenta los pases del mismo evento el mismo día', () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
+            status: ScanStatus.denied),
+      ]);
+
+      expect(record.vecesEnDiaDe(record.eventos.last), 2);
+    });
+
+    test('vecesEnDiaDe ignora otros días y otros eventos', () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8, 5),
+            status: ScanStatus.denied),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.almuerzo, DateTime(2026, 10, 9, 12)),
+      ]);
+
+      expect(record.vecesEnDiaDe(record.eventos[2]), 1);
+      expect(record.vecesEnDiaDe(record.eventos[3]), 1);
+    });
+
+    test('denegadosDelDia agrupa con la cantidad de pases por evento', () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
+            status: ScanStatus.denied),
+        intento(Evento.desayunoDoble, DateTime(2026, 10, 9, 8, 30)),
+      ]);
+
+      final denegados = record.denegadosDelDia(record.eventos.last);
+
+      expect(denegados, hasLength(1));
+      expect(denegados.single.evento, Evento.desayuno);
+      expect(denegados.single.veces, 2);
+      expect(denegados.single.ultimo.status, ScanStatus.denied);
+    });
+
+    test('denegadosDelDia ignora los denegados de días anteriores', () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8, 5),
+            status: ScanStatus.denied),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+      ]);
+
+      expect(record.denegadosDelDia(record.eventos.last), isEmpty);
+    });
+  });
+
   group('ScanStatus', () {
     test('has all expected values', () {
       expect(ScanStatus.values, contains(ScanStatus.reserved));

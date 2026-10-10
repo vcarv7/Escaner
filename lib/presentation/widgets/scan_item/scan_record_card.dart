@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
 import 'scan_item_constants.dart';
 
@@ -147,41 +148,72 @@ class ScanRecordCard extends StatelessWidget {
     );
   }
 
-  /// Solo el último escaneo del registro: el acumulado del día confunde al
-  /// operador. El detalle completo sigue en el Excel y en la papelera.
+  /// Muestra lo que importa al operador: los eventos denegados del día con su
+  /// contador ("pasó ×N") y el último intento del registro. El acumulado
+  /// completo sigue en el Excel y en la papelera.
   Widget _buildEventos(BuildContext context) {
     if (record.eventos.isEmpty) return const SizedBox.shrink();
 
-    final eventoScan = record.eventos.last;
-    final esDenegado = eventoScan.status == ScanStatus.denied;
-    final color = esDenegado ? Colors.red.shade700 : Theme.of(context).colorScheme.primary;
+    final referencia = record.eventos.last;
+    final denegados = record.denegadosDelDia(referencia);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final denegado in denegados)
+          _buildEventoRow(
+            context,
+            evento: denegado.evento,
+            puerta: denegado.ultimo.puerta,
+            denegado: true,
+            veces: denegado.veces,
+          ),
+        if (!denegados.any((d) => d.evento == referencia.evento))
+          _buildEventoRow(
+            context,
+            evento: referencia.evento,
+            puerta: referencia.puerta,
+            denegado: referencia.status == ScanStatus.denied,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildEventoRow(
+    BuildContext context, {
+    required Evento evento,
+    String? puerta,
+    required bool denegado,
+    int veces = 1,
+  }) {
+    final color = denegado ? Colors.red.shade700 : Theme.of(context).colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         children: [
           Icon(
-            esDenegado ? Icons.block : Icons.restaurant,
+            denegado ? Icons.block : Icons.restaurant,
             size: 16,
             color: color,
           ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              eventoScan.evento.displayName,
+              evento.displayName,
               style: TextStyle(
                 fontSize: ScanItemConstants.infoFontSize,
                 color: color,
-                decoration: esDenegado ? TextDecoration.lineThrough : null,
+                decoration: denegado ? TextDecoration.lineThrough : null,
               ),
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
             ),
           ),
-          if (esDenegado) ...[
+          if (denegado) ...[
             const SizedBox(width: 6),
-            _buildDenegadoChip(),
+            _buildDenegadoChip(veces),
           ],
-          if (eventoScan.puerta != null) ...[
+          if (puerta != null) ...[
             const SizedBox(width: 8),
             Icon(
               Icons.door_front_door,
@@ -190,7 +222,7 @@ class ScanRecordCard extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              eventoScan.puerta!,
+              puerta,
               style: TextStyle(
                 fontSize: 13,
                 color: Colors.grey.shade600,
@@ -202,7 +234,7 @@ class ScanRecordCard extends StatelessWidget {
     );
   }
 
-  Widget _buildDenegadoChip() {
+  Widget _buildDenegadoChip(int veces) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
@@ -210,7 +242,7 @@ class ScanRecordCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
-        'Denegado',
+        veces > 1 ? 'Denegado ×$veces' : 'Denegado',
         style: TextStyle(
           fontSize: 11,
           color: Colors.red.shade800,
