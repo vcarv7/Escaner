@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
+import 'person_avatar.dart';
 import 'scan_item_constants.dart';
 
 class ScanRecordCard extends StatelessWidget {
@@ -330,25 +331,16 @@ class ScanRecordCard extends StatelessWidget {
     };
   }
 
+  /// Foto de la persona cuando existe; si no, iniciales sobre el color suave
+  /// del tipo (solapín/tarjeta) y un icono de respaldo para códigos sin nombre.
   Widget _buildBadge(bool isSolapine) {
-    final bgColor = ScanItemColors.getBackgroundColor(isSolapine);
-    final iconColor = ScanItemColors.getTypeColor(isSolapine);
-    final icon = isSolapine
-        ? ScanItemConstants.getSolapineIcon()
-        : ScanItemConstants.getTarjetaIcon();
-
-    return Container(
-      width: ScanItemConstants.badgeIconSize,
-      height: ScanItemConstants.badgeIconSize,
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Icon(
-        icon,
-        color: iconColor,
-        size: 28,
-      ),
+    return PersonAvatar(
+      nombre: record.personaNombre ?? '',
+      fotoUrl: record.personaFotoUrl,
+      size: ScanItemConstants.badgeIconSize,
+      backgroundColor: ScanItemColors.getBackgroundColor(isSolapine),
+      foregroundColor: ScanItemColors.getTypeColor(isSolapine),
+      fallbackIcon: isSolapine ? Icons.person_outline : Icons.credit_card,
     );
   }
 }

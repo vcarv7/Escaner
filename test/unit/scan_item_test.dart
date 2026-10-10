@@ -143,6 +143,35 @@ void main() {
         expect(deserialized.status, equals(record.status));
         expect(deserialized.isDuplicate, equals(record.isDuplicate));
       });
+      test('round-trip conserva personaFotoUrl', () {
+        final record = ScanRecord(
+          id: 'id-1',
+          code: 'ABC123',
+          type: ScanType.solapine,
+          scannedAt: DateTime(2026, 10, 9, 8),
+          personaFotoUrl: 'https://x/f.jpg',
+          eventos: const [],
+          status: ScanStatus.reserved,
+        );
+
+        final restored = ScanRecord.fromJson(record.toJson());
+
+        expect(restored.personaFotoUrl, 'https://x/f.jpg');
+      });
+
+      test('json viejo sin personaFotoUrl queda null', () {
+        final json = <String, dynamic>{
+          'id': 'id-1',
+          'code': 'ABC123',
+          'type': 'solapine',
+          'scannedAt': DateTime(2026, 10, 9, 8).toIso8601String(),
+          'categoriaResidente': 1,
+          'eventos': <dynamic>[],
+          'status': 'reserved',
+        };
+
+        expect(ScanRecord.fromJson(json).personaFotoUrl, isNull);
+      });
     });
 
     group('ultimoEscaneo', () {

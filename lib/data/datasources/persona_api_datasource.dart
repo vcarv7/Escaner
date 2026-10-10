@@ -1,4 +1,5 @@
 ﻿import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import '../../domain/entities/persona.dart';
 import '../../domain/repositories/persona_repository.dart';
@@ -206,7 +207,7 @@ class PersonaApiDatasource {
     final personas = <Persona>[];
     for (final item in results) {
       if (item is Map<String, dynamic>) {
-        final persona = _mapToPersona(item);
+        final persona = PersonaApiDatasource.mapToPersona(item);
         if (persona != null) {
           personas.add(persona);
         }
@@ -220,12 +221,17 @@ class PersonaApiDatasource {
     );
   }
 
-  Persona? _mapToPersona(Map<String, dynamic> json) {
+  /// Mapea un registro crudo del API a [Persona]. Pública para poder testear
+  /// el formato sin red. El campo pesado `foto` del payload se ignora: solo
+  /// nos interesa su URL liviana, `fotoUrl` (null = sin foto).
+  @visibleForTesting
+  static Persona? mapToPersona(Map<String, dynamic> json) {
     final id = json['id']?.toString();
     final codigoSolapin = json['codigoSolapin']?.toString() ?? '';
     final solapin = json['solapin']?.toString() ?? '';
     final nombreCompleto = json['nombreCompleto']?.toString() ?? '';
     final categoriaResidente = json['categoriaResidente'] as int? ?? 1;
+    final fotoUrl = json['fotoUrl']?.toString();
 
     if (id == null || id.isEmpty || codigoSolapin.isEmpty) {
       return null;
@@ -237,6 +243,7 @@ class PersonaApiDatasource {
       solapin: solapin,
       nombreCompleto: nombreCompleto,
       categoriaResidente: categoriaResidente,
+      fotoUrl: (fotoUrl == null || fotoUrl.isEmpty) ? null : fotoUrl,
     );
   }
 }
