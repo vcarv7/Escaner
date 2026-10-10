@@ -22,8 +22,8 @@ class HomeNavBar extends StatelessWidget {
           label: 'Escáner',
         ),
         NavigationDestination(
-          icon: Icon(Icons.bar_chart_outlined),
-          selectedIcon: Icon(Icons.bar_chart),
+          icon: Icon(Icons.description_outlined),
+          selectedIcon: Icon(Icons.description),
           label: 'Reporte',
         ),
         NavigationDestination(

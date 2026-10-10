@@ -73,7 +73,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                 if (puertaActual != null)
                   Flexible(
                     child: Text(
-                      'Puerta: $puertaActual',
+                      puertaActual,
                       overflow: TextOverflow.ellipsis,
                       maxLines: 1,
                       style: TextStyle(

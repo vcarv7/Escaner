@@ -158,7 +158,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Desayuno'), findsOneWidget);
-      expect(find.text('Puerta: 111'), findsOneWidget);
+      expect(find.text('111'), findsOneWidget);
       expect(find.text('SIGA'), findsNothing);
       expect(
         tester.widget<AppBar>(find.byType(AppBar)).centerTitle,
@@ -193,7 +193,7 @@ void main() {
 
       expect(find.text('SIGA'), findsOneWidget);
       expect(find.text('Desayuno'), findsNothing);
-      expect(find.text('Puerta: 111'), findsNothing);
+      expect(find.text('111'), findsNothing);
       expect(
         tester.widget<AppBar>(find.byType(AppBar)).centerTitle,
         isTrue,
