@@ -24,6 +24,10 @@ class _SolapinesListState extends State<SolapinesList> {
   final ScrollController _scrollController = ScrollController();
   bool _showScrollTopButton = false;
 
+  /// Último conteo de la lista ya filtrada; lo usa el listener de scroll para
+  /// decidir el botón "volver arriba" (antes miraba la lista sin filtrar).
+  int _ultimoConteoFiltrado = 0;
+
   @override
   void initState() {
     super.initState();
@@ -37,7 +41,7 @@ class _SolapinesListState extends State<SolapinesList> {
   }
 
   void _onScroll() {
-    final hasEnoughItems = widget.provider.records.length > 5;
+    final hasEnoughItems = _ultimoConteoFiltrado > 5;
     final shouldShowButton = hasEnoughItems && _scrollController.offset > 500;
 
     if (_showScrollTopButton != shouldShowButton) {
@@ -65,6 +69,7 @@ class _SolapinesListState extends State<SolapinesList> {
         final recordsFiltrados = FilterService.aplicarFiltros(allRecords, filtro);
 
         final sortedRecords = _ordenarRecords(recordsFiltrados, orden);
+        _ultimoConteoFiltrado = sortedRecords.length;
 
         final solapineCount = sortedRecords
             .where((r) => r.type == ScanType.solapine)
@@ -83,7 +88,7 @@ class _SolapinesListState extends State<SolapinesList> {
                 Expanded(child: _buildList(context, sortedRecords)),
               ],
             ),
-            if (_showScrollTopButton && sortedRecords.length > 5)
+            if (_showScrollTopButton)
               Positioned(
                 bottom: 16,
                 right: 16,
