@@ -170,10 +170,9 @@ class _HomePageState extends State<HomePage> {
   void _showAddManualDialog() => AddManualDialog.show(context, _registrarScan);
 
   /// Iconos del AppBar de Reporte: fecha, evento y puerta abren sus diálogos
-  /// de filtro (aplican en vivo). "Limpiar" aparece solo con filtros activos.
+  /// de filtro (aplican en vivo). Quitar filtros se hace desde los chips de
+  /// la lista.
   List<Widget> _accionesReporte(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
-
     return [
       Semantics(
         label: 'Filtrar por fecha',
@@ -229,17 +228,6 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
-      if (settings.filtro.hayFiltroActivo)
-        Semantics(
-          label: 'Limpiar filtros',
-          child: IconButton(
-            icon: const Icon(Icons.filter_alt_off),
-            iconSize: 24,
-            tooltip: 'Limpiar filtros',
-            onPressed: () =>
-                settings.setFiltro(FiltroData(fecha: DateTime.now())),
-          ),
-        ),
     ];
   }
 
