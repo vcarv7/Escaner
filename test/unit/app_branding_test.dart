@@ -214,6 +214,8 @@ void main() {
       await tester.pump();
 
       expect(find.text('Escáner'), findsOneWidget);
+      expect(find.text('Reporte'), findsOneWidget);
+      expect(find.text('Ajustes'), findsOneWidget);
       expect(find.text('Scans'), findsNothing);
     });
   });

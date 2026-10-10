@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../providers/evento_provider.dart';
-import '../providers/settings_provider.dart';
 import '../providers/puerta_provider.dart';
-import 'dialogs/filtro_dialog.dart';
 import 'dialogs/evento_selector_dialog.dart';
 import 'dialogs/puerta_selector_dialog.dart';
 
@@ -16,30 +14,25 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// centrado: el contexto de evento/puerta solo aplica al escaneo.
   final bool showContext;
 
+  /// Título alternativo cuando no hay contexto (Reporte muestra "Reporte").
+  final String? title;
+
   const HomeAppBar({
     super.key,
     required this.onMenuPressed,
     this.showActions = true,
     this.showContext = true,
+    this.title,
   });
 
   @override
   Size get preferredSize => const Size.fromHeight(AppTheme.appBarHeight);
 
-  static Future<FiltroData?> _showFiltroDialog(BuildContext context, FiltroData filtro) async {
-    return showDialog<FiltroData>(
-      context: context,
-      builder: (context) => FiltroDialog(filtroInicial: filtro),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final eventoProvider = context.watch<EventoProvider>();
-    final settings = context.watch<SettingsProvider>();
     final puertaProvider = context.watch<PuertaProvider>();
     final eventoActual = eventoProvider.eventoActual;
-    final filtro = settings.filtro;
     final puertaActual = puertaProvider.puertaSeleccionada;
 
     // El contexto operativo (evento/puerta) solo vive en el tab de escaneo.
@@ -84,7 +77,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
               ],
             )
-          : const Text('SIGA'),
+          : Text(title ?? 'SIGA'),
       centerTitle: !mostrarContexto,
       actions: [
         if (showActions) ...[
@@ -112,15 +105,6 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   puertaProvider.seleccionarPuerta(puerta);
                 }
               },
-            ),
-          ),
-          Semantics(
-            label: 'Filtrar escaneos',
-            child: IconButton(
-              icon: const Icon(Icons.filter_list),
-              iconSize: 26,
-              tooltip: 'Filtrar',
-              onPressed: () => _showFiltroDialog(context, filtro),
             ),
           ),
         ],

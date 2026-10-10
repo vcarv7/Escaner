@@ -20,6 +20,8 @@ import '../widgets/dialogs/puerta_selector_dialog.dart';
 import '../widgets/drawer/app_drawer.dart';
 import '../widgets/overlay/overlay_message.dart';
 import '../widgets/common/math_curve_loader.dart';
+import '../widgets/reporte/exportar_solapines.dart';
+import 'reporte_page.dart';
 import 'settings_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -186,7 +188,6 @@ class _HomePageState extends State<HomePage> {
             final personaProvider = context.watch<PersonaProvider>();
             final eventoProvider = context.watch<EventoProvider>();
             final puertaProvider = context.watch<PuertaProvider>();
-            final settings = context.watch<SettingsProvider>();
 
             // Cámara e ingreso manual comparten el bloqueo: sin catálogo,
             // evento o puerta, `_registrarScan` descartaría el código.
@@ -202,6 +203,7 @@ class _HomePageState extends State<HomePage> {
                 onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
                 showActions: _selectedIndex == 0,
                 showContext: _selectedIndex == 0,
+                title: _selectedIndex == 1 ? 'Reporte' : null,
               ),
               drawer: const AppDrawer(),
               body: Stack(
@@ -223,8 +225,8 @@ class _HomePageState extends State<HomePage> {
                         ),
                       );
                     },
-                    child: _selectedIndex == 0
-                        ? Column(
+                    child: switch (_selectedIndex) {
+                      0 => Column(
                             key: const ValueKey(0),
                             children: [
                               Padding(
@@ -244,37 +246,48 @@ class _HomePageState extends State<HomePage> {
                                     constraints: BoxConstraints(
                                       maxWidth: isLargeScreen ? 800 : double.infinity,
                                     ),
-                                    child: SolapinesList(
-                                      provider: provider,
-                                      filtro: settings.filtro,
-                                    ),
+                                    child: SolapinesList(provider: provider),
                                   ),
                                 ),
                               ),
                             ],
-                          )
-                        : const SettingsPage(key: ValueKey(1)),
+                          ),
+                      1 => const ReportePage(key: ValueKey(1)),
+                      _ => const SettingsPage(key: ValueKey(2)),
+                    },
                   ),
                 ],
               ),
-              floatingActionButton: _selectedIndex == 0
-                  ? Semantics(
-                      // Sin catálogo, evento o puerta el ingreso manual no
-                      // puede registrarse: el diálogo se cierra antes de
-                      // validar, así que el botón deshabilitado con el motivo
-                      // es la única forma de que el operador entienda.
-                      label: mensajeBloqueo ?? 'Agregar Solapín manualmente',
-                      child: FloatingActionButton(
-                        key: const ValueKey('fab_add'),
-                        onPressed: mensajeBloqueo == null
-                            ? _showAddManualDialog
-                            : null,
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                        child: const Icon(Icons.add),
-                      ),
-                    )
-                  : null,
+              floatingActionButton: switch (_selectedIndex) {
+                0 => Semantics(
+                    // Sin catálogo, evento o puerta el ingreso manual no
+                    // puede registrarse: el diálogo se cierra antes de
+                    // validar, así que el botón deshabilitado con el motivo
+                    // es la única forma de que el operador entienda.
+                    label: mensajeBloqueo ?? 'Agregar Solapín manualmente',
+                    child: FloatingActionButton(
+                      key: const ValueKey('fab_add'),
+                      onPressed: mensajeBloqueo == null
+                          ? _showAddManualDialog
+                          : null,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                      child: const Icon(Icons.add),
+                    ),
+                  ),
+                1 => Semantics(
+                    label: 'Exportar escaneos a Excel',
+                    child: FloatingActionButton.extended(
+                      key: const ValueKey('fab_exportar'),
+                      onPressed: () => exportarSolapines(context),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                      icon: const Icon(Icons.file_download_outlined),
+                      label: const Text('Exportar'),
+                    ),
+                  ),
+                _ => null,
+              },
               bottomNavigationBar: HomeNavBar(
                 selectedIndex: _selectedIndex,
                 onDestinationSelected: (index) => setState(() => _selectedIndex = index),
