@@ -104,9 +104,11 @@ class _SolapinesListState extends State<SolapinesList> {
 
   List<ScanRecord> _ordenarRecords(List<ScanRecord> records, OrdenScaneados orden) {
     final sorted = List<ScanRecord>.from(records);
+    // Por último escaneo, no por scannedAt (fecha del primer registro): al
+    // re-escanear con otro evento el registro debe subir al tope.
     sorted.sort((a, b) => orden == OrdenScaneados.ascendente
-        ? a.scannedAt.compareTo(b.scannedAt)
-        : b.scannedAt.compareTo(a.scannedAt));
+        ? a.ultimoEscaneo.compareTo(b.ultimoEscaneo)
+        : b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
     return sorted;
   }
 

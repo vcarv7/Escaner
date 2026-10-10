@@ -220,7 +220,7 @@ class ScanRecordCard extends StatelessWidget {
     return Row(
       children: [
         Text(
-          ScanItemConstants.formatDate(record.scannedAt),
+          ScanItemConstants.formatDate(record.ultimoEscaneo),
           style: const TextStyle(fontSize: ScanItemConstants.infoFontSize),
         ),
         const SizedBox(width: 12),

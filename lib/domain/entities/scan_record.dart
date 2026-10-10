@@ -68,6 +68,16 @@ class ScanRecord {
     this.isDuplicate = false,
   });
 
+  /// Timestamp del [EventoScan] más reciente (incluye intentos denegados).
+  /// Ordena la lista —la actividad más reciente primero— y fecha la card.
+  /// Fallback a [scannedAt] para registros sin eventos (datos viejos).
+  DateTime get ultimoEscaneo {
+    if (eventos.isEmpty) return scannedAt;
+    return eventos
+        .map((e) => e.timestamp)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+  }
+
   ScanRecord copyWith({
     String? id,
     String? code,

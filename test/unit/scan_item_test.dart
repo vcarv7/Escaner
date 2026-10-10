@@ -144,6 +144,62 @@ void main() {
         expect(deserialized.isDuplicate, equals(record.isDuplicate));
       });
     });
+
+    group('ultimoEscaneo', () {
+      test('returns the latest event timestamp, not scannedAt', () {
+        final first = DateTime(2026, 10, 9, 8, 0);
+        final latest = DateTime(2026, 10, 10, 12, 30);
+        final record = ScanRecord(
+          id: 'test-id',
+          code: 'ABC123',
+          type: ScanType.solapine,
+          scannedAt: first,
+          eventos: [
+            EventoScan(evento: Evento.desayuno, timestamp: first),
+            EventoScan(evento: Evento.almuerzo, timestamp: latest),
+          ],
+          status: ScanStatus.reserved,
+        );
+
+        expect(record.ultimoEscaneo, equals(latest));
+      });
+
+      test('counts denied attempts as activity', () {
+        final first = DateTime(2026, 10, 9, 8, 0);
+        final denied = DateTime(2026, 10, 9, 9, 15);
+        final record = ScanRecord(
+          id: 'test-id',
+          code: 'ABC123',
+          type: ScanType.solapine,
+          scannedAt: first,
+          eventos: [
+            EventoScan(evento: Evento.desayuno, timestamp: first),
+            EventoScan(
+              evento: Evento.desayuno,
+              timestamp: denied,
+              status: ScanStatus.denied,
+            ),
+          ],
+          status: ScanStatus.denied,
+        );
+
+        expect(record.ultimoEscaneo, equals(denied));
+      });
+
+      test('falls back to scannedAt when there are no events', () {
+        final now = DateTime(2026, 10, 9, 8, 0);
+        final record = ScanRecord(
+          id: 'test-id',
+          code: 'ABC123',
+          type: ScanType.solapine,
+          scannedAt: now,
+          eventos: [],
+          status: ScanStatus.inactive,
+        );
+
+        expect(record.ultimoEscaneo, equals(now));
+      });
+    });
   });
 
   group('ScanStatus', () {
