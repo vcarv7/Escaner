@@ -268,6 +268,42 @@ void main() {
 
       expect(record.denegadosDelDia(record.eventos.last), isEmpty);
     });
+
+    test('denegadosDelDia respeta el alcance del filtro', () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
+            status: ScanStatus.denied),
+        intento(Evento.desayunoDoble, DateTime(2026, 10, 9, 8, 30)),
+      ]);
+
+      expect(
+        record.denegadosDelDia(record.eventos.last,
+            filtro: [Evento.desayuno]),
+        hasLength(1),
+      );
+      expect(
+        record.denegadosDelDia(record.eventos.last,
+            filtro: [Evento.desayunoDoble]),
+        isEmpty,
+      );
+    });
+
+    test('ultimoIntentoPara devuelve el último del filtro o el global', () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
+            status: ScanStatus.denied),
+        intento(Evento.desayunoDoble, DateTime(2026, 10, 9, 8, 30)),
+      ]);
+
+      expect(record.ultimoIntentoPara(const []), record.eventos.last);
+      expect(
+        record.ultimoIntentoPara([Evento.desayuno])?.status,
+        ScanStatus.denied,
+      );
+      expect(record.ultimoIntentoPara([Evento.comida]), isNull);
+    });
   });
 
   group('ScanStatus', () {

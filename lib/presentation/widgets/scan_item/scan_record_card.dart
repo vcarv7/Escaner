@@ -6,9 +6,14 @@ import 'scan_item_constants.dart';
 class ScanRecordCard extends StatelessWidget {
   final ScanRecord record;
 
+  /// Eventos activos en el filtro de la lista. Con la lista vacía la tarjeta
+  /// muestra el último intento global (comportamiento sin filtro).
+  final List<Evento> eventosFiltrados;
+
   const ScanRecordCard({
     super.key,
     required this.record,
+    this.eventosFiltrados = const [],
   });
 
   @override
@@ -16,9 +21,15 @@ class ScanRecordCard extends StatelessWidget {
     final isSolapine = record.type == ScanType.solapine;
     final screenWidth = MediaQuery.of(context).size.width;
 
+    // Referencia: último intento de los eventos filtrados (o el último global
+    // sin filtro). El badge y el color la reflejan para que el filtro no mienta.
+    final referencia = record.ultimoIntentoPara(eventosFiltrados) ??
+        (record.eventos.isEmpty ? null : record.eventos.last);
+    final statusMostrado = referencia?.status ?? record.status;
+
     final card = Semantics(
       container: true,
-      label: _buildSemanticsLabel(),
+      label: _buildSemanticsLabel(statusMostrado, referencia),
       child: Card(
         margin: const EdgeInsets.only(bottom: ScanItemConstants.cardMargin),
         child: Padding(
@@ -34,7 +45,7 @@ class ScanRecordCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildNombre(),
+                        _buildNombre(statusMostrado),
                         const SizedBox(height: 4),
                         _buildSolapin(),
                         const SizedBox(height: 6),
@@ -45,9 +56,9 @@ class ScanRecordCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              _buildEventos(context),
+              _buildEventos(context, referencia),
               const SizedBox(height: 8),
-              _buildBadgeRow(context),
+              _buildBadgeRow(context, statusMostrado),
             ],
           ),
         ),
@@ -64,24 +75,36 @@ class ScanRecordCard extends StatelessWidget {
     return card;
   }
 
-  String _buildSemanticsLabel() {
-    final statusText = _statusLabel();
+  String _buildSemanticsLabel(ScanStatus statusMostrado, EventoScan? referencia) {
+    final statusText = _statusLabel(statusMostrado);
     final categoriaText = record.categoriaResidente == 1 ? 'Interno' : 'Externo';
-    final eventosText = record.eventos.isEmpty
-        ? ''
-        : ', ${record.eventos.last.evento.displayName}';
+
+    final denegados = referencia == null
+        ? const <IntentoDenegado>[]
+        : record.denegadosDelDia(referencia, filtro: eventosFiltrados);
+
+    final partes = <String>[
+      for (final denegado in denegados)
+        '${denegado.evento.displayName} denegado ${denegado.veces} veces',
+    ];
+    if (referencia != null &&
+        !denegados.any((d) => d.evento == referencia.evento)) {
+      partes.add(referencia.evento.displayName);
+    }
+
+    final eventosText = partes.isEmpty ? '' : ', ${partes.join(', ')}';
     return '${record.personaNombre ?? statusText}, solapín ${record.personaSolapine ?? record.code}, $categoriaText$eventosText, $statusText';
   }
 
-  Widget _buildNombre() {
-    if (record.status == ScanStatus.reserved || record.status == ScanStatus.denied) {
+  Widget _buildNombre(ScanStatus statusMostrado) {
+    if (statusMostrado == ScanStatus.reserved || statusMostrado == ScanStatus.denied) {
       if (record.personaNombre != null) {
         return Text(
           record.personaNombre!,
           style: TextStyle(
             fontSize: ScanItemConstants.nombreFontSize,
             fontWeight: FontWeight.w600,
-            color: record.status == ScanStatus.denied
+            color: statusMostrado == ScanStatus.denied
                 ? ScanItemColors.denied
                 : null,
           ),
@@ -94,7 +117,7 @@ class ScanRecordCard extends StatelessWidget {
 
     // `inactive` hoy significa "no está en la lista" (el catálogo no trae un
     // estado real de la persona). `notReserved` es legacy: no se asigna.
-    final label = record.status == ScanStatus.inactive
+    final label = statusMostrado == ScanStatus.inactive
         ? 'No encontrado en lista'
         : 'No Reservado';
 
@@ -149,13 +172,16 @@ class ScanRecordCard extends StatelessWidget {
   }
 
   /// Muestra lo que importa al operador: los eventos denegados del día con su
-  /// contador ("pasó ×N") y el último intento del registro. El acumulado
-  /// completo sigue en el Excel y en la papelera.
-  Widget _buildEventos(BuildContext context) {
-    if (record.eventos.isEmpty) return const SizedBox.shrink();
+  /// contador ("pasó ×N") y el intento de referencia (el último del filtro, o
+  /// el último global sin filtro). El acumulado completo sigue en el Excel y
+  /// en la papelera.
+  Widget _buildEventos(BuildContext context, EventoScan? referencia) {
+    if (record.eventos.isEmpty || referencia == null) {
+      return const SizedBox.shrink();
+    }
 
-    final referencia = record.eventos.last;
-    final denegados = record.denegadosDelDia(referencia);
+    final denegados =
+        record.denegadosDelDia(referencia, filtro: eventosFiltrados);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,7 +278,7 @@ class ScanRecordCard extends StatelessWidget {
     );
   }
 
-  Widget _buildBadgeRow(BuildContext context) {
+  Widget _buildBadgeRow(BuildContext context, ScanStatus statusMostrado) {
     return Row(
       children: [
         Text(
@@ -260,18 +286,18 @@ class ScanRecordCard extends StatelessWidget {
           style: const TextStyle(fontSize: ScanItemConstants.infoFontSize),
         ),
         const SizedBox(width: 12),
-        _buildStatusBadge(),
+        _buildStatusBadge(statusMostrado),
       ],
     );
   }
 
-  Widget _buildStatusBadge() {
-    if (record.status == ScanStatus.notReserved ||
-        record.status == ScanStatus.inactive) {
+  Widget _buildStatusBadge(ScanStatus statusMostrado) {
+    if (statusMostrado == ScanStatus.notReserved ||
+        statusMostrado == ScanStatus.inactive) {
       return const SizedBox.shrink();
     }
 
-    final (bgColor, textColor, text) = switch (record.status) {
+    final (bgColor, textColor, text) = switch (statusMostrado) {
       ScanStatus.reserved => (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
       ScanStatus.inactive => (Colors.orange.shade100, Colors.orange.shade800, 'No encontrado en lista'),
       ScanStatus.denied => (Colors.red.shade100, Colors.red.shade800, 'Acceso Denegado'),
@@ -295,8 +321,8 @@ class ScanRecordCard extends StatelessWidget {
     );
   }
 
-  String _statusLabel() {
-    return switch (record.status) {
+  String _statusLabel(ScanStatus statusMostrado) {
+    return switch (statusMostrado) {
       ScanStatus.reserved => 'Reservado',
       ScanStatus.inactive => 'No encontrado en lista',
       ScanStatus.denied => 'Acceso Denegado',

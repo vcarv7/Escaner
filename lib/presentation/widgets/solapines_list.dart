@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/services/filter_service.dart';
+import '../../domain/entities/evento.dart';
 import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
 import '../providers/settings_provider.dart';
@@ -93,7 +94,7 @@ class _SolapinesListState extends State<SolapinesList> {
               children: [
                 _buildHeader(context, solapineCount, tarjetaCount, orden),
                 _buildFiltroChips(context, filtro),
-                Expanded(child: _buildList(context, visibles)),
+                Expanded(child: _buildList(context, visibles, filtro.eventos)),
               ],
             ),
             if (_showScrollTopButton)
@@ -240,7 +241,11 @@ class _SolapinesListState extends State<SolapinesList> {
     );
   }
 
-  Widget _buildList(BuildContext context, List<ScanRecord> records) {
+  Widget _buildList(
+    BuildContext context,
+    List<ScanRecord> records,
+    List<Evento> eventosFiltrados,
+  ) {
     if (records.isEmpty) {
       return const EmptyState(
         title: 'Sin resultados',
@@ -254,7 +259,10 @@ class _SolapinesListState extends State<SolapinesList> {
       controller: _scrollController,
       itemCount: records.length,
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      itemBuilder: (context, index) => ScanRecordCard(record: records[index]),
+      itemBuilder: (context, index) => ScanRecordCard(
+        record: records[index],
+        eventosFiltrados: eventosFiltrados,
+      ),
     );
   }
 }

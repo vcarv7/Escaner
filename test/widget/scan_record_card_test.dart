@@ -128,4 +128,93 @@ void main() {
     expect(find.text('Denegado ×3'), findsOneWidget);
     expect(find.text('Acceso Denegado'), findsOneWidget);
   });
+
+  testWidgets('con filtro de desayuno muestra el denegado y su badge',
+      (tester) async {
+    final record = ScanRecord(
+      id: '5',
+      code: 'ABC001',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 9, 8),
+      personaNombre: 'Pedro',
+      personaSolapine: '1234',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8),
+        ),
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8, 5),
+          status: ScanStatus.denied,
+        ),
+        EventoScan(
+          evento: Evento.desayunoDoble,
+          timestamp: DateTime(2026, 10, 9, 8, 30),
+        ),
+      ],
+      status: ScanStatus.reserved,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScanRecordCard(
+            record: record,
+            eventosFiltrados: [Evento.desayuno],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Desayuno'), findsOneWidget);
+    expect(find.text('Denegado ×2'), findsOneWidget);
+    expect(find.text('Acceso Denegado'), findsOneWidget);
+    expect(find.text('Doble desayuno'), findsNothing);
+    expect(find.text('Reservado'), findsNothing);
+  });
+
+  testWidgets('con filtro de doble desayuno no se cuela el denegado',
+      (tester) async {
+    final record = ScanRecord(
+      id: '6',
+      code: 'ABC001',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 9, 8),
+      personaNombre: 'Pedro',
+      personaSolapine: '1234',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8),
+        ),
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8, 5),
+          status: ScanStatus.denied,
+        ),
+        EventoScan(
+          evento: Evento.desayunoDoble,
+          timestamp: DateTime(2026, 10, 9, 8, 30),
+        ),
+      ],
+      status: ScanStatus.reserved,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScanRecordCard(
+            record: record,
+            eventosFiltrados: [Evento.desayunoDoble],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Doble desayuno'), findsOneWidget);
+    expect(find.text('Reservado'), findsOneWidget);
+    expect(find.text('Denegado ×2'), findsNothing);
+    expect(find.text('Acceso Denegado'), findsNothing);
+  });
 }

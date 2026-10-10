@@ -95,11 +95,29 @@ class ScanRecord {
         .length;
   }
 
+  /// Último intento cuyo evento esté en [filtro]. Con [filtro] vacío devuelve
+  /// el último intento del registro; sin coincidencias, null.
+  EventoScan? ultimoIntentoPara(List<Evento> filtro) {
+    if (eventos.isEmpty) return null;
+    if (filtro.isEmpty) return eventos.last;
+    for (final intento in eventos.reversed) {
+      if (filtro.contains(intento.evento)) return intento;
+    }
+    return null;
+  }
+
   /// Eventos del día de [referencia] cuyo último intento del día quedó
   /// denegado, agrupados por evento y en orden cronológico de aparición.
   /// [IntentoDenegado.veces] incluye el primer pase válido del día.
-  List<IntentoDenegado> denegadosDelDia(EventoScan referencia) {
+  /// Con [filtro] no vacío solo se consideran esos eventos.
+  List<IntentoDenegado> denegadosDelDia(
+    EventoScan referencia, {
+    List<Evento> filtro = const [],
+  }) {
+    bool enAlcance(Evento evento) => filtro.isEmpty || filtro.contains(evento);
+
     final delDia = eventos.where((e) =>
+        enAlcance(e.evento) &&
         e.timestamp.year == referencia.timestamp.year &&
         e.timestamp.month == referencia.timestamp.month &&
         e.timestamp.day == referencia.timestamp.day);
