@@ -87,13 +87,25 @@ class _ScannerWidgetState extends State<ScannerWidget> {
     if (_isProcessing) return;
     if (!widget.enabled) return;
 
-    // Verificar barcodes ANTES de activar _isProcessing para evitar
-    // que el escáner quede pausado permanentemente si llega una captura vacía.
-    final barcodes = capture.barcodes;
-    if (barcodes.isEmpty) return;
+    // Una captura puede traer varios barcodes (QR + código de barras): se
+    // elige el primer valor usable y se prefiere uno que valide; si ninguno
+    // valida, se muestra el error con el primero. Verificar ANTES de activar
+    // _isProcessing evita que el escáner quede pausado permanentemente si
+    // llega una captura vacía.
+    String? primerValor;
+    String? codigoValido;
+    for (final barcode in capture.barcodes) {
+      final value = barcode.rawValue?.trim();
+      if (value == null || value.isEmpty) continue;
+      primerValor ??= value;
+      if (ValidationUtils.validateCode(value) == null) {
+        codigoValido = value;
+        break;
+      }
+    }
 
-    final rawValue = barcodes.first.rawValue;
-    if (rawValue == null || rawValue.isEmpty) return;
+    final rawValue = codigoValido ?? primerValor;
+    if (rawValue == null) return;
 
     _isProcessing = true;
     setState(() {});

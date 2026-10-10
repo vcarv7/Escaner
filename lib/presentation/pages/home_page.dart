@@ -91,6 +91,9 @@ class _HomePageState extends State<HomePage> {
   /// validación → registro → feedback. Antes esto estaba duplicado en dos
   /// métodos casi idénticos que solo divergían en el origen del código.
   Future<void> _registrarScan(String code) async {
+    // Un barcode puede traer espacios o saltos de línea: normalizar UNA vez
+    // acá para que validación, registro y feedback usen el mismo valor.
+    final codigo = code.trim().toUpperCase();
     if (!_catalogoDisponible()) return;
 
     final eventoProvider = context.read<EventoProvider>();
@@ -120,20 +123,20 @@ class _HomePageState extends State<HomePage> {
     final personaProvider = context.read<PersonaProvider>();
     final provider = context.read<ScanProvider>();
 
-    if (!ValidationUtils.isValidCode(code)) {
+    if (!ValidationUtils.isValidCode(codigo)) {
       if (!mounted) return;
       OverlayMessage.error(context, AppConstants.solapinInvalidoMensaje);
       return;
     }
 
     final outcome = provider.processScan(
-      code,
+      codigo,
       eventoProvider.eventoActual!,
       puerta,
       personaProvider,
     );
 
-    _showScanFeedback(code, outcome, provider);
+    _showScanFeedback(codigo, outcome, provider);
   }
 
   void _showScanFeedback(String code, ScanOutcome outcome, ScanProvider provider) {
@@ -156,7 +159,10 @@ class _HomePageState extends State<HomePage> {
     if (outcome == ScanOutcome.registrado) {
       context.read<SettingsProvider>().triggerScanFeedback();
       final categoria = item.categoriaResidente == 1 ? 'Interno' : 'Externo';
-      OverlayMessage.success(context, '${item.personaNombre} - $categoria');
+      final nombre = (item.personaNombre ?? '').trim();
+      // Con nombre vacío en el catálogo, mostrar el código.
+      final etiqueta = nombre.isEmpty ? item.code : nombre;
+      OverlayMessage.success(context, '$etiqueta - $categoria');
     } else {
       final veces = item.vecesEnDiaDe(item.eventos.last);
       OverlayMessage.error(context, 'Acceso Denegado ($vecesª vez)');
