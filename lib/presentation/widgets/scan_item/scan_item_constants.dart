@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_utils.dart' as app_date;
+import '../../../domain/entities/scan_record.dart';
 
 class ScanItemColors {
   static const Color solapine = AppTheme.primary;
@@ -48,6 +49,23 @@ class ScanItemConstants {
 
   static IconData getSolapineIcon() => Icons.tag;
   static IconData getTarjetaIcon() => Icons.credit_card;
+
+  /// Máximo de tarjetas visibles en el home: solo los últimos escaneos.
+  static const int maxEscaneosVisibles = 3;
+
+  /// Los [n] escaneos más recientes, en el orden del toggle ([descendente]
+  /// = más nuevo primero). El resto queda fuera de la vista pero sigue en los
+  /// registros (exportar, papelera, filtros).
+  static List<ScanRecord> ultimosN(
+    List<ScanRecord> records,
+    int n, {
+    required bool descendente,
+  }) {
+    final recientes = List<ScanRecord>.from(records)
+      ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
+    final top = recientes.take(n).toList();
+    return descendente ? top : top.reversed.toList();
+  }
 
   static String formatDate(DateTime date) => app_date.DateUtils.formatDate(date);
 

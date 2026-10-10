@@ -66,8 +66,10 @@ class ScanRecordCard extends StatelessWidget {
   String _buildSemanticsLabel() {
     final statusText = _statusLabel();
     final categoriaText = record.categoriaResidente == 1 ? 'Interno' : 'Externo';
-    final eventosText = record.eventos.map((e) => e.evento.displayName).join(', ');
-    return '${record.personaNombre ?? statusText}, solapín ${record.personaSolapine ?? record.code}, $categoriaText, $eventosText, $statusText';
+    final eventosText = record.eventos.isEmpty
+        ? ''
+        : ', ${record.eventos.last.evento.displayName}';
+    return '${record.personaNombre ?? statusText}, solapín ${record.personaSolapine ?? record.code}, $categoriaText$eventosText, $statusText';
   }
 
   Widget _buildNombre() {
@@ -145,58 +147,58 @@ class ScanRecordCard extends StatelessWidget {
     );
   }
 
+  /// Solo el último escaneo del registro: el acumulado del día confunde al
+  /// operador. El detalle completo sigue en el Excel y en la papelera.
   Widget _buildEventos(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: record.eventos.map((eventoScan) {
-        final esDenegado = eventoScan.status == ScanStatus.denied;
-        final color = esDenegado ? Colors.red.shade700 : Theme.of(context).colorScheme.primary;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            children: [
-              Icon(
-                esDenegado ? Icons.block : Icons.restaurant,
-                size: 16,
-                color: color,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  eventoScan.evento.displayName,
-                  style: TextStyle(
-                    fontSize: ScanItemConstants.infoFontSize,
-                    color: color,
-                    decoration: esDenegado ? TextDecoration.lineThrough : null,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
-              ),
-              if (esDenegado) ...[
-                const SizedBox(width: 6),
-                _buildDenegadoChip(),
-              ],
-              if (eventoScan.puerta != null) ...[
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.door_front_door,
-                  size: 16,
-                  color: Colors.grey.shade600,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  eventoScan.puerta!,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ],
-            ],
+    if (record.eventos.isEmpty) return const SizedBox.shrink();
+
+    final eventoScan = record.eventos.last;
+    final esDenegado = eventoScan.status == ScanStatus.denied;
+    final color = esDenegado ? Colors.red.shade700 : Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(
+            esDenegado ? Icons.block : Icons.restaurant,
+            size: 16,
+            color: color,
           ),
-        );
-      }).toList(),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              eventoScan.evento.displayName,
+              style: TextStyle(
+                fontSize: ScanItemConstants.infoFontSize,
+                color: color,
+                decoration: esDenegado ? TextDecoration.lineThrough : null,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
+          ),
+          if (esDenegado) ...[
+            const SizedBox(width: 6),
+            _buildDenegadoChip(),
+          ],
+          if (eventoScan.puerta != null) ...[
+            const SizedBox(width: 8),
+            Icon(
+              Icons.door_front_door,
+              size: 16,
+              color: Colors.grey.shade600,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              eventoScan.puerta!,
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

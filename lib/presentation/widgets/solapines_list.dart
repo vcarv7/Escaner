@@ -71,6 +71,14 @@ class _SolapinesListState extends State<SolapinesList> {
         final sortedRecords = _ordenarRecords(recordsFiltrados, orden);
         _ultimoConteoFiltrado = sortedRecords.length;
 
+        // La vista principal solo muestra los últimos escaneos; el resto de
+        // los registros sigue vivo (exportación, papelera, filtros).
+        final visibles = ScanItemConstants.ultimosN(
+          recordsFiltrados,
+          ScanItemConstants.maxEscaneosVisibles,
+          descendente: orden == OrdenScaneados.descendente,
+        );
+
         final solapineCount = sortedRecords
             .where((r) => r.type == ScanType.solapine)
             .length;
@@ -85,7 +93,7 @@ class _SolapinesListState extends State<SolapinesList> {
               children: [
                 _buildHeader(context, solapineCount, tarjetaCount, orden),
                 _buildFiltroChips(context, filtro),
-                Expanded(child: _buildList(context, sortedRecords)),
+                Expanded(child: _buildList(context, visibles)),
               ],
             ),
             if (_showScrollTopButton)
