@@ -57,7 +57,6 @@ class ScanRecord {
   final int categoriaResidente;
   final List<EventoScan> eventos;
   final ScanStatus status;
-  final bool isDuplicate;
 
   const ScanRecord({
     required this.id,
@@ -70,7 +69,6 @@ class ScanRecord {
     this.categoriaResidente = 1,
     required this.eventos,
     required this.status,
-    this.isDuplicate = false,
   });
 
   /// Timestamp del [EventoScan] más reciente (incluye intentos denegados).
@@ -150,7 +148,6 @@ class ScanRecord {
     int? categoriaResidente,
     List<EventoScan>? eventos,
     ScanStatus? status,
-    bool? isDuplicate,
   }) {
     return ScanRecord(
       id: id ?? this.id,
@@ -163,7 +160,6 @@ class ScanRecord {
       categoriaResidente: categoriaResidente ?? this.categoriaResidente,
       eventos: eventos ?? this.eventos,
       status: status ?? this.status,
-      isDuplicate: isDuplicate ?? this.isDuplicate,
     );
   }
 
@@ -178,7 +174,6 @@ class ScanRecord {
     'categoriaResidente': categoriaResidente,
     'eventos': eventos.map((e) => e.toJson()).toList(),
     'status': status.name,
-    'isDuplicate': isDuplicate,
   };
 
   factory ScanRecord.fromJson(Map<String, dynamic> json) => ScanRecord(
@@ -199,6 +194,5 @@ class ScanRecord {
       (s) => s.name == json['status'],
       orElse: () => ScanStatus.reserved,
     ),
-    isDuplicate: json['isDuplicate'] as bool? ?? false,
   );
 }

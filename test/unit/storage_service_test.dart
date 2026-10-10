@@ -22,7 +22,6 @@ void main() {
           },
         ],
         'status': status,
-        'isDuplicate': false,
       };
 
   group('StorageService.parsePayload', () {

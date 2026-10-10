@@ -22,7 +22,6 @@ void main() {
         expect(record.scannedAt, equals(now));
         expect(record.eventos, isEmpty);
         expect(record.status, equals(ScanStatus.reserved));
-        expect(record.isDuplicate, isFalse);
         expect(record.categoriaResidente, equals(1));
       });
 
@@ -40,7 +39,6 @@ void main() {
           categoriaResidente: 2,
           eventos: eventos,
           status: ScanStatus.denied,
-          isDuplicate: true,
         );
 
         expect(record.id, equals('test-id'));
@@ -53,7 +51,6 @@ void main() {
         expect(record.categoriaResidente, equals(2));
         expect(record.eventos, equals(eventos));
         expect(record.status, equals(ScanStatus.denied));
-        expect(record.isDuplicate, isTrue);
       });
     });
 
@@ -123,7 +120,6 @@ void main() {
           categoriaResidente: 2,
           eventos: [EventoScan(evento: Evento.almuerzo, timestamp: now, puerta: '111')],
           status: ScanStatus.reserved,
-          isDuplicate: false,
         );
 
         final json = record.toJson();
@@ -141,7 +137,6 @@ void main() {
         expect(deserialized.eventos.first.evento, equals(record.eventos.first.evento));
         expect(deserialized.eventos.first.puerta, equals(record.eventos.first.puerta));
         expect(deserialized.status, equals(record.status));
-        expect(deserialized.isDuplicate, equals(record.isDuplicate));
       });
     });
 
