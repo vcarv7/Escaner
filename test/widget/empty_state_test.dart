@@ -51,6 +51,28 @@ void main() {
       expect(find.text('Escanea algunos Solapines'), findsOneWidget);
     });
 
+    testWidgets('usa los tamaños grandes del rediseño', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: EmptyState(
+              title: 'Sin resultados',
+              subtitle: 'No hay escaneos para los filtros seleccionados',
+            ),
+          ),
+        ),
+      );
+
+      final titulo = tester.widget<Text>(find.text('Sin resultados'));
+      expect(titulo.style?.fontSize, 22);
+      expect(titulo.style?.fontWeight, FontWeight.w700);
+
+      final subtitulo = tester.widget<Text>(
+        find.text('No hay escaneos para los filtros seleccionados'),
+      );
+      expect(subtitulo.style?.fontSize, 16);
+    });
+
     testWidgets('is centered in parent', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(

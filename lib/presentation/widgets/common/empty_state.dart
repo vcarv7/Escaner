@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Estado vacío: solo título + subtítulo, sin icono.
 ///
-/// El icono (círculo decorativo) se retiró para unificar la marca visible en
-/// SIGA: no aportaba información al operador.
+/// Textos grandes para los operadores mayores: el título de 22 w700 y el
+/// subtítulo de 16 son el ÚNICO mensaje de vacío de la lista.
 class EmptyState extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -26,17 +26,20 @@ class EmptyState extends StatelessWidget {
           children: [
             Text(
               title,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: colorScheme.onSurface,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               subtitle,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
+              style: TextStyle(
+                fontSize: 16,
+                color: colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
               textAlign: TextAlign.center,
             ),
           ],

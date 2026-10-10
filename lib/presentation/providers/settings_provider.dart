@@ -10,8 +10,6 @@ enum TipoRangoFecha { unico, predefinido, personalizado }
 
 enum RangoPredefinido { hoy, ayer, ultimos7, ultimos30, estaSemana, esteMes }
 
-enum OrdenScaneados { ascendente, descendente }
-
 // Sentinel que permite distinguir "no pasar este argumento" de "pasar null".
 class _Sentinel {
   const _Sentinel();
@@ -172,7 +170,6 @@ class FiltroData {
 
 class SettingsProvider extends ChangeNotifier {
   static const _keyScanFeedback = 'scan_feedback';
-  static const _keyOrdenScaneados = 'orden_scaneados';
   static const _keyFiltroTipoRango = 'filtro_tipo_rango';
   static const _keyFiltroPredefinido = 'filtro_predefinido';
   static const _keyFiltroFecha = 'filtro_fecha';
@@ -186,21 +183,17 @@ class SettingsProvider extends ChangeNotifier {
 
   ScanFeedback _scanFeedback = ScanFeedback.none;
   FiltroData _filtro = FiltroData(fecha: DateTime.now());
-  OrdenScaneados _ordenScaneados = OrdenScaneados.descendente;
   // Se crea recién cuando hace falta (feedback = sonido): así los tests que
   // solo tocan estado no llaman al canal de plataforma de audioplayers.
   AudioPlayer? _audioPlayer;
 
   ScanFeedback get scanFeedback => _scanFeedback;
   FiltroData get filtro => _filtro;
-  OrdenScaneados get ordenScaneados => _ordenScaneados;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     final feedbackIndex = prefs.getInt(_keyScanFeedback) ?? 0;
     _scanFeedback = ScanFeedback.values[feedbackIndex.clamp(0, 2)];
-    final ordenIndex = prefs.getInt(_keyOrdenScaneados) ?? 1;
-    _ordenScaneados = OrdenScaneados.values[ordenIndex.clamp(0, 1)];
 
     // Cargar filtro guardado
     final tipoRangoIndex = prefs.getInt(_keyFiltroTipoRango) ?? 0;
@@ -265,13 +258,6 @@ class SettingsProvider extends ChangeNotifier {
     // Claves del formato viejo: ya migradas, no dejarlas crecer.
     await prefs.remove(_keyFiltroEvento);
     await prefs.remove(_keyFiltroPuerta);
-    notifyListeners();
-  }
-
-  Future<void> setOrdenScaneados(OrdenScaneados value) async {
-    _ordenScaneados = value;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyOrdenScaneados, value.index);
     notifyListeners();
   }
 
