@@ -8,53 +8,75 @@ import 'scan_item/scan_item_constants.dart';
 import 'scan_item/scan_record_card.dart';
 import 'common/empty_state.dart';
 
+/// Lista de escaneos.
+///
+/// - Escáner: `filtro: null` + `limite: 3` → feed de últimos escaneos, sin
+///   filtros ni chips.
+/// - Reporte: filtro real + `limite: null` → todos los resultados del filtro,
+///   ordenados por el intento que matchea.
 class SolapinesList extends StatelessWidget {
   final ScanProvider provider;
+
+  /// Filtro a aplicar. `null` = feed sin filtrar del escáner.
+  final FiltroData? filtro;
+
+  /// Máximo de tarjetas a mostrar. `null` = sin tope (Reporte).
+  final int? limite;
 
   const SolapinesList({
     super.key,
     required this.provider,
+    this.filtro,
+    this.limite = 3,
   });
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
-    final filtro = settings.filtro;
+    final filtroActual = filtro;
 
-    return Consumer<ScanProvider>(
-      builder: (context, provider, _) {
-        final allRecords = provider.records;
-        final recordsFiltrados = FilterService.aplicarFiltros(allRecords, filtro);
+    return ListenableBuilder(
+      listenable: provider,
+      builder: (context, _) {
+        final List<ScanRecord> conjunto;
+        final List<ScanRecord> ordenados;
 
-        // La vista principal solo muestra los últimos escaneos —ordenados por
-        // la hora del intento que MATCHEA el filtro (fecha incluida)—, más
-        // reciente primero; el resto sigue vivo (exportación, papelera).
-        final visibles = FilterService.ordenarPorIntentoCoincidente(
-          recordsFiltrados,
-          filtro,
-        ).take(ScanItemConstants.maxEscaneosVisibles).toList();
+        if (filtroActual == null) {
+          // Feed del escáner: sin filtros, últimos por actividad global.
+          conjunto = provider.records;
+          ordenados = List<ScanRecord>.from(conjunto)
+            ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
+        } else {
+          conjunto =
+              FilterService.aplicarFiltros(provider.records, filtroActual);
+          ordenados = FilterService.ordenarPorIntentoCoincidente(
+            conjunto,
+            filtroActual,
+          );
+        }
 
-        final solapineCount = recordsFiltrados
-            .where((r) => r.type == ScanType.solapine)
-            .length;
-        final tarjetaCount = recordsFiltrados
-            .where((r) => r.type == ScanType.tarjeta)
-            .length;
+        final visibles = limite == null
+            ? ordenados
+            : ordenados.take(limite!).toList();
+
+        final solapineCount =
+            conjunto.where((r) => r.type == ScanType.solapine).length;
+        final tarjetaCount =
+            conjunto.where((r) => r.type == ScanType.tarjeta).length;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(context, solapineCount, tarjetaCount),
-            _buildFiltroChips(context, filtro),
-            Expanded(child: _buildList(context, visibles, filtro)),
+            if (filtroActual != null) _buildFiltroChips(context, filtroActual),
+            Expanded(child: _buildList(context, visibles, filtroActual)),
           ],
         );
       },
     );
   }
 
-  /// Contador del conjunto filtrado (evento + puerta + fecha). Se oculta
-  /// cuando no hay nada: el único mensaje de vacío es el del EmptyState.
+  /// Contador del conjunto listado (filtrado en Reporte, total en el feed).
+  /// Se oculta cuando no hay nada: el único mensaje de vacío es el EmptyState.
   Widget _buildHeader(
     BuildContext context,
     int solapineCount,
@@ -156,12 +178,14 @@ class SolapinesList extends StatelessWidget {
   Widget _buildList(
     BuildContext context,
     List<ScanRecord> records,
-    FiltroData filtro,
+    FiltroData? filtro,
   ) {
     if (records.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         title: 'Sin resultados',
-        subtitle: 'No hay escaneos para los filtros seleccionados',
+        subtitle: filtro == null
+            ? 'Los escaneos aparecerán acá'
+            : 'No hay escaneos para los filtros seleccionados',
       );
     }
 
@@ -174,10 +198,12 @@ class SolapinesList extends StatelessWidget {
         final record = records[index];
         return ScanRecordCard(
           record: record,
-          eventosFiltrados: filtro.eventos,
+          eventosFiltrados: filtro?.eventos ?? const [],
           // El intento que matchea el filtro completo manda la vista de la
           // tarjeta: fila, badge, fecha y denegados de ese día.
-          referencia: FilterService.ultimoIntentoCoincidente(record, filtro),
+          referencia: filtro == null
+              ? null
+              : FilterService.ultimoIntentoCoincidente(record, filtro),
         );
       },
     );

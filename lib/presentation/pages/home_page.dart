@@ -186,6 +186,7 @@ class _HomePageState extends State<HomePage> {
             final personaProvider = context.watch<PersonaProvider>();
             final eventoProvider = context.watch<EventoProvider>();
             final puertaProvider = context.watch<PuertaProvider>();
+            final settings = context.watch<SettingsProvider>();
 
             // Cámara e ingreso manual comparten el bloqueo: sin catálogo,
             // evento o puerta, `_registrarScan` descartaría el código.
@@ -243,7 +244,10 @@ class _HomePageState extends State<HomePage> {
                                     constraints: BoxConstraints(
                                       maxWidth: isLargeScreen ? 800 : double.infinity,
                                     ),
-                                    child: SolapinesList(provider: provider),
+                                    child: SolapinesList(
+                                      provider: provider,
+                                      filtro: settings.filtro,
+                                    ),
                                   ),
                                 ),
                               ),
