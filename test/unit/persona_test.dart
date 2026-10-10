@@ -76,21 +76,6 @@ void main() {
         expect(persona.solapin, equals(''));
         expect(persona.nombreCompleto, equals(''));
       });
-
-      test('reads fotoUrl when present and null when missing', () {
-        final conFoto = Persona.fromMap({
-          'idPersona': '1',
-          'codigoSolapin': 'A1',
-          'fotoUrl': 'https://x/f.jpg',
-        });
-        final sinFoto = Persona.fromMap({
-          'idPersona': '1',
-          'codigoSolapin': 'A1',
-        });
-
-        expect(conFoto.fotoUrl, equals('https://x/f.jpg'));
-        expect(sinFoto.fotoUrl, isNull);
-      });
     });
 
     group('toMap', () {
@@ -125,22 +110,6 @@ void main() {
         expect(restored.codigoSolapin, equals(original.codigoSolapin));
         expect(restored.solapin, equals(original.solapin));
         expect(restored.nombreCompleto, equals(original.nombreCompleto));
-      });
-
-      test('incluye fotoUrl en el mapa y la conserva en el roundtrip', () {
-        const original = Persona(
-          idPersona: '7',
-          codigoSolapin: 'A7',
-          solapin: '7',
-          nombreCompleto: 'Pedro Pérez',
-          fotoUrl: 'https://x/f7.jpg',
-        );
-
-        final map = original.toMap();
-        final restored = Persona.fromMap(map);
-
-        expect(map['fotoUrl'], equals('https://x/f7.jpg'));
-        expect(restored.fotoUrl, equals('https://x/f7.jpg'));
       });
     });
   });

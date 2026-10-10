@@ -54,7 +54,6 @@ class ScanRecord {
   final String? personaId;
   final String? personaSolapine;
   final String? personaNombre;
-  final String? personaFotoUrl;
   final int categoriaResidente;
   final List<EventoScan> eventos;
   final ScanStatus status;
@@ -68,7 +67,6 @@ class ScanRecord {
     this.personaId,
     this.personaSolapine,
     this.personaNombre,
-    this.personaFotoUrl,
     this.categoriaResidente = 1,
     required this.eventos,
     required this.status,
@@ -149,7 +147,6 @@ class ScanRecord {
     String? personaId,
     String? personaSolapine,
     String? personaNombre,
-    String? personaFotoUrl,
     int? categoriaResidente,
     List<EventoScan>? eventos,
     ScanStatus? status,
@@ -163,7 +160,6 @@ class ScanRecord {
       personaId: personaId ?? this.personaId,
       personaSolapine: personaSolapine ?? this.personaSolapine,
       personaNombre: personaNombre ?? this.personaNombre,
-      personaFotoUrl: personaFotoUrl ?? this.personaFotoUrl,
       categoriaResidente: categoriaResidente ?? this.categoriaResidente,
       eventos: eventos ?? this.eventos,
       status: status ?? this.status,
@@ -179,7 +175,6 @@ class ScanRecord {
     'personaId': personaId,
     'personaSolapine': personaSolapine,
     'personaNombre': personaNombre,
-    'personaFotoUrl': personaFotoUrl,
     'categoriaResidente': categoriaResidente,
     'eventos': eventos.map((e) => e.toJson()).toList(),
     'status': status.name,
@@ -194,7 +189,6 @@ class ScanRecord {
     personaId: json['personaId'] as String?,
     personaSolapine: json['personaSolapine'] as String?,
     personaNombre: json['personaNombre'] as String?,
-    personaFotoUrl: json['personaFotoUrl'] as String?,
     categoriaResidente: json['categoriaResidente'] as int? ?? 1,
     eventos: (json['eventos'] as List<dynamic>?)
         ?.map((e) => EventoScan.fromJson(e as Map<String, dynamic>))
