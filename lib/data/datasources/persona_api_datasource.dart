@@ -1,4 +1,5 @@
 ﻿import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import '../../domain/entities/persona.dart';
 import '../../domain/repositories/persona_repository.dart';
@@ -206,7 +207,7 @@ class PersonaApiDatasource {
     final personas = <Persona>[];
     for (final item in results) {
       if (item is Map<String, dynamic>) {
-        final persona = _mapToPersona(item);
+        final persona = PersonaApiDatasource.mapToPersona(item);
         if (persona != null) {
           personas.add(persona);
         }
@@ -220,14 +221,21 @@ class PersonaApiDatasource {
     );
   }
 
-  Persona? _mapToPersona(Map<String, dynamic> json) {
-    final id = json['id']?.toString();
+  /// Mapea un registro crudo del API a [Persona]. Pública para testear sin red.
+  ///
+  /// Basta con UN código usable (`codigoSolapin` o `solapin`): hay personas
+  /// que vienen sin uno de los dos y antes se descartaban enteras, quedando
+  /// como "Usuario Inactivo" al escanearlas. El `id` es opcional: el escaneo
+  /// resuelve por código y no lo necesita.
+  @visibleForTesting
+  static Persona? mapToPersona(Map<String, dynamic> json) {
+    final id = json['id']?.toString() ?? '';
     final codigoSolapin = json['codigoSolapin']?.toString() ?? '';
     final solapin = json['solapin']?.toString() ?? '';
     final nombreCompleto = json['nombreCompleto']?.toString() ?? '';
     final categoriaResidente = json['categoriaResidente'] as int? ?? 1;
 
-    if (id == null || id.isEmpty || codigoSolapin.isEmpty) {
+    if (codigoSolapin.isEmpty && solapin.isEmpty) {
       return null;
     }
 
