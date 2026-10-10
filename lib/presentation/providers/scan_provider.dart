@@ -92,7 +92,10 @@ class ScanProvider extends ChangeNotifier {
     final existingIndex = _records.indexWhere(
       (r) => r.code.toUpperCase() == codeNormalized &&
              r.eventos.any((e) => e.evento == evento &&
-                 e.timestamp.isAfter(todayStart) && e.timestamp.isBefore(todayEnd))
+                 // Barrera inicial cerrada: un escaneo a las 00:00:00.000
+                 // exactas también cuenta para el dedup del día.
+                 !e.timestamp.isBefore(todayStart) &&
+                 e.timestamp.isBefore(todayEnd))
     );
 
     if (existingIndex != -1) {
@@ -148,7 +151,6 @@ class ScanProvider extends ChangeNotifier {
       categoriaResidente: persona.categoriaResidente,
       eventos: [EventoScan(evento: evento, timestamp: now, puerta: puerta, status: ScanStatus.reserved)],
       status: ScanStatus.reserved,
-      isDuplicate: false,
     ));
     _saveRecords();
     notifyListeners();
@@ -167,10 +169,14 @@ class ScanProvider extends ChangeNotifier {
 
   void restoreRecord(ScanRecord record) {
     _trashRecords.removeWhere((r) => r.id == record.id);
-    final existingIdx = _records.indexWhere((r) => r.id == record.id);
-    if (existingIdx != -1) {
-      _records[existingIdx] = record;
-    } else {
+    final mismoIdx = _records.indexWhere((r) => r.id == record.id);
+    if (mismoIdx != -1) {
+      _records[mismoIdx] = record;
+    } else if (!_records.any(
+        (r) => r.code.toUpperCase() == record.code.toUpperCase())) {
+      // Si ya hay un registro activo con ese código (se re-escaneó mientras
+      // estaba en papelera), no se restaura: duplicaría la tarjeta y el dedup
+      // quedaría mirando solo el primero.
       _records.add(record);
     }
     _saveRecords();
@@ -187,10 +193,13 @@ class ScanProvider extends ChangeNotifier {
   void restoreAll() {
     for (final record in List.from(_trashRecords)) {
       _trashRecords.removeWhere((r) => r.id == record.id);
-      final existingIdx = _records.indexWhere((r) => r.id == record.id);
-      if (existingIdx != -1) {
-        _records[existingIdx] = record;
-      } else {
+      final mismoIdx = _records.indexWhere((r) => r.id == record.id);
+      if (mismoIdx != -1) {
+        _records[mismoIdx] = record;
+      } else if (!_records.any(
+          (r) => r.code.toUpperCase() == record.code.toUpperCase())) {
+        // No se restauran códigos que ya tienen un registro activo (se
+        // duplicaría la tarjeta).
         _records.add(record);
       }
     }
@@ -199,6 +208,24 @@ class ScanProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _saveRecords() => StorageService.saveRecords(_records);
-  Future<void> _saveTrash() => StorageService.saveTrash(_trashRecords);
+  /// Cola de escritura: encadena los guardados para que dos escaneos seguidos
+  /// no compitan por el mismo JSON (antes ganaba la última en terminar, no la
+  /// última lógica, y podía persistirse un estado viejo).
+  Future<void> _saveChain = Future<void>.value();
+
+  void _encolarSave(Future<void> Function() escribir) {
+    _saveChain = _saveChain.then((_) => escribir()).catchError((_) {});
+  }
+
+  void _saveRecords() {
+    _encolarSave(() async {
+      await StorageService.saveRecords(_records);
+    });
+  }
+
+  void _saveTrash() {
+    _encolarSave(() async {
+      await StorageService.saveTrash(_trashRecords);
+    });
+  }
 }

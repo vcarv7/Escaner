@@ -97,6 +97,17 @@ void main() {
       expect(record.eventos.last.status, ScanStatus.denied);
       expect(record.eventos.first.status, ScanStatus.reserved);
     });
+
+    test('un escaneo a medianoche exacta cuenta para el dedup del día', () {
+      final medianoche = DateTime(2026, 10, 9);
+      scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider,
+          timestamp: medianoche);
+      final outcome = scanProvider.processScan(
+          'ABC001', Evento.desayuno, '1', personaProvider,
+          timestamp: medianoche.add(const Duration(hours: 8)));
+
+      expect(outcome, ScanOutcome.duplicado);
+    });
   });
 
   group('processScan - caso B (otro evento o día)', () {
@@ -185,6 +196,44 @@ void main() {
 
       expect(restored.status, ScanStatus.denied);
       expect(restored.eventos.single.status, ScanStatus.reserved);
+    });
+  });
+
+  group('papelera', () {
+    test('restaurar no duplica si el código ya está activo', () {
+      scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
+      final original = recordDe('ABC001')!;
+      scanProvider.deleteRecord(original);
+
+      // El código se vuelve a escanear mientras estaba en papelera.
+      scanProvider.processScan('ABC001', Evento.almuerzo, '1',
+          personaProvider);
+      final nuevo = recordDe('ABC001')!;
+
+      scanProvider.restoreRecord(original);
+
+      final activos = scanProvider.records
+          .where((r) => r.code == 'ABC001')
+          .toList();
+      expect(activos, hasLength(1));
+      expect(activos.single.id, nuevo.id);
+      expect(scanProvider.trashRecords, isEmpty);
+    });
+
+    test('restaurar todos no duplica códigos activos', () {
+      scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
+      final original = recordDe('ABC001')!;
+      scanProvider.deleteRecord(original);
+      scanProvider.processScan('ABC001', Evento.almuerzo, '1',
+          personaProvider);
+
+      scanProvider.restoreAll();
+
+      expect(
+        scanProvider.records.where((r) => r.code == 'ABC001').toList(),
+        hasLength(1),
+      );
+      expect(scanProvider.trashRecords, isEmpty);
     });
   });
 }
