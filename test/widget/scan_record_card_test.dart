@@ -281,4 +281,52 @@ void main() {
     expect(find.text('Usuario Inactivo'), findsOneWidget);
     expect(find.text('No encontrado en lista'), findsNothing);
   });
+
+  testWidgets('el badge muestra las iniciales del nombre', (tester) async {
+    final record = ScanRecord(
+      id: '9',
+      code: 'ABC001',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 9, 8),
+      personaNombre: 'Victor Cardoso',
+      personaSolapine: '1234',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8),
+        ),
+      ],
+      status: ScanStatus.reserved,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+    );
+
+    expect(find.text('VC'), findsOneWidget);
+    expect(find.byIcon(Icons.tag), findsNothing);
+  });
+
+  testWidgets('sin nombre el badge conserva el icono por tipo', (tester) async {
+    final record = ScanRecord(
+      id: '10',
+      code: 'XYZ999',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 9, 8),
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8),
+          status: ScanStatus.inactive,
+        ),
+      ],
+      status: ScanStatus.inactive,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+    );
+
+    expect(find.byIcon(Icons.tag), findsOneWidget);
+  });
 }

@@ -50,6 +50,19 @@ class ScanItemConstants {
   static IconData getSolapineIcon() => Icons.tag;
   static IconData getTarjetaIcon() => Icons.credit_card;
 
+  /// Iniciales para el badge: primera letra de cada palabra, mayúsculas,
+  /// máximo 2 ("Victor Cardoso" → "VC"). Vacío si no hay nombre.
+  static String inicialesDe(String nombre) {
+    final partes = nombre
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (partes.isEmpty) return '';
+    final iniciales = partes.map((p) => p[0]).join().toUpperCase();
+    return iniciales.length > 2 ? iniciales.substring(0, 2) : iniciales;
+  }
+
   /// Máximo de tarjetas visibles en el home: solo los últimos escaneos.
   static const int maxEscaneosVisibles = 3;
 

@@ -345,23 +345,37 @@ class ScanRecordCard extends StatelessWidget {
 
   Widget _buildBadge(bool isSolapine) {
     final bgColor = ScanItemColors.getBackgroundColor(isSolapine);
-    final iconColor = ScanItemColors.getTypeColor(isSolapine);
-    final icon = isSolapine
-        ? ScanItemConstants.getSolapineIcon()
-        : ScanItemConstants.getTarjetaIcon();
+    final color = ScanItemColors.getTypeColor(isSolapine);
+    final badgeSize = ScanItemConstants.badgeIconSize;
+    final iniciales = ScanItemConstants.inicialesDe(record.personaNombre ?? '');
 
     return Container(
-      width: ScanItemConstants.badgeIconSize,
-      height: ScanItemConstants.badgeIconSize,
+      width: badgeSize,
+      height: badgeSize,
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Icon(
-        icon,
-        color: iconColor,
-        size: 28,
-      ),
+      child: iniciales.isEmpty
+          // Sin nombre (defensivo): icono por tipo.
+          ? Icon(
+              isSolapine
+                  ? ScanItemConstants.getSolapineIcon()
+                  : ScanItemConstants.getTarjetaIcon(),
+              color: color,
+              size: 28,
+            )
+          // Con nombre: iniciales ("Victor Cardoso" → "VC").
+          : Center(
+              child: Text(
+                iniciales,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ),
     );
   }
 }
