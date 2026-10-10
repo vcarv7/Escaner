@@ -47,27 +47,45 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       title: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('SIGA'),
+          // El contexto operativo ocupa el ancho completo: sin evento ni
+          // puerta no se puede escanear, y SIGA ya vive en el launcher, el
+          // login y el drawer. Queda de fallback para no dejar la barra vacía.
           if (eventoActual != null)
             Text(
               eventoActual.displayName,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
-            ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            )
+          else if (puertaActual == null)
+            const Text('SIGA'),
           if (puertaActual != null)
             Text(
               'Puerta: $puertaActual',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
             ),
         ],
       ),
-      centerTitle: true,
+      centerTitle: false,
       actions: [
         if (showActions) ...[
           Semantics(
             label: 'Cambiar evento',
             child: IconButton(
               icon: const Icon(Icons.restaurant),
+              iconSize: 26,
               tooltip: 'Cambiar evento',
               onPressed: () => EventoSelectorDialog.show(context),
             ),
@@ -76,6 +94,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             label: 'Cambiar puerta',
             child: IconButton(
               icon: const Icon(Icons.door_front_door),
+              iconSize: 26,
               tooltip: 'Cambiar puerta',
               onPressed: () async {
                 final puerta = await PuertaSelectorDialog.show(
@@ -92,6 +111,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             label: 'Filtrar escaneos',
             child: IconButton(
               icon: const Icon(Icons.filter_list),
+              iconSize: 26,
               tooltip: 'Filtrar',
               onPressed: () => _showFiltroDialog(context, filtro),
             ),

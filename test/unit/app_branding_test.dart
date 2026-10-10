@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:escaner_1/core/constants/app_constants.dart';
+import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/presentation/pages/login_page.dart';
 import 'package:escaner_1/presentation/providers/auth_provider.dart';
 import 'package:escaner_1/presentation/widgets/scanner/scanner_widget.dart';
@@ -110,6 +111,32 @@ void main() {
 
       expect(find.text('SIGA'), findsOneWidget);
       expect(find.text('Escáner'), findsNothing);
+    });
+
+    testWidgets('con evento y puerta el AppBar los muestra y oculta SIGA',
+        (tester) async {
+      final eventoProvider = EventoProvider()..seleccionarEvento(Evento.desayuno);
+      final puertaProvider = PuertaProvider()..seleccionarPuerta('111');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiProvider(
+            providers: [
+              ChangeNotifierProvider<EventoProvider>.value(value: eventoProvider),
+              ChangeNotifierProvider(create: (_) => SettingsProvider()),
+              ChangeNotifierProvider<PuertaProvider>.value(value: puertaProvider),
+            ],
+            child: Scaffold(
+              appBar: HomeAppBar(onMenuPressed: () {}, showActions: false),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Desayuno'), findsOneWidget);
+      expect(find.text('Puerta: 111'), findsOneWidget);
+      expect(find.text('SIGA'), findsNothing);
     });
 
     testWidgets('la navegación muestra Escáner y no Scans', (tester) async {

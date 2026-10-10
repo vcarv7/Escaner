@@ -74,6 +74,15 @@ class _ScannerWidgetState extends State<ScannerWidget> {
     super.dispose();
   }
 
+  Future<void> _toggleTorch() async {
+    try {
+      await _controller.toggleTorch();
+    } on MobileScannerException catch (e) {
+      // Equipo sin linterna o cámara no inicializada: no debe tumbar la app.
+      debugPrint('ScannerWidget: no se pudo cambiar la linterna: $e');
+    }
+  }
+
   void _handleDetect(BarcodeCapture capture) {
     if (_isProcessing) return;
     if (!widget.enabled) return;
@@ -115,13 +124,13 @@ class _ScannerWidgetState extends State<ScannerWidget> {
         
         double scannerHeight;
         if (screenHeight < 600) {
-          scannerHeight = 100;
+          scannerHeight = 125;
         } else if (screenHeight < 700) {
-          scannerHeight = 120;
+          scannerHeight = 150;
         } else if (screenHeight < 800) {
-          scannerHeight = 140;
+          scannerHeight = 175;
         } else {
-          scannerHeight = 160;
+          scannerHeight = 200;
         }
 
         return Container(
@@ -196,6 +205,44 @@ class _ScannerWidgetState extends State<ScannerWidget> {
                     ),
                   ),
                 ),
+              // Linterna: esquina superior derecha del preview, la convención
+              // de apps de escaneo. Se oculta si la cámara no corre o el
+              // equipo no tiene linterna.
+              ValueListenableBuilder<MobileScannerState>(
+                valueListenable: _controller,
+                builder: (context, state, _) {
+                  if (!state.isRunning ||
+                      state.torchState == TorchState.unavailable) {
+                    return const SizedBox.shrink();
+                  }
+                  final encendida = state.torchState == TorchState.on;
+                  return Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Semantics(
+                      label: encendida ? 'Apagar linterna' : 'Encender linterna',
+                      button: true,
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _toggleTorch,
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Icon(
+                              encendida ? Icons.flash_on : Icons.flash_off,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ],
           ),
         );
