@@ -1,4 +1,3 @@
-import 'dart:async';
 import '../../domain/entities/scan_record.dart';
 
 class AutoDeleteNotification {
@@ -18,30 +17,13 @@ class AutoDeleteNotification {
 class AutoDeleteService {
   static const int _diasHastaPapelera = 15;
   static const int _diasHastaEliminar = 30;
-  static Timer? _timer;
-  static bool _iniciado = false;
 
-  static final StreamController<AutoDeleteNotification> _notificationController =
-      StreamController<AutoDeleteNotification>.broadcast();
-
-  static Stream<AutoDeleteNotification> get notifications =>
-      _notificationController.stream;
-
-  static void iniciar() {
-    if (_iniciado) return;
-    _iniciado = true;
-    _timer = Timer.periodic(const Duration(hours: 1), (_) {
-      // El provider escucha este stream y aplica _revisar sobre sus listas
-      // en memoria. Aquí no se toca storage directamente.
-    });
-  }
-
-  static void detener() {
-    _timer?.cancel();
-    _timer = null;
-    _iniciado = false;
-  }
-
+  /// Mueve a papelera lo que lleva ≥15 días sin actividad y elimina de la
+  /// papelera lo que lleva ≥30. La antigüedad se mide por `ultimoEscaneo`:
+  /// un registro que se sigue escaneando a diario no expira.
+  ///
+  /// Acá no hay timers ni streams: la revisión periódica la agenda
+  /// `ScanProvider` (init + cada hora) y este método es puro.
   static AutoDeleteNotification revisarScanRecords(
     List<ScanRecord> records,
     List<ScanRecord> trashRecords,
@@ -54,7 +36,7 @@ class AutoDeleteService {
     int itemsEliminados = 0;
 
     for (final record in records) {
-      final dias = ahora.difference(record.scannedAt).inDays;
+      final dias = ahora.difference(record.ultimoEscaneo).inDays;
       if (dias >= _diasHastaPapelera) {
         final yaEnTrash = trashActualizada.any(
           (t) => t.id == record.id,
@@ -70,7 +52,7 @@ class AutoDeleteService {
 
     final int antes = trashActualizada.length;
     trashActualizada.removeWhere(
-      (t) => ahora.difference(t.scannedAt).inDays >= _diasHastaEliminar,
+      (t) => ahora.difference(t.ultimoEscaneo).inDays >= _diasHastaEliminar,
     );
     itemsEliminados = antes - trashActualizada.length;
 

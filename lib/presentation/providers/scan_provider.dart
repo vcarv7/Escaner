@@ -28,7 +28,6 @@ class ScanProvider extends ChangeNotifier {
   @override
   void dispose() {
     _autoDeleteTimer?.cancel();
-    AutoDeleteService.detener();
     _notifController.close();
     super.dispose();
   }
@@ -39,7 +38,6 @@ class ScanProvider extends ChangeNotifier {
     _records = await StorageService.loadRecords();
     _trashRecords = await StorageService.loadTrash();
     _isLoading = false;
-    AutoDeleteService.iniciar();
     _applyAutoDelete();
     _autoDeleteTimer =
         Timer.periodic(const Duration(hours: 1), (_) => _applyAutoDelete());
