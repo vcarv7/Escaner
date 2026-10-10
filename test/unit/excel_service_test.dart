@@ -120,7 +120,7 @@ void main() {
       expect(rows, hasLength(1));
       expect(rows[0][1], isEmpty);
       expect(rows[0][3], isEmpty);
-      expect(rows[0][5], 'No encontrado en lista');
+      expect(rows[0][5], 'Usuario Inactivo');
     });
   });
 }

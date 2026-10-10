@@ -14,7 +14,7 @@ class AppConstants {
   /// Avisos al operador cuando no hay Personas sincronizadas. Al operador no
   /// le corresponde la palabra "catálogo": solo necesita saber qué hacer.
   /// El escaneo queda bloqueado porque `processScan` marcaría cualquier
-  /// solapín como "No encontrado en lista" contra un catálogo vacío.
+  /// solapín como "Usuario Inactivo" contra un catálogo vacío.
   static const String sinPersonasMensaje = 'Sin Personas, sincroniza primero';
 
   /// Avisos cuando falta la selección previa al escaneo. Cámara e ingreso

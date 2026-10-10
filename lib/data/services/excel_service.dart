@@ -105,7 +105,7 @@ class ExcelService {
 
   static String _estadoLabel(ScanStatus status) => switch (status) {
         ScanStatus.reserved => 'Reservado',
-        ScanStatus.inactive => 'No encontrado en lista',
+        ScanStatus.inactive => 'Usuario Inactivo',
         ScanStatus.denied => 'Acceso Denegado',
         ScanStatus.notReserved => 'No reservado',
       };

@@ -122,10 +122,10 @@ class ScanRecordCard extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    // `inactive` hoy significa "no está en la lista" (el catálogo no trae un
-    // estado real de la persona). `notReserved` es legacy: no se asigna.
+    // `inactive` = código fuera del catálogo (el sync baja solo activos): se
+    // muestra como "Usuario Inactivo". `notReserved` es legacy: no se asigna.
     final label = statusMostrado == ScanStatus.inactive
-        ? 'No encontrado en lista'
+        ? 'Usuario Inactivo'
         : 'No Reservado';
 
     return Text(
@@ -312,7 +312,7 @@ class ScanRecordCard extends StatelessWidget {
 
     final (bgColor, textColor, text) = switch (statusMostrado) {
       ScanStatus.reserved => (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
-      ScanStatus.inactive => (Colors.orange.shade100, Colors.orange.shade800, 'No encontrado en lista'),
+      ScanStatus.inactive => (Colors.orange.shade100, Colors.orange.shade800, 'Usuario Inactivo'),
       ScanStatus.denied => (Colors.red.shade100, Colors.red.shade800, 'Acceso Denegado'),
       ScanStatus.notReserved => (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
     };
@@ -337,7 +337,7 @@ class ScanRecordCard extends StatelessWidget {
   String _statusLabel(ScanStatus statusMostrado) {
     return switch (statusMostrado) {
       ScanStatus.reserved => 'Reservado',
-      ScanStatus.inactive => 'No encontrado en lista',
+      ScanStatus.inactive => 'Usuario Inactivo',
       ScanStatus.denied => 'Acceso Denegado',
       ScanStatus.notReserved => 'No reservado',
     };

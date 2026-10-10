@@ -148,8 +148,8 @@ class _HomePageState extends State<HomePage> {
         OverlayMessage.success(context, '${item.personaNombre} - $categoria');
       } else {
         // Un escaneo nuevo solo puede quedar reserved (está en la lista) o
-        // inactive, que hoy significa exactamente "no encontrado".
-        OverlayMessage.warning(context, 'No encontrado en lista');
+        // inactive: código fuera del catálogo, o sea una persona inactiva.
+        OverlayMessage.warning(context, 'Usuario Inactivo');
       }
     } else {
       if (item.status == ScanStatus.denied) {
