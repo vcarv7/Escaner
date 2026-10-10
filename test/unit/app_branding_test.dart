@@ -160,6 +160,44 @@ void main() {
       expect(find.text('Desayuno'), findsOneWidget);
       expect(find.text('Puerta: 111'), findsOneWidget);
       expect(find.text('SIGA'), findsNothing);
+      expect(
+        tester.widget<AppBar>(find.byType(AppBar)).centerTitle,
+        isFalse,
+      );
+    });
+
+    testWidgets('en Ajustes la barra muestra SIGA centrado aunque haya contexto',
+        (tester) async {
+      final eventoProvider = EventoProvider()..seleccionarEvento(Evento.desayuno);
+      final puertaProvider = PuertaProvider()..seleccionarPuerta('111');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiProvider(
+            providers: [
+              ChangeNotifierProvider<EventoProvider>.value(value: eventoProvider),
+              ChangeNotifierProvider(create: (_) => SettingsProvider()),
+              ChangeNotifierProvider<PuertaProvider>.value(value: puertaProvider),
+            ],
+            child: Scaffold(
+              appBar: HomeAppBar(
+                onMenuPressed: () {},
+                showActions: false,
+                showContext: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('SIGA'), findsOneWidget);
+      expect(find.text('Desayuno'), findsNothing);
+      expect(find.text('Puerta: 111'), findsNothing);
+      expect(
+        tester.widget<AppBar>(find.byType(AppBar)).centerTitle,
+        isTrue,
+      );
     });
 
     testWidgets('la navegación muestra Escáner y no Scans', (tester) async {

@@ -200,6 +200,7 @@ class _HomePageState extends State<HomePage> {
               appBar: HomeAppBar(
                 onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
                 showActions: _selectedIndex == 0,
+                showContext: _selectedIndex == 0,
               ),
               drawer: const AppDrawer(),
               body: Stack(

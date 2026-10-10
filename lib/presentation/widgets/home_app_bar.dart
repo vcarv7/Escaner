@@ -12,10 +12,15 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onMenuPressed;
   final bool showActions;
 
+  /// Cuando es false (p. ej. en Ajustes) la barra muestra siempre "SIGA"
+  /// centrado: el contexto de evento/puerta solo aplica al escaneo.
+  final bool showContext;
+
   const HomeAppBar({
     super.key,
     required this.onMenuPressed,
     this.showActions = true,
+    this.showContext = true,
   });
 
   @override
@@ -37,6 +42,11 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     final filtro = settings.filtro;
     final puertaActual = puertaProvider.puertaSeleccionada;
 
+    // El contexto operativo (evento/puerta) solo vive en el tab de escaneo.
+    // En Ajustes —o sin contexto— la barra es la de marca: SIGA centrado.
+    final mostrarContexto =
+        showContext && (eventoActual != null || puertaActual != null);
+
     return AppBar(
       leading: Semantics(
         label: 'Abrir menú lateral',
@@ -45,40 +55,37 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           onPressed: onMenuPressed,
         ),
       ),
-      title: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // El contexto operativo ocupa el ancho completo: sin evento ni
-          // puerta no se puede escanear, y SIGA ya vive en el launcher, el
-          // login y el drawer. Queda de fallback para no dejar la barra vacía.
-          if (eventoActual != null)
-            Text(
-              eventoActual.displayName,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
+      title: mostrarContexto
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (eventoActual != null)
+                  Text(
+                    eventoActual.displayName,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                if (puertaActual != null)
+                  Text(
+                    'Puerta: $puertaActual',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+              ],
             )
-          else if (puertaActual == null)
-            const Text('SIGA'),
-          if (puertaActual != null)
-            Text(
-              'Puerta: $puertaActual',
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-              ),
-            ),
-        ],
-      ),
-      centerTitle: false,
+          : const Text('SIGA'),
+      centerTitle: !mostrarContexto,
       actions: [
         if (showActions) ...[
           Semantics(
