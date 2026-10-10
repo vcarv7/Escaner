@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/presentation/providers/settings_provider.dart';
 
 void main() {
@@ -76,6 +77,38 @@ void main() {
         fechaFin: DateTime(2026, 12, 24),
       );
       expect(soloFin.fechaDisplayText, '… - 24/12');
+    });
+  });
+
+  group('FiltroData.hayFiltroActivo', () {
+    test('default (hoy, sin evento ni puerta) es false', () {
+      expect(FiltroData(fecha: DateTime.now()).hayFiltroActivo, isFalse);
+    });
+
+    test('con evento o puerta es true', () {
+      expect(
+        FiltroData(fecha: DateTime.now(), eventos: [Evento.desayuno])
+            .hayFiltroActivo,
+        isTrue,
+      );
+      expect(
+        FiltroData(fecha: DateTime.now(), puertas: ['111']).hayFiltroActivo,
+        isTrue,
+      );
+    });
+
+    test('con otra fecha o rango es true', () {
+      expect(
+        FiltroData(fecha: DateTime(2026, 1, 1)).hayFiltroActivo,
+        isTrue,
+      );
+      expect(
+        FiltroData(
+          fecha: DateTime.now(),
+          tipoRango: TipoRangoFecha.predefinido,
+        ).hayFiltroActivo,
+        isTrue,
+      );
     });
   });
 }

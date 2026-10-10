@@ -93,6 +93,17 @@ class FiltroData {
 
   RangoPredefinido get predefinidoEffective => predefinido;
 
+  /// true si el filtro restringe algo distinto al default (hoy, sin evento ni
+  /// puerta). Lo usa el AppBar de Reporte para mostrar "Limpiar".
+  bool get hayFiltroActivo {
+    if (eventos.isNotEmpty || puertas.isNotEmpty) return true;
+    if (tipoRangoEffective != TipoRangoFecha.unico) return true;
+    final now = DateTime.now();
+    return fecha.year != now.year ||
+        fecha.month != now.month ||
+        fecha.day != now.day;
+  }
+
   bool fechaEnRango(DateTime fechaItem) {
     switch (tipoRangoEffective) {
       case TipoRangoFecha.unico:

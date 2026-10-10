@@ -17,12 +17,16 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Título alternativo cuando no hay contexto (Reporte muestra "Reporte").
   final String? title;
 
+  /// Acciones propias de la página actual (p. ej. los filtros de Reporte).
+  final List<Widget> extraActions;
+
   const HomeAppBar({
     super.key,
     required this.onMenuPressed,
     this.showActions = true,
     this.showContext = true,
     this.title,
+    this.extraActions = const [],
   });
 
   @override
@@ -108,6 +112,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         ],
+        ...extraActions,
       ],
     );
   }

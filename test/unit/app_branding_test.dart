@@ -200,6 +200,36 @@ void main() {
       );
     });
 
+    testWidgets('el AppBar muestra las acciones extra de la página',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => EventoProvider()),
+              ChangeNotifierProvider(create: (_) => SettingsProvider()),
+              ChangeNotifierProvider(create: (_) => PuertaProvider()),
+            ],
+            child: Scaffold(
+              appBar: HomeAppBar(
+                onMenuPressed: () {},
+                showActions: false,
+                showContext: false,
+                extraActions: const [
+                  Icon(Icons.calendar_today),
+                  Icon(Icons.restaurant),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byIcon(Icons.calendar_today), findsOneWidget);
+      expect(find.byIcon(Icons.restaurant), findsOneWidget);
+    });
+
     testWidgets('la navegación muestra Escáner y no Scans', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

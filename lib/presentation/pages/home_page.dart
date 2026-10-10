@@ -16,10 +16,14 @@ import '../widgets/solapines_list.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_nav_bar.dart';
 import '../widgets/dialogs/add_manual_dialog.dart';
+import '../widgets/dialogs/filtro_seccion_dialog.dart';
 import '../widgets/dialogs/puerta_selector_dialog.dart';
 import '../widgets/drawer/app_drawer.dart';
 import '../widgets/overlay/overlay_message.dart';
 import '../widgets/common/math_curve_loader.dart';
+import '../widgets/filtros/filtro_eventos_section.dart';
+import '../widgets/filtros/filtro_fecha_section.dart';
+import '../widgets/filtros/filtro_puertas_section.dart';
 import '../widgets/reporte/exportar_solapines.dart';
 import 'reporte_page.dart';
 import 'settings_page.dart';
@@ -165,6 +169,80 @@ class _HomePageState extends State<HomePage> {
 
   void _showAddManualDialog() => AddManualDialog.show(context, _registrarScan);
 
+  /// Iconos del AppBar de Reporte: fecha, evento y puerta abren sus diálogos
+  /// de filtro (aplican en vivo). "Limpiar" aparece solo con filtros activos.
+  List<Widget> _accionesReporte(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+
+    return [
+      Semantics(
+        label: 'Filtrar por fecha',
+        child: IconButton(
+          icon: const Icon(Icons.calendar_today),
+          iconSize: 26,
+          tooltip: 'Filtrar por fecha',
+          onPressed: () => FiltroSeccionDialog.show(
+            context,
+            titulo: 'Fecha',
+            child: Consumer<SettingsProvider>(
+              builder: (context, s, _) => FiltroFechaSection(
+                filtro: s.filtro,
+                onChanged: (nuevo) => s.setFiltro(nuevo),
+              ),
+            ),
+          ),
+        ),
+      ),
+      Semantics(
+        label: 'Filtrar por evento',
+        child: IconButton(
+          icon: const Icon(Icons.restaurant),
+          iconSize: 26,
+          tooltip: 'Filtrar por evento',
+          onPressed: () => FiltroSeccionDialog.show(
+            context,
+            titulo: 'Eventos',
+            child: Consumer<SettingsProvider>(
+              builder: (context, s, _) => FiltroEventosSection(
+                filtro: s.filtro,
+                onChanged: (nuevo) => s.setFiltro(nuevo),
+              ),
+            ),
+          ),
+        ),
+      ),
+      Semantics(
+        label: 'Filtrar por puerta',
+        child: IconButton(
+          icon: const Icon(Icons.door_front_door),
+          iconSize: 26,
+          tooltip: 'Filtrar por puerta',
+          onPressed: () => FiltroSeccionDialog.show(
+            context,
+            titulo: 'Puertas',
+            child: Consumer<SettingsProvider>(
+              builder: (context, s, _) => FiltroPuertasSection(
+                filtro: s.filtro,
+                onChanged: (nuevo) => s.setFiltro(nuevo),
+              ),
+            ),
+          ),
+        ),
+      ),
+      if (settings.filtro.hayFiltroActivo)
+        Semantics(
+          label: 'Limpiar filtros',
+          child: IconButton(
+            icon: const Icon(Icons.filter_alt_off),
+            iconSize: 24,
+            tooltip: 'Limpiar filtros',
+            onPressed: () =>
+                settings.setFiltro(FiltroData(fecha: DateTime.now())),
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -203,7 +281,8 @@ class _HomePageState extends State<HomePage> {
                 onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
                 showActions: _selectedIndex == 0,
                 showContext: _selectedIndex == 0,
-                title: _selectedIndex == 1 ? 'Reporte' : null,
+                extraActions:
+                    _selectedIndex == 1 ? _accionesReporte(context) : const [],
               ),
               drawer: const AppDrawer(),
               body: Stack(
