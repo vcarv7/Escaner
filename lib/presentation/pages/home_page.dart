@@ -146,9 +146,9 @@ class _HomePageState extends State<HomePage> {
       if (item.status == ScanStatus.reserved) {
         final categoria = item.categoriaResidente == 1 ? 'Interno' : 'Externo';
         OverlayMessage.success(context, '${item.personaNombre} - $categoria');
-      } else if (item.status == ScanStatus.inactive) {
-        OverlayMessage.warning(context, 'Usuario Inactivo');
       } else {
+        // Un escaneo nuevo solo puede quedar reserved (está en la lista) o
+        // inactive, que hoy significa exactamente "no encontrado".
         OverlayMessage.warning(context, 'No encontrado en lista');
       }
     } else {
