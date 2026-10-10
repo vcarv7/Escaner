@@ -103,4 +103,112 @@ void main() {
       expect(result.map((r) => r.code), ['A']);
     });
   });
+
+  group('FilterService con match por escaneo', () {
+    ScanRecord multiEvento() => ScanRecord(
+          id: 'P',
+          code: 'P',
+          type: ScanType.solapine,
+          scannedAt: DateTime(2026, 10, 8, 8),
+          eventos: [
+            EventoScan(
+              evento: Evento.desayuno,
+              timestamp: DateTime(2026, 10, 8, 8),
+              puerta: '111',
+            ),
+            EventoScan(
+              evento: Evento.almuerzo,
+              timestamp: DateTime(2026, 10, 9, 12),
+              puerta: '222',
+            ),
+          ],
+          status: ScanStatus.reserved,
+        );
+
+    test('un reescaneo en otro día aparece con el filtro de ESE día', () {
+      final result = FilterService.aplicarFiltros(
+        [multiEvento()],
+        FiltroData(fecha: DateTime(2026, 10, 9)),
+      );
+
+      expect(result, hasLength(1));
+    });
+
+    test('fecha, evento y puerta deben coincidir en el MISMO escaneo', () {
+      final result = FilterService.aplicarFiltros(
+        [multiEvento()],
+        FiltroData(
+          fecha: DateTime(2026, 10, 9),
+          eventos: [Evento.desayuno],
+          puertas: ['222'],
+        ),
+      );
+
+      expect(result, isEmpty);
+    });
+
+    test('filtro por puerta sola encuentra el escaneo de esa puerta', () {
+      final result = FilterService.aplicarFiltros(
+        [multiEvento()],
+        FiltroData(
+          fecha: DateTime(2026, 10, 9),
+          puertas: ['222'],
+        ),
+      );
+
+      expect(result, hasLength(1));
+    });
+
+    test('ultimoIntentoCoincidente devuelve el escaneo que matchea', () {
+      final ref = FilterService.ultimoIntentoCoincidente(
+        multiEvento(),
+        FiltroData(fecha: DateTime(2026, 10, 8)),
+      );
+
+      expect(ref?.evento, Evento.desayuno);
+      expect(ref?.puerta, '111');
+    });
+
+    test('ordenarPorIntentoCoincidente usa la hora del escaneo que matchea', () {
+      final conUltimaGlobalTarde = ScanRecord(
+        id: 'A',
+        code: 'A',
+        type: ScanType.solapine,
+        scannedAt: DateTime(2026, 10, 8, 8),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 8, 8),
+          ),
+          EventoScan(
+            evento: Evento.almuerzo,
+            timestamp: DateTime(2026, 10, 9, 20),
+          ),
+        ],
+        status: ScanStatus.reserved,
+      );
+      final conEscaneoMediodia = ScanRecord(
+        id: 'B',
+        code: 'B',
+        type: ScanType.solapine,
+        scannedAt: DateTime(2026, 10, 8, 12),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 8, 12),
+          ),
+        ],
+        status: ScanStatus.reserved,
+      );
+
+      // Filtro del día 8: manda el escaneo del día 8 (B 12:00 > A 08:00),
+      // aunque la última actividad global de A sea del día 9.
+      final ordenados = FilterService.ordenarPorIntentoCoincidente(
+        [conUltimaGlobalTarde, conEscaneoMediodia],
+        FiltroData(fecha: DateTime(2026, 10, 8)),
+      );
+
+      expect(ordenados.map((r) => r.id), ['B', 'A']);
+    });
+  });
 }

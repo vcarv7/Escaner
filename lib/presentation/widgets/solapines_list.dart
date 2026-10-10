@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/services/filter_service.dart';
-import '../../domain/entities/evento.dart';
 import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
 import '../providers/settings_provider.dart';
@@ -27,13 +26,13 @@ class SolapinesList extends StatelessWidget {
         final allRecords = provider.records;
         final recordsFiltrados = FilterService.aplicarFiltros(allRecords, filtro);
 
-        // La vista principal solo muestra los últimos escaneos, más reciente
-        // primero; el resto sigue vivo (exportación, papelera, filtros).
-        final visibles = ScanItemConstants.ultimosN(
+        // La vista principal solo muestra los últimos escaneos —ordenados por
+        // la hora del intento que MATCHEA el filtro (fecha incluida)—, más
+        // reciente primero; el resto sigue vivo (exportación, papelera).
+        final visibles = FilterService.ordenarPorIntentoCoincidente(
           recordsFiltrados,
-          ScanItemConstants.maxEscaneosVisibles,
-          descendente: true,
-        );
+          filtro,
+        ).take(ScanItemConstants.maxEscaneosVisibles).toList();
 
         final solapineCount = recordsFiltrados
             .where((r) => r.type == ScanType.solapine)
@@ -47,7 +46,7 @@ class SolapinesList extends StatelessWidget {
           children: [
             _buildHeader(context, solapineCount, tarjetaCount),
             _buildFiltroChips(context, filtro),
-            Expanded(child: _buildList(context, visibles, filtro.eventos)),
+            Expanded(child: _buildList(context, visibles, filtro)),
           ],
         );
       },
@@ -157,7 +156,7 @@ class SolapinesList extends StatelessWidget {
   Widget _buildList(
     BuildContext context,
     List<ScanRecord> records,
-    List<Evento> eventosFiltrados,
+    FiltroData filtro,
   ) {
     if (records.isEmpty) {
       return const EmptyState(
@@ -171,10 +170,16 @@ class SolapinesList extends StatelessWidget {
     return ListView.builder(
       itemCount: records.length,
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      itemBuilder: (context, index) => ScanRecordCard(
-        record: records[index],
-        eventosFiltrados: eventosFiltrados,
-      ),
+      itemBuilder: (context, index) {
+        final record = records[index];
+        return ScanRecordCard(
+          record: record,
+          eventosFiltrados: filtro.eventos,
+          // El intento que matchea el filtro completo manda la vista de la
+          // tarjeta: fila, badge, fecha y denegados de ese día.
+          referencia: FilterService.ultimoIntentoCoincidente(record, filtro),
+        );
+      },
     );
   }
 }

@@ -217,4 +217,43 @@ void main() {
     expect(find.text('Denegado ×2'), findsNothing);
     expect(find.text('Acceso Denegado'), findsNothing);
   });
+
+  testWidgets('la referencia contextual manda: muestra ese escaneo y su fecha',
+      (tester) async {
+    final record = ScanRecord(
+      id: '7',
+      code: 'ABC001',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 8, 8),
+      personaNombre: 'Pedro',
+      personaSolapine: '1234',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 8, 8),
+        ),
+        EventoScan(
+          evento: Evento.almuerzo,
+          timestamp: DateTime(2026, 10, 9, 12),
+          puerta: '222',
+        ),
+      ],
+      status: ScanStatus.reserved,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScanRecordCard(
+            record: record,
+            referencia: record.eventos.first,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Desayuno'), findsOneWidget);
+    expect(find.text('Almuerzo'), findsNothing);
+    expect(find.textContaining('08/10/26'), findsOneWidget);
+  });
 }

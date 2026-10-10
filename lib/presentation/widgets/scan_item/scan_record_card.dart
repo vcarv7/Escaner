@@ -10,10 +10,15 @@ class ScanRecordCard extends StatelessWidget {
   /// muestra el último intento global (comportamiento sin filtro).
   final List<Evento> eventosFiltrados;
 
+  /// Escaneo de referencia ya resuelto por el filtro completo (fecha + evento
+  /// + puerta). Si es null, la tarjeta lo resuelve por su cuenta.
+  final EventoScan? referencia;
+
   const ScanRecordCard({
     super.key,
     required this.record,
     this.eventosFiltrados = const [],
+    this.referencia,
   });
 
   @override
@@ -21,15 +26,17 @@ class ScanRecordCard extends StatelessWidget {
     final isSolapine = record.type == ScanType.solapine;
     final screenWidth = MediaQuery.of(context).size.width;
 
-    // Referencia: último intento de los eventos filtrados (o el último global
-    // sin filtro). El badge y el color la reflejan para que el filtro no mienta.
-    final referencia = record.ultimoIntentoPara(eventosFiltrados) ??
+    // Referencia: el escaneo que matchea el filtro completo (fecha + evento +
+    // puerta), ya resuelto por la lista. Sin ese dato, se resuelve acá con el
+    // último intento de los eventos filtrados (o el global sin filtro).
+    final ref = referencia ??
+        record.ultimoIntentoPara(eventosFiltrados) ??
         (record.eventos.isEmpty ? null : record.eventos.last);
-    final statusMostrado = referencia?.status ?? record.status;
+    final statusMostrado = ref?.status ?? record.status;
 
     final card = Semantics(
       container: true,
-      label: _buildSemanticsLabel(statusMostrado, referencia),
+      label: _buildSemanticsLabel(statusMostrado, ref),
       child: Card(
         margin: const EdgeInsets.only(bottom: ScanItemConstants.cardMargin),
         child: Padding(
@@ -56,9 +63,9 @@ class ScanRecordCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              _buildEventos(context, referencia),
+              _buildEventos(context, ref),
               const SizedBox(height: 8),
-              _buildBadgeRow(context, statusMostrado),
+              _buildBadgeRow(context, statusMostrado, ref),
             ],
           ),
         ),
@@ -278,11 +285,17 @@ class ScanRecordCard extends StatelessWidget {
     );
   }
 
-  Widget _buildBadgeRow(BuildContext context, ScanStatus statusMostrado) {
+  Widget _buildBadgeRow(
+    BuildContext context,
+    ScanStatus statusMostrado,
+    EventoScan? ref,
+  ) {
     return Row(
       children: [
         Text(
-          ScanItemConstants.formatDate(record.ultimoEscaneo),
+          // La fecha es la del escaneo de referencia (el que matchea el
+          // filtro); sin él, la última actividad del registro.
+          ScanItemConstants.formatDate(ref?.timestamp ?? record.ultimoEscaneo),
           style: const TextStyle(fontSize: ScanItemConstants.infoFontSize),
         ),
         const SizedBox(width: 12),
