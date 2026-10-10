@@ -1,0 +1,70 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:escaner_1/presentation/providers/settings_provider.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('SettingsProvider - filtro de fecha persistido', () {
+    test('única guardada con fecha vieja arranca en HOY (rodante)', () async {
+      final ayer = DateTime.now().subtract(const Duration(days: 1));
+      SharedPreferences.setMockInitialValues({
+        'filtro_tipo_rango': TipoRangoFecha.unico.index,
+        'filtro_fecha': ayer.millisecondsSinceEpoch,
+      });
+
+      final provider = SettingsProvider();
+      await provider.init();
+
+      final hoy = DateTime.now();
+      expect(provider.filtro.tipoRango, TipoRangoFecha.unico);
+      expect(provider.filtro.fecha.year, hoy.year);
+      expect(provider.filtro.fecha.month, hoy.month);
+      expect(provider.filtro.fecha.day, hoy.day);
+    });
+
+    test('un 0 guardado en fechaInicio/fechaFin equivale a null', () async {
+      SharedPreferences.setMockInitialValues({
+        'filtro_tipo_rango': TipoRangoFecha.personalizado.index,
+        'filtro_fecha_inicio': 0,
+        'filtro_fecha_fin': 0,
+      });
+
+      final provider = SettingsProvider();
+      await provider.init();
+
+      expect(provider.filtro.fechaInicio, isNull);
+      expect(provider.filtro.fechaFin, isNull);
+    });
+
+    test('setFiltro sin fechas borra las claves guardadas', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = SettingsProvider();
+      await provider.init();
+      await provider.setFiltro(FiltroData(fecha: DateTime.now()));
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('filtro_fecha_inicio'), isNull);
+      expect(prefs.getInt('filtro_fecha_fin'), isNull);
+    });
+
+    test('setFiltro con rango persiste y recarga ambas fechas', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = SettingsProvider();
+      await provider.init();
+      await provider.setFiltro(FiltroData(
+        fecha: DateTime.now(),
+        tipoRango: TipoRangoFecha.personalizado,
+        fechaInicio: DateTime(2026, 10, 1),
+        fechaFin: DateTime(2026, 10, 9),
+      ));
+
+      final provider2 = SettingsProvider();
+      await provider2.init();
+      expect(provider2.filtro.fechaInicio, DateTime(2026, 10, 1));
+      expect(provider2.filtro.fechaFin, DateTime(2026, 10, 9));
+    });
+  });
+}

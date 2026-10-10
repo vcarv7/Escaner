@@ -104,8 +104,11 @@ class FiltroData {
       case TipoRangoFecha.predefinido:
         return _fechaEnPredefinido(fechaItem);
       case TipoRangoFecha.personalizado:
-        if (fechaInicio == null || fechaFin == null) return false;
-        return !fechaItem.isBefore(fechaInicio!) && !fechaItem.isAfter(fechaFin!);
+        // Cada extremo es opcional: el rango queda abierto por ese lado.
+        // Sin ningún extremo no restringe (evita listas vacías fantasma).
+        if (fechaInicio != null && fechaItem.isBefore(fechaInicio!)) return false;
+        if (fechaFin != null && fechaItem.isAfter(fechaFin!)) return false;
+        return true;
     }
   }
 
@@ -143,8 +146,9 @@ class FiltroData {
       case TipoRangoFecha.predefinido:
         return _getPredefinidoText();
       case TipoRangoFecha.personalizado:
-        if (fechaInicio == null || fechaFin == null) return '';
-        return '${fechaInicio!.day}/${fechaInicio!.month} - ${fechaFin!.day}/${fechaFin!.month}';
+        final inicio = fechaInicio == null ? '…' : '${fechaInicio!.day}/${fechaInicio!.month}';
+        final fin = fechaFin == null ? '…' : '${fechaFin!.day}/${fechaFin!.month}';
+        return '$inicio - $fin';
     }
   }
 
@@ -185,7 +189,9 @@ class SettingsProvider extends ChangeNotifier {
   ScanFeedback _scanFeedback = ScanFeedback.none;
   FiltroData _filtro = FiltroData(fecha: DateTime.now());
   OrdenScaneados _ordenScaneados = OrdenScaneados.descendente;
-  final AudioPlayer _audioPlayer = AudioPlayer();
+  // Se crea recién cuando hace falta (feedback = sonido): así los tests que
+  // solo tocan estado no llaman al canal de plataforma de audioplayers.
+  AudioPlayer? _audioPlayer;
 
   bool get isDarkTheme => _isDarkTheme;
   ScanFeedback get scanFeedback => _scanFeedback;
@@ -202,6 +208,7 @@ class SettingsProvider extends ChangeNotifier {
 
     // Cargar filtro guardado
     final tipoRangoIndex = prefs.getInt(_keyFiltroTipoRango) ?? 0;
+    final tipoRango = TipoRangoFecha.values[tipoRangoIndex.clamp(0, 2)];
     final predefinidoIndex = prefs.getInt(_keyFiltroPredefinido) ?? 0;
     final fechaMillis = prefs.getInt(_keyFiltroFecha);
     final fechaInicioMillis = prefs.getInt(_keyFiltroFechaInicio);
@@ -211,12 +218,21 @@ class SettingsProvider extends ChangeNotifier {
     final puertasGuardadas = prefs.getStringList(_keyFiltroPuertas) ??
         _migrarPuerta(prefs.getString(_keyFiltroPuerta));
 
+    // "Única" es rodante: arranca siempre en HOY, ignorando la fecha guardada
+    // (evita que la lista quede pegada al día en que se usó el filtro por
+    // última vez). Los `0` guardados por versiones viejas equivalen a null.
     _filtro = FiltroData(
-      fecha: fechaMillis != null ? DateTime.fromMillisecondsSinceEpoch(fechaMillis) : DateTime.now(),
-      tipoRango: TipoRangoFecha.values[tipoRangoIndex.clamp(0, 2)],
+      fecha: tipoRango == TipoRangoFecha.unico || fechaMillis == null
+          ? DateTime.now()
+          : DateTime.fromMillisecondsSinceEpoch(fechaMillis),
+      tipoRango: tipoRango,
       predefinido: RangoPredefinido.values[predefinidoIndex.clamp(0, 5)],
-      fechaInicio: fechaInicioMillis != null ? DateTime.fromMillisecondsSinceEpoch(fechaInicioMillis) : null,
-      fechaFin: fechaFinMillis != null ? DateTime.fromMillisecondsSinceEpoch(fechaFinMillis) : null,
+      fechaInicio: fechaInicioMillis == null || fechaInicioMillis == 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(fechaInicioMillis),
+      fechaFin: fechaFinMillis == null || fechaFinMillis == 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(fechaFinMillis),
       eventos: eventosGuardados.map(_eventoPorNombre).whereType<Evento>().toList(),
       puertas: puertasGuardadas,
     );
@@ -238,14 +254,23 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setFiltro(FiltroData filtro) async {
+  Future<void> setFiltro(FiltroData filtro) async {
     _filtro = filtro;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyFiltroTipoRango, filtro.tipoRango.index);
     await prefs.setInt(_keyFiltroPredefinido, filtro.predefinido.index);
     await prefs.setInt(_keyFiltroFecha, filtro.fecha.millisecondsSinceEpoch);
-    await prefs.setInt(_keyFiltroFechaInicio, filtro.fechaInicio?.millisecondsSinceEpoch ?? 0);
-    await prefs.setInt(_keyFiltroFechaFin, filtro.fechaFin?.millisecondsSinceEpoch ?? 0);
+    // null = clave borrada: guardar 0 lo haría pasar por una fecha epoch real.
+    if (filtro.fechaInicio == null) {
+      await prefs.remove(_keyFiltroFechaInicio);
+    } else {
+      await prefs.setInt(_keyFiltroFechaInicio, filtro.fechaInicio!.millisecondsSinceEpoch);
+    }
+    if (filtro.fechaFin == null) {
+      await prefs.remove(_keyFiltroFechaFin);
+    } else {
+      await prefs.setInt(_keyFiltroFechaFin, filtro.fechaFin!.millisecondsSinceEpoch);
+    }
     await prefs.setStringList(_keyFiltroEventos, filtro.eventos.map((e) => e.name).toList());
     await prefs.setStringList(_keyFiltroPuertas, filtro.puertas);
     // Claves del formato viejo: ya migradas, no dejarlas crecer.
@@ -264,7 +289,8 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> triggerScanFeedback() async {
     switch (_scanFeedback) {
       case ScanFeedback.sound:
-        await _audioPlayer.play(AssetSource('sounds/scan_sound.mp3'));
+        final player = _audioPlayer ??= AudioPlayer();
+        await player.play(AssetSource('sounds/scan_sound.mp3'));
         break;
       case ScanFeedback.vibration:
         final hasVibrator = await Vibration.hasVibrator();
@@ -279,7 +305,7 @@ class SettingsProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    _audioPlayer.dispose();
+    _audioPlayer?.dispose();
     super.dispose();
   }
 }

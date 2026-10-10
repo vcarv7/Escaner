@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/puerta.dart';
 import '../../providers/settings_provider.dart';
+import '../overlay/overlay_message.dart';
 
 class FiltroDialog extends StatefulWidget {
   final FiltroData filtroInicial;
@@ -301,6 +302,15 @@ class _FiltroDialogState extends State<FiltroDialog> {
   }
 
   void _aplicarFiltro() {
+    // "Rango" sin ninguna fecha filtraría la lista entera a vacío: mejor
+    // bloquear con un aviso que aplicar un filtro fantasma.
+    if (_tipoRango == TipoRangoFecha.personalizado &&
+        _fechaInicio == null &&
+        _fechaFin == null) {
+      OverlayMessage.warning(context, 'Selecciona al menos una fecha');
+      return;
+    }
+
     // Validar y normalizar rango personalizado.
     DateTime? inicio = _fechaInicio;
     DateTime? fin = _fechaFin;

@@ -151,9 +151,20 @@ class _SolapinesListState extends State<SolapinesList> {
   }
 
   Widget _buildFiltroChips(BuildContext context, FiltroData filtro) {
-    if (filtro.eventos.isEmpty &&
-        filtro.tipoRangoEffective == TipoRangoFecha.unico &&
-        filtro.puertas.isEmpty) {
+    // El chip de fecha es visible siempre que el filtro restrinja algo
+    // distinto al default (única = hoy). Antes, una fecha única vieja filtraba
+    // en silencio y la lista parecía "vacía" sin ninguna pista.
+    final hoy = DateTime.now();
+    final esUnicoHoy = filtro.tipoRangoEffective == TipoRangoFecha.unico &&
+        filtro.fecha.year == hoy.year &&
+        filtro.fecha.month == hoy.month &&
+        filtro.fecha.day == hoy.day;
+    final rangoVacio = filtro.tipoRangoEffective == TipoRangoFecha.personalizado &&
+        filtro.fechaInicio == null &&
+        filtro.fechaFin == null;
+    final mostrarChipFecha = !esUnicoHoy && !rangoVacio;
+
+    if (filtro.eventos.isEmpty && filtro.puertas.isEmpty && !mostrarChipFecha) {
       return const SizedBox.shrink();
     }
 
@@ -162,7 +173,7 @@ class _SolapinesListState extends State<SolapinesList> {
       child: Wrap(
         spacing: 8,
         children: [
-          if (filtro.tipoRangoEffective != TipoRangoFecha.unico)
+          if (mostrarChipFecha)
             Chip(
               label: Text(
                 filtro.fechaDisplayText,
