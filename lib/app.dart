@@ -24,31 +24,25 @@ class App extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PersonaProvider()..init()),
         ChangeNotifierProvider(create: (_) => PuertaProvider()),
       ],
-      child: Consumer<SettingsProvider>(
-        builder: (context, settings, _) {
-          return MaterialApp(
-            title: 'SIGA',
-            theme: AppTheme.getTheme(false),
-            darkTheme: AppTheme.getTheme(true),
-            themeMode: settings.isDarkTheme ? ThemeMode.dark : ThemeMode.light,
-            debugShowCheckedModeBanner: false,
-            builder: (context, child) {
-              final media = MediaQuery.of(context);
-              // Escalado propio (personas mayores) multiplicado por el del
-              // sistema: nunca se pisa el ajuste de accesibilidad del equipo.
-              final systemFactor = media.textScaler.scale(16) / 16;
-              return MediaQuery(
-                data: media.copyWith(
-                  textScaler: TextScaler.linear(
-                    systemFactor * AppConstants.textScaleFactor,
-                  ),
-                ),
-                child: child!,
-              );
-            },
-            home: const HomePage(),
+      child: MaterialApp(
+        title: 'SIGA',
+        theme: AppTheme.getTheme(),
+        debugShowCheckedModeBanner: false,
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          // Escalado propio (personas mayores) multiplicado por el del
+          // sistema: nunca se pisa el ajuste de accesibilidad del equipo.
+          final systemFactor = media.textScaler.scale(16) / 16;
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(
+                systemFactor * AppConstants.textScaleFactor,
+              ),
+            ),
+            child: child!,
           );
         },
+        home: const HomePage(),
       ),
     );
   }

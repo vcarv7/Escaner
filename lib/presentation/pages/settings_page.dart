@@ -27,10 +27,6 @@ class SettingsPage extends StatelessWidget {
                 const SizedBox(height: 8),
                 _buildSyncCard(context, personaProvider, colorScheme),
                 const SizedBox(height: 24),
-                _buildSectionTitle('APARIENCIA', colorScheme),
-                const SizedBox(height: 8),
-                _buildThemeCard(settings, colorScheme),
-                const SizedBox(height: 24),
                 _buildSectionTitle('AL ESCANEAR', colorScheme),
                 const SizedBox(height: 8),
                 _buildFeedbackCard(settings, colorScheme),
@@ -237,37 +233,6 @@ class SettingsPage extends StatelessWidget {
         personaProvider.error ?? 'Error al sincronizar',
       );
     }
-  }
-
-  Widget _buildThemeCard(SettingsProvider settings, ColorScheme colorScheme) {
-    return _buildCard(
-      colorScheme,
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.dark_mode_outlined,
-                size: 28,
-                color: colorScheme.onSurface,
-              ),
-              const SizedBox(width: 18),
-              Text(
-                'Tema oscuro',
-                style: TextStyle(fontSize: 18, color: colorScheme.onSurface),
-              ),
-            ],
-          ),
-          Switch(
-            key: const ValueKey('settings_dark_theme_switch'),
-            value: settings.isDarkTheme,
-            onChanged: (value) => settings.setDarkTheme(value),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-    );
   }
 
   Widget _buildFeedbackCard(

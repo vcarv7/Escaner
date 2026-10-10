@@ -12,7 +12,6 @@ class DrawerProfileSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Consumer<AuthProvider>(
       builder: (context, auth, _) {
@@ -39,17 +38,11 @@ class DrawerProfileSection extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: isDark
-                  ? [
-                      AppTheme.primary.withValues(alpha: 0.4),
-                      AppTheme.secondary.withValues(alpha: 0.2),
-                      colorScheme.surface,
-                    ]
-                  : [
-                      AppTheme.primary.withValues(alpha: 0.15),
-                      AppTheme.secondary.withValues(alpha: 0.1),
-                      Colors.white,
-                    ],
+              colors: [
+                AppTheme.primary.withValues(alpha: 0.15),
+                AppTheme.secondary.withValues(alpha: 0.1),
+                Colors.white,
+              ],
             ),
           ),
           child: Column(

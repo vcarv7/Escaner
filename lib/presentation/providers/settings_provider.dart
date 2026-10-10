@@ -171,7 +171,6 @@ class FiltroData {
 }
 
 class SettingsProvider extends ChangeNotifier {
-  static const _keyDarkTheme = 'is_dark_theme';
   static const _keyScanFeedback = 'scan_feedback';
   static const _keyOrdenScaneados = 'orden_scaneados';
   static const _keyFiltroTipoRango = 'filtro_tipo_rango';
@@ -185,7 +184,6 @@ class SettingsProvider extends ChangeNotifier {
   static const _keyFiltroEvento = 'filtro_evento';
   static const _keyFiltroPuerta = 'filtro_puerta';
 
-  bool _isDarkTheme = false;
   ScanFeedback _scanFeedback = ScanFeedback.none;
   FiltroData _filtro = FiltroData(fecha: DateTime.now());
   OrdenScaneados _ordenScaneados = OrdenScaneados.descendente;
@@ -193,14 +191,12 @@ class SettingsProvider extends ChangeNotifier {
   // solo tocan estado no llaman al canal de plataforma de audioplayers.
   AudioPlayer? _audioPlayer;
 
-  bool get isDarkTheme => _isDarkTheme;
   ScanFeedback get scanFeedback => _scanFeedback;
   FiltroData get filtro => _filtro;
   OrdenScaneados get ordenScaneados => _ordenScaneados;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _isDarkTheme = prefs.getBool(_keyDarkTheme) ?? false;
     final feedbackIndex = prefs.getInt(_keyScanFeedback) ?? 0;
     _scanFeedback = ScanFeedback.values[feedbackIndex.clamp(0, 2)];
     final ordenIndex = prefs.getInt(_keyOrdenScaneados) ?? 1;
@@ -237,13 +233,6 @@ class SettingsProvider extends ChangeNotifier {
       puertas: puertasGuardadas,
     );
 
-    notifyListeners();
-  }
-
-  Future<void> setDarkTheme(bool value) async {
-    _isDarkTheme = value;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyDarkTheme, value);
     notifyListeners();
   }
 

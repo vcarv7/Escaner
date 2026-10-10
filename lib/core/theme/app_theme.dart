@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 /// Los tokens espejan el design system del frontend (`frontend-siga-preview`:
 /// `tailwind.config.ts` + `globals.css`). Si un color cambia allá, actualizarlo
 /// aquí: la app y la web deben verse igual.
+///
+/// La app es solo clara (como el frontend): no hay variante oscura.
 class AppTheme {
   static const String fontFamily = 'TitilliumWeb';
 
@@ -32,80 +34,64 @@ class AppTheme {
   static const Color borderCard = Color(0x80999999); // rgba(153,153,153,0.5)
   static const Color dividerColor = Color(0xFFE5E7EB);
 
-  // Superficies claras
+  // Superficies
   static const Color lightBackground = Color(0xFFF6EFF0);
   static const Color lightOnBackground = Color(0xFF3D3D3D);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightOnSurface = Color(0xFF3D3D3D);
   static const Color lightSurfaceMuted = Color(0xFFF6F7F8);
 
-  // Superficies oscuras (la app conserva modo oscuro; el frontend es solo claro)
-  static const Color darkBackground = Color(0xFF121212);
-  static const Color darkOnBackground = Color(0xFFFFFFFF);
-  static const Color darkSurface = Color(0xFF1E1E1E);
-  static const Color darkOnSurface = Color(0xFFFFFFFF);
-  static const Color darkSurfaceMuted = Color(0xFF2A2A2A);
-
-  static ThemeData getTheme(bool isDark) {
-    final brightness = isDark ? Brightness.dark : Brightness.light;
-    final background = isDark ? darkBackground : lightBackground;
-    final surface = isDark ? darkSurface : lightSurface;
-    final onSurface = isDark ? darkOnSurface : lightOnSurface;
-    final surfaceMuted = isDark ? darkSurfaceMuted : lightSurfaceMuted;
-    final border = isDark ? Colors.white12 : borderCard;
-
+  static ThemeData getTheme() {
     return ThemeData(
       useMaterial3: true,
-      brightness: brightness,
+      brightness: Brightness.light,
       fontFamily: fontFamily,
-      colorScheme: ColorScheme(
-        brightness: brightness,
+      colorScheme: const ColorScheme(
+        brightness: Brightness.light,
         primary: primary,
         onPrimary: onPrimary,
         secondary: secondary,
         onSecondary: onSecondary,
         tertiary: tertiary,
         onTertiary: onTertiary,
-        surface: surface,
-        onSurface: onSurface,
-        surfaceContainerHighest: surfaceMuted,
-        error: const Color(0xFFB00020),
+        surface: lightSurface,
+        onSurface: lightOnSurface,
+        surfaceContainerHighest: lightSurfaceMuted,
+        error: Color(0xFFB00020),
         onError: Colors.white,
-        outline: isDark ? Colors.white24 : borderCard,
-        outlineVariant: isDark ? Colors.white12 : dividerColor,
+        outline: borderCard,
+        outlineVariant: dividerColor,
       ),
-      scaffoldBackgroundColor: background,
-      textTheme: _buildTextTheme(isDark).apply(fontFamily: fontFamily),
+      scaffoldBackgroundColor: lightBackground,
+      textTheme: _buildTextTheme().apply(fontFamily: fontFamily),
       appBarTheme: AppBarTheme(
-        backgroundColor: surface,
+        backgroundColor: lightSurface,
         foregroundColor: primary,
         centerTitle: true,
         elevation: 0,
         toolbarHeight: appBarHeight,
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
-          color: onSurface,
+          color: lightOnSurface,
           fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surface,
-        indicatorColor: isDark ? primary.withValues(alpha: 0.25) : primarySoft,
+        backgroundColor: lightSurface,
+        indicatorColor: primarySoft,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontFamily: fontFamily,
-            color: selected ? onSurface : textDescription,
+            color: selected ? lightOnSurface : textDescription,
             fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected ? primary : (isDark ? Colors.white70 : secondary),
-          );
+          return IconThemeData(color: selected ? primary : secondary);
         }),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -118,36 +104,32 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         elevation: 0,
-        color: surface,
+        color: lightSurface,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(14)),
-          side: BorderSide(color: border),
+          side: const BorderSide(color: borderCard),
         ),
         margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: surface,
+        backgroundColor: lightSurface,
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
-          color: onSurface,
+          color: lightOnSurface,
           fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface,
+        fillColor: lightSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(
-            color: isDark ? Colors.white24 : textDescription,
-          ),
+          borderSide: const BorderSide(color: textDescription),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(
-            color: isDark ? Colors.white24 : textDescription,
-          ),
+          borderSide: const BorderSide(color: textDescription),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
@@ -162,18 +144,18 @@ class AppTheme {
           borderSide: const BorderSide(color: Color(0xFFB00020), width: 1.5),
         ),
       ),
-      dividerTheme: DividerThemeData(
-        color: isDark ? Colors.white12 : dividerColor,
+      dividerTheme: const DividerThemeData(
+        color: dividerColor,
         thickness: 1,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return Colors.white;
-          return isDark ? Colors.grey[400] : Colors.grey[600];
+          return Colors.grey[600];
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return primary;
-          return isDark ? Colors.grey[800] : Colors.grey[300];
+          return Colors.grey[300];
         }),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -186,8 +168,8 @@ class AppTheme {
     );
   }
 
-  static TextTheme _buildTextTheme(bool isDark) {
-    final color = isDark ? darkOnBackground : lightOnBackground;
+  static TextTheme _buildTextTheme() {
+    final color = lightOnBackground;
 
     return TextTheme(
       displayLarge: TextStyle(
