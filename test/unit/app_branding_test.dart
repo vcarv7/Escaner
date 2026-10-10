@@ -92,6 +92,29 @@ void main() {
       expect(find.byIcon(Icons.qr_code_scanner_rounded), findsNothing);
     });
 
+    test('las constantes de marca son las institucionales', () {
+      expect(AppConstants.universidad, 'Universidad de las Ciencias Informáticas.');
+      expect(AppConstants.copyright, 'XABAL. SIGA Todos los derechos reservados.');
+      expect(
+        AppConstants.desarrolladoPor,
+        'Producto desarrollado por: Dirección de Informatización',
+      );
+    });
+
+    testWidgets('el login muestra la marca institucional', (tester) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>.value(
+          value: FakeAuthProvider(),
+          child: const MaterialApp(home: LoginPage()),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text(AppConstants.universidad), findsOneWidget);
+      expect(find.text(AppConstants.copyright), findsOneWidget);
+      expect(find.text(AppConstants.desarrolladoPor), findsOneWidget);
+    });
+
     testWidgets('el AppBar muestra SIGA', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

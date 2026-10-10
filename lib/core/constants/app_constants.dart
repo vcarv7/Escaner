@@ -5,6 +5,12 @@ class AppConstants {
   /// el título del login. Hay un test que verifica que no se desincronicen.
   static const String appName = 'SIGA';
 
+  /// Bloque de marca institucional: aparece en el login y en "Acerca de".
+  static const String universidad = 'Universidad de las Ciencias Informáticas.';
+  static const String copyright = 'XABAL. SIGA Todos los derechos reservados.';
+  static const String desarrolladoPor =
+      'Producto desarrollado por: Dirección de Informatización';
+
   /// Avisos al operador cuando no hay Personas sincronizadas. Al operador no
   /// le corresponde la palabra "catálogo": solo necesita saber qué hacer.
   /// El escaneo queda bloqueado porque `processScan` marcaría cualquier

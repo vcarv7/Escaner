@@ -257,31 +257,22 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildFooter(ColorScheme colorScheme) {
+    // Bloque de marca alineado a la izquierda: las tres líneas legales se
+    // leen mejor con un borde izquierdo común que centradas.
+    final estilo = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant);
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Divider(color: colorScheme.outlineVariant),
-        const SizedBox(height: 16),
-        Text(
-          'Versión ${AppConstants.appVersion}',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Todos los Derechos Reservados UCI',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '© 2026',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-        ),
+        const SizedBox(height: 12),
+        Text('Versión ${AppConstants.appVersion}', style: estilo),
+        const SizedBox(height: 8),
+        Text(AppConstants.universidad, style: estilo),
+        Text(AppConstants.copyright, style: estilo),
+        Text(AppConstants.desarrolladoPor, style: estilo),
       ],
     );
   }

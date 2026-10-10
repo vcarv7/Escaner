@@ -369,6 +369,13 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _buildAboutCard(ColorScheme colorScheme) {
+    // Misma marca que el login, alineada a la izquierda como el resto de la
+    // tarjeta: se lee mejor que centrada.
+    final estiloMarca = TextStyle(
+      fontSize: 13,
+      color: colorScheme.onSurface.withValues(alpha: 0.7),
+    );
+
     return _buildCard(
       colorScheme,
       Column(
@@ -390,26 +397,9 @@ class SettingsPage extends StatelessWidget {
           const SizedBox(height: 16),
           _divider(colorScheme),
           const SizedBox(height: 12),
-          Center(
-            child: Text(
-              'Todos los Derechos Reservados UCI',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: colorScheme.onSurface.withValues(alpha: 0.8),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Center(
-            child: Text(
-              '© 2026',
-              style: TextStyle(
-                fontSize: 12,
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
-          ),
+          Text(AppConstants.universidad, style: estiloMarca),
+          Text(AppConstants.copyright, style: estiloMarca),
+          Text(AppConstants.desarrolladoPor, style: estiloMarca),
         ],
       ),
     );
