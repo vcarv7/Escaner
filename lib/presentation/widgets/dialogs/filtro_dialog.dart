@@ -185,59 +185,28 @@ class _FiltroDialogState extends State<FiltroDialog> {
   }
 
   Widget _buildEventosSelector() {
-    return _buildSeleccionMultiple(
-      titulo: 'Eventos:',
-      chips: Evento.values.map((evento) {
-        return _buildChip(
-          label: evento.displayName,
-          seleccionado: _eventosSeleccionados.contains(evento),
-          onSelected: (value) => setState(() {
-            if (value) {
-              _eventosSeleccionados.add(evento);
-            } else {
-              _eventosSeleccionados.remove(evento);
-            }
-          }),
-        );
-      }).toList(),
-    );
-  }
+    final sencillos = Evento.values.where((e) => !e.esDoble).toList();
+    final dobles = Evento.values.where((e) => e.esDoble).toList();
 
-  Widget _buildPuertasSelector() {
-    final puertas =
-        PuertaService.puertas.map((p) => p.numero).toSet().toList()..sort();
-
-    return _buildSeleccionMultiple(
-      titulo: 'Puertas:',
-      chips: puertas.map((puerta) {
-        return _buildChip(
-          label: puerta,
-          seleccionado: _puertasSeleccionadas.contains(puerta),
-          onSelected: (value) => setState(() {
-            if (value) {
-              _puertasSeleccionadas.add(puerta);
-            } else {
-              _puertasSeleccionadas.remove(puerta);
-            }
-          }),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildSeleccionMultiple({
-    required String titulo,
-    required List<Widget> chips,
-  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          titulo,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        const Text(
+          'Eventos:',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 4, children: chips),
+        _buildGrupo(
+          numero: '1',
+          titulo: 'Sencillo',
+          opciones: sencillos.map(_buildOpcionEvento).toList(),
+        ),
+        const SizedBox(height: 12),
+        _buildGrupo(
+          numero: '2',
+          titulo: 'Doble',
+          opciones: dobles.map(_buildOpcionEvento).toList(),
+        ),
         const SizedBox(height: 4),
         const Text(
           'Sin selección = todos',
@@ -247,21 +216,156 @@ class _FiltroDialogState extends State<FiltroDialog> {
     );
   }
 
-  Widget _buildChip({
+  Widget _buildPuertasSelector() {
+    final complejos = PuertaService.complejos;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Puertas:',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < complejos.length; i++) ...[
+          if (i > 0) const SizedBox(height: 12),
+          _buildGrupo(
+            numero: '${i + 1}',
+            titulo: complejos[i],
+            opciones: PuertaService.getPuertasPorComplejo(complejos[i])
+                .map((p) => _buildOpcionPuerta(p.numero))
+                .toList(),
+          ),
+        ],
+        const SizedBox(height: 4),
+        const Text(
+          'Sin selección = todos',
+          style: TextStyle(fontSize: 12, color: AppTheme.textDescription),
+        ),
+      ],
+    );
+  }
+
+  /// Misma cabecera rosa con badge numerado que los selectores de evento y
+  /// puerta: el filtro se ve igual para que el usuario lo reconozca.
+  Widget _buildGrupo({
+    required String numero,
+    required String titulo,
+    required List<Widget> opciones,
+  }) {
+    final children = <Widget>[
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.primarySoft,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: const BoxDecoration(
+                color: AppTheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Text(
+                  numero,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              titulo,
+              style: const TextStyle(
+                color: AppTheme.primary,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+
+    for (var i = 0; i < opciones.length; i++) {
+      children.add(opciones[i]);
+      if (i < opciones.length - 1) {
+        children.add(const Divider(height: 1));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+  }
+
+  Widget _buildOpcionEvento(Evento evento) {
+    return _buildOpcion(
+      label: evento.displayName,
+      seleccionado: _eventosSeleccionados.contains(evento),
+      onToggle: () => setState(() {
+        if (_eventosSeleccionados.contains(evento)) {
+          _eventosSeleccionados.remove(evento);
+        } else {
+          _eventosSeleccionados.add(evento);
+        }
+      }),
+    );
+  }
+
+  Widget _buildOpcionPuerta(String puerta) {
+    return _buildOpcion(
+      label: puerta,
+      seleccionado: _puertasSeleccionadas.contains(puerta),
+      onToggle: () => setState(() {
+        if (_puertasSeleccionadas.contains(puerta)) {
+          _puertasSeleccionadas.remove(puerta);
+        } else {
+          _puertasSeleccionadas.add(puerta);
+        }
+      }),
+    );
+  }
+
+  /// Fila igual a la de los selectores, con checkbox porque aquí se puede
+  /// elegir más de uno.
+  Widget _buildOpcion({
     required String label,
     required bool seleccionado,
-    required ValueChanged<bool> onSelected,
+    required VoidCallback onToggle,
   }) {
-    return FilterChip(
-      label: Text(label),
-      selected: seleccionado,
-      selectedColor: AppTheme.primarySoft,
-      checkmarkColor: AppTheme.primary,
-      labelStyle: TextStyle(
-        color: seleccionado ? AppTheme.primary : null,
-        fontWeight: seleccionado ? FontWeight.w600 : FontWeight.w400,
+    return InkWell(
+      onTap: onToggle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              seleccionado ? Icons.check_box : Icons.check_box_outline_blank,
+              size: 26,
+              color: seleccionado ? AppTheme.primary : AppTheme.textDescription,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 16),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
+            ),
+          ],
+        ),
       ),
-      onSelected: onSelected,
     );
   }
 

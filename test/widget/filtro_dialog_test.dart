@@ -49,7 +49,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final settings = SettingsProvider();
 
-    await tester.binding.setSurfaceSize(const Size(600, 1400));
+    // El diálogo creció al agrupar con el estilo de los selectores.
+    await tester.binding.setSurfaceSize(const Size(600, 2600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
@@ -65,9 +66,13 @@ void main() {
 
     await tester.tap(find.text('Desayuno'));
     await tester.tap(find.text('Almuerzo'));
+    await tester.pump();
+    expect(find.byIcon(Icons.check_box), findsNWidgets(2));
+
     await tester.tap(find.text('111'));
     await tester.tap(find.text('112'));
     await tester.pump();
+    expect(find.byIcon(Icons.check_box), findsNWidgets(4));
 
     await tester.tap(find.widgetWithText(FilledButton, 'Aplicar'));
     await tester.pumpAndSettle();
