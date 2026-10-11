@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
@@ -275,6 +276,25 @@ class SettingsProvider extends ChangeNotifier {
         break;
       case ScanFeedback.none:
         break;
+    }
+  }
+
+  /// Aviso fuerte e incondicional para accesos denegados o usuarios
+  /// inactivos: beep del sistema + vibración doble, sin depender del ajuste
+  /// de feedback del operador.
+  Future<void> playErrorFeedback() async {
+    try {
+      await SystemSound.play(SystemSoundType.alert);
+    } catch (_) {
+      // Sin canal de plataforma (tests) o sin beep: la vibración sigue.
+    }
+    try {
+      final hasVibrator = await Vibration.hasVibrator();
+      if (hasVibrator) {
+        await Vibration.vibrate(pattern: [0, 400, 150, 400]);
+      }
+    } catch (_) {
+      // Equipo sin vibrador o canal no disponible: el beep ya avisó.
     }
   }
 

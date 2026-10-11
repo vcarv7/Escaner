@@ -143,7 +143,8 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
 
     if (outcome == ScanOutcome.inactivo) {
-      // Solapín fuera del catálogo: no se registró nada, solo se avisa.
+      // Solapín fuera del catálogo: no se registró nada; aviso fuerte.
+      context.read<SettingsProvider>().playErrorFeedback();
       OverlayMessage.warning(context, 'Usuario Inactivo');
       return;
     }
@@ -165,6 +166,7 @@ class _HomePageState extends State<HomePage> {
       OverlayMessage.success(context, '$etiqueta - $categoria');
     } else {
       final veces = item.vecesEnDiaDe(item.eventos.last);
+      context.read<SettingsProvider>().playErrorFeedback();
       OverlayMessage.error(context, 'Acceso Denegado ($vecesª vez)');
     }
   }
