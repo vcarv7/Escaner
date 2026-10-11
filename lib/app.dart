@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/route_observer.dart';
 import 'presentation/providers/scan_provider.dart';
 import 'presentation/providers/settings_provider.dart';
 import 'presentation/providers/evento_provider.dart';
@@ -28,6 +29,7 @@ class App extends StatelessWidget {
         title: 'SIGA',
         theme: AppTheme.getTheme(),
         debugShowCheckedModeBanner: false,
+        navigatorObservers: [routeObserver],
         builder: (context, child) {
           final media = MediaQuery.of(context);
           // Escalado propio (personas mayores) multiplicado por el del

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/route_observer.dart';
 import '../../../core/utils/validation_utils.dart';
 import '../overlay/overlay_message.dart';
 import '../common/math_curve_loader.dart';
@@ -22,9 +23,13 @@ class ScannerWidget extends StatefulWidget {
   State<ScannerWidget> createState() => _ScannerWidgetState();
 }
 
-class _ScannerWidgetState extends State<ScannerWidget> {
+class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
   late MobileScannerController _controller;
   bool _isProcessing = false;
+
+  /// true mientras hay un diálogo (u otra ruta) encima: la cámara se apaga y
+  /// las detecciones se descartan aunque el apagado tarde un instante.
+  bool _cubiertoPorRuta = false;
   Timer? _cooldownTimer;
 
   @override
@@ -38,17 +43,43 @@ class _ScannerWidgetState extends State<ScannerWidget> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ruta = ModalRoute.of(context);
+    if (ruta != null) {
+      routeObserver.subscribe(this, ruta);
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant ScannerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.enabled == widget.enabled) return;
     // Apagar la cámara, y no solo ignorar las detecciones, evita que el
     // operador siga creyendo que el escáner está operativo.
-    unawaited(_setCameraActive(widget.enabled));
+    unawaited(_setCameraActive(widget.enabled && !_cubiertoPorRuta));
     if (!widget.enabled) {
       _cooldownTimer?.cancel();
       // Sin setState: build() corre justo después de este método.
       _isProcessing = false;
     }
+  }
+
+  @override
+  void didPushNext() {
+    // Se abrió un diálogo (u otra página) encima: apagar la cámara y cortar
+    // el ciclo para no registrar códigos sin intención.
+    _cubiertoPorRuta = true;
+    _cooldownTimer?.cancel();
+    setState(() => _isProcessing = false);
+    unawaited(_setCameraActive(false));
+  }
+
+  @override
+  void didPopNext() {
+    // Se cerró lo que estaba encima: reanudar solo si sigue habilitado.
+    _cubiertoPorRuta = false;
+    unawaited(_setCameraActive(widget.enabled));
   }
 
   /// `start()`/`stop()` hablan con el canal de la plataforma y pueden fallar
@@ -69,6 +100,7 @@ class _ScannerWidgetState extends State<ScannerWidget> {
 
   @override
   void dispose() {
+    routeObserver.unsubscribe(this);
     _cooldownTimer?.cancel();
     _controller.dispose();
     super.dispose();
@@ -86,6 +118,7 @@ class _ScannerWidgetState extends State<ScannerWidget> {
   void _handleDetect(BarcodeCapture capture) {
     if (_isProcessing) return;
     if (!widget.enabled) return;
+    if (_cubiertoPorRuta) return;
 
     // Una captura puede traer varios barcodes (QR + código de barras): se
     // elige el primer valor usable y se prefiere uno que valide; si ninguno
