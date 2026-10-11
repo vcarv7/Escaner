@@ -12,10 +12,9 @@ import '../services/api_client.dart';
 class _PaginaPersonas {
   final int totalCount;
 
-  /// Registros crudos que devolvió el servidor, antes de descartar los que
-  /// vienen sin `id` o `codigoSolapin`. Es lo que hay que usar para calcular
-  /// cuántas páginas hay: el tamaño de página real del API, no el tamaño de la
-  /// lista ya filtrada.
+  /// Registros que devolvió el servidor en la página. Es lo que hay que usar
+  /// para calcular cuántas páginas hay: el tamaño de página real del API, no el
+  /// tamaño de la lista mapeada.
   final int registrosRecibidos;
   final List<Persona> personas;
 
@@ -129,17 +128,18 @@ class PersonaApiDatasource {
     return todas;
   }
 
-  /// Cuántos registros crudos se descartaron por venir sin `id` o
-  /// `codigoSolapin`. Función pura para poder testearla sin red.
+  /// Diferencia entre filas crudas y filas útiles. Hoy no se descarta ninguna
+  /// fila (se cargan todas, aunque vengan sin código), así que devuelve 0; se
+  /// conserva por si se reactiva algún filtro. Función pura para testearla sin
+  /// red.
   static int calcularDescartados(int crudos, int utiles) {
     if (crudos <= 0 || utiles >= crudos) return 0;
     return crudos - utiles;
   }
 
-  /// _mapToPersona descarta registros sin `id` o `codigoSolapin`, así que una
-  /// diferencia pequeña es esperable. Un desajuste grande significa que el
-  /// backend no sirvió todas las páginas y la app quedaría con una lista
-  /// incompleta creyendo que está completa.
+  /// No hay descartes locales: si `recibidos` no cuadra con `totalCount` es
+  /// porque el backend no sirvió todas las páginas y la app quedaría con una
+  /// lista incompleta creyendo que está completa.
   static void _advertirSiFaltanRegistros(
     int recibidos,
     int totalCount,
@@ -207,10 +207,10 @@ class PersonaApiDatasource {
     final personas = <Persona>[];
     for (final item in results) {
       if (item is Map<String, dynamic>) {
-        final persona = PersonaApiDatasource.mapToPersona(item);
-        if (persona != null) {
-          personas.add(persona);
-        }
+        // Se cargan TODAS las filas del servidor, aunque vengan sin
+        // `codigoSolapin`/`solapin`: sin código no serán resolubles al
+        // escanear, pero deben contar y quedar en el catálogo.
+        personas.add(PersonaApiDatasource.mapToPersona(item));
       }
     }
 
@@ -223,21 +223,18 @@ class PersonaApiDatasource {
 
   /// Mapea un registro crudo del API a [Persona]. Pública para testear sin red.
   ///
-  /// Basta con UN código usable (`codigoSolapin` o `solapin`): hay personas
-  /// que vienen sin uno de los dos y antes se descartaban enteras, quedando
-  /// como "Usuario Inactivo" al escanearlas. El `id` es opcional: el escaneo
-  /// resuelve por código y no lo necesita.
+  /// Se cargan TODAS las filas del servidor, aunque vengan sin ningún código
+  /// (`codigoSolapin` y `solapin` vacíos) o sin `id`: el negocio pidió contar y
+  /// guardar todo lo que devuelve el API. Sin código, la persona no será
+  /// resoluble al escanear (los índices ignoran códigos vacíos), pero sí
+  /// aparece en el catálogo y en el total.
   @visibleForTesting
-  static Persona? mapToPersona(Map<String, dynamic> json) {
+  static Persona mapToPersona(Map<String, dynamic> json) {
     final id = json['id']?.toString() ?? '';
     final codigoSolapin = json['codigoSolapin']?.toString() ?? '';
     final solapin = json['solapin']?.toString() ?? '';
     final nombreCompleto = json['nombreCompleto']?.toString() ?? '';
     final categoriaResidente = json['categoriaResidente'] as int? ?? 1;
-
-    if (codigoSolapin.isEmpty && solapin.isEmpty) {
-      return null;
-    }
 
     return Persona(
       idPersona: id,

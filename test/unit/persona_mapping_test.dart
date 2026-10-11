@@ -12,8 +12,7 @@ void main() {
         'categoriaResidente': 2,
       });
 
-      expect(persona, isNotNull);
-      expect(persona!.idPersona, '7');
+      expect(persona.idPersona, '7');
       expect(persona.codigoSolapin, 'ABC001');
       expect(persona.solapin, '001');
       expect(persona.nombreCompleto, 'Pedro Pérez');
@@ -28,8 +27,7 @@ void main() {
         'nombreCompleto': 'Ana',
       });
 
-      expect(persona, isNotNull);
-      expect(persona!.codigoSolapin, isEmpty);
+      expect(persona.codigoSolapin, isEmpty);
       expect(persona.solapin, '12345');
     });
 
@@ -39,8 +37,8 @@ void main() {
         'codigoSolapin': 'ABC001',
       });
 
-      expect(persona, isNotNull);
-      expect(persona!.solapin, isEmpty);
+      expect(persona.codigoSolapin, 'ABC001');
+      expect(persona.solapin, isEmpty);
     });
 
     test('acepta un id vacío: el escaneo resuelve por código', () {
@@ -48,16 +46,24 @@ void main() {
         'codigoSolapin': 'ABC001',
       });
 
-      expect(persona, isNotNull);
-      expect(persona!.idPersona, isEmpty);
+      expect(persona.idPersona, isEmpty);
     });
 
-    test('descarta solo cuando no hay ningún código usable', () {
-      expect(
-        PersonaApiDatasource.mapToPersona({'id': '1', 'nombreCompleto': 'X'}),
-        isNull,
-      );
-      expect(PersonaApiDatasource.mapToPersona({}), isNull);
+    test('carga la fila aunque no venga ningún código usable', () {
+      final sinCodigos = PersonaApiDatasource.mapToPersona({
+        'id': '1',
+        'nombreCompleto': 'X',
+      });
+
+      expect(sinCodigos.idPersona, '1');
+      expect(sinCodigos.nombreCompleto, 'X');
+      expect(sinCodigos.codigoSolapin, isEmpty);
+      expect(sinCodigos.solapin, isEmpty);
+      expect(sinCodigos.categoriaResidente, 1);
+
+      final vacia = PersonaApiDatasource.mapToPersona({});
+      expect(vacia.idPersona, isEmpty);
+      expect(vacia.nombreCompleto, isEmpty);
     });
   });
 }
