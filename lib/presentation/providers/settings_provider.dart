@@ -280,13 +280,19 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   /// Aviso fuerte e incondicional para accesos denegados o usuarios
-  /// inactivos: beep del sistema + vibración doble, sin depender del ajuste
-  /// de feedback del operador.
+  /// inactivos: sonido de error propio + vibración doble, sin depender del
+  /// ajuste de feedback del operador.
   Future<void> playErrorFeedback() async {
     try {
-      await SystemSound.play(SystemSoundType.alert);
+      final player = _audioPlayer ??= AudioPlayer();
+      await player.play(AssetSource('sounds/error_sound.mp3'));
     } catch (_) {
-      // Sin canal de plataforma (tests) o sin beep: la vibración sigue.
+      // Tests o fallo del audio propio: queda el beep del sistema como red.
+      try {
+        await SystemSound.play(SystemSoundType.alert);
+      } catch (_) {
+        // Sin canal de plataforma (tests): la vibración sigue.
+      }
     }
     try {
       final hasVibrator = await Vibration.hasVibrator();
@@ -294,7 +300,7 @@ class SettingsProvider extends ChangeNotifier {
         await Vibration.vibrate(pattern: [0, 400, 150, 400]);
       }
     } catch (_) {
-      // Equipo sin vibrador o canal no disponible: el beep ya avisó.
+      // Equipo sin vibrador o canal no disponible: el sonido ya avisó.
     }
   }
 
