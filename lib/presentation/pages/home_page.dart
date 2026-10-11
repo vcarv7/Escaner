@@ -165,7 +165,9 @@ class _HomePageState extends State<HomePage> {
       final etiqueta = nombre.isEmpty ? item.code : nombre;
       OverlayMessage.success(context, '$etiqueta - $categoria');
     } else {
-      final veces = item.vecesEnDiaDe(item.eventos.last);
+      // Solo los intentos DENEGADOS: el primer pase válido no suma, así el
+      // primer denegado anuncia "1ª vez" y no "2ª".
+      final veces = item.denegadosEnDiaDe(item.eventos.last);
       context.read<SettingsProvider>().playErrorFeedback();
       OverlayMessage.error(context, 'Acceso Denegado ($vecesª vez)');
     }

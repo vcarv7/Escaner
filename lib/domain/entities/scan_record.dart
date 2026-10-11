@@ -93,6 +93,20 @@ class ScanRecord {
         .length;
   }
 
+  /// Cantidad de intentos DENEGADOS del mismo evento en el mismo día que
+  /// [intento]: es el número que anuncia el banner ("Acceso Denegado, 1ª vez").
+  /// A diferencia de [vecesEnDiaDe], el primer pase válido no suma.
+  int denegadosEnDiaDe(EventoScan intento) {
+    return eventos
+        .where((e) =>
+            e.evento == intento.evento &&
+            e.status == ScanStatus.denied &&
+            e.timestamp.year == intento.timestamp.year &&
+            e.timestamp.month == intento.timestamp.month &&
+            e.timestamp.day == intento.timestamp.day)
+        .length;
+  }
+
   /// true si el registro tiene algún intento de [evento] en el día de [dia].
   /// Lo usa el contador del feed: solapines de HOY del evento actual.
   bool tieneEventoEnDia(Evento evento, DateTime dia) {

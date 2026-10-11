@@ -237,6 +237,36 @@ void main() {
       expect(record.vecesEnDiaDe(record.eventos[3]), 1);
     });
 
+    test('denegadosEnDiaDe no cuenta el primer pase válido', () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
+            status: ScanStatus.denied),
+      ]);
+
+      // El primer denegado es 1ª vez, no 2ª.
+      expect(record.denegadosEnDiaDe(record.eventos.last), 1);
+    });
+
+    test('denegadosEnDiaDe cuenta denegados acumulados e ignora otros días',
+        () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8, 5),
+            status: ScanStatus.denied),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
+            status: ScanStatus.denied),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 9),
+            status: ScanStatus.denied),
+        intento(Evento.almuerzo, DateTime(2026, 10, 9, 12)),
+      ]);
+
+      // Dos denegados de hoy para desayuno; el de ayer y el almuerzo no suman.
+      expect(record.denegadosEnDiaDe(record.eventos[4]), 2);
+      expect(record.denegadosEnDiaDe(record.eventos[5]), 0);
+    });
+
     test('tieneEventoEnDia mira evento y día a la vez', () {
       final record = conEventos([
         intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
