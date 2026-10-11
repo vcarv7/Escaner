@@ -237,6 +237,26 @@ void main() {
       expect(record.vecesEnDiaDe(record.eventos[3]), 1);
     });
 
+    test('tieneEventoEnDia mira evento y día a la vez', () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.almuerzo, DateTime(2026, 10, 9, 12)),
+      ]);
+
+      expect(
+        record.tieneEventoEnDia(Evento.desayuno, DateTime(2026, 10, 9)),
+        isTrue,
+      );
+      expect(
+        record.tieneEventoEnDia(Evento.comida, DateTime(2026, 10, 9)),
+        isFalse,
+      );
+      expect(
+        record.tieneEventoEnDia(Evento.desayuno, DateTime(2026, 10, 8)),
+        isFalse,
+      );
+    });
+
     test('denegadosDelDia agrupa con la cantidad de pases por evento', () {
       final record = conEventos([
         intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),

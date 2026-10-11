@@ -47,6 +47,18 @@ void main() {
             solapin: '004',
             nombreCompleto: 'Cuatro',
           ),
+          Persona(
+            idPersona: '5',
+            codigoSolapin: 'ABC005',
+            solapin: '005',
+            nombreCompleto: 'Cinco',
+          ),
+          Persona(
+            idPersona: '6',
+            codigoSolapin: 'ABC006',
+            solapin: '006',
+            nombreCompleto: 'Seis',
+          ),
         ]);
     when(mockRepository.hasCache()).thenAnswer((_) async => true);
     when(mockCacheService.loadMeta()).thenAnswer((_) async => null);
@@ -68,7 +80,12 @@ void main() {
     scanProvider.dispose();
   });
 
-  Future<void> montar(WidgetTester tester, {FiltroData? filtro, int? limite}) async {
+  Future<void> montar(
+    WidgetTester tester, {
+    FiltroData? filtro,
+    int? limite,
+    Evento? eventoActual,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(800, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -79,6 +96,7 @@ void main() {
             provider: scanProvider,
             filtro: filtro,
             limite: limite,
+            eventoActual: eventoActual,
           ),
         ),
       ),
@@ -93,6 +111,37 @@ void main() {
     expect(find.byType(ScanRecordCard), findsNWidgets(3));
   });
 
+  testWidgets('el feed cuenta solo los solapines de hoy del evento actual',
+      (tester) async {
+    // Un desayuno de AYER y un almuerzo de HOY no deben sumar al contador.
+    final ayer = DateTime.now().subtract(const Duration(days: 1));
+    scanProvider.processScan('ABC005', Evento.desayuno, '111', personaProvider,
+        timestamp: ayer);
+    scanProvider.processScan('ABC006', Evento.almuerzo, '111', personaProvider);
+
+    // Desayuno de hoy: los 4 sembrados (el de ayer no cuenta).
+    await montar(
+      tester,
+      filtro: null,
+      limite: 3,
+      eventoActual: Evento.desayuno,
+    );
+    expect(find.text('4 Solapines'), findsOneWidget);
+
+    // Cambiar a Almuerzo: arranca con el único almuerzo de hoy.
+    await montar(
+      tester,
+      filtro: null,
+      limite: 3,
+      eventoActual: Evento.almuerzo,
+    );
+    expect(find.text('1 Solapín'), findsOneWidget);
+
+    // Sin evento seleccionado no hay contador.
+    await montar(tester, filtro: null, limite: 3);
+    expect(find.text('4 Solapines'), findsNothing);
+  });
+
   testWidgets('en Reporte (limite null) se ven todos los resultados',
       (tester) async {
     await montar(
@@ -102,6 +151,8 @@ void main() {
     );
 
     expect(find.byType(ScanRecordCard), findsNWidgets(4));
+    // El contador de Reporte refleja el conjunto filtrado.
+    expect(find.text('4 Solapines'), findsOneWidget);
   });
 
   testWidgets('sin coincidencias muestra el EmptyState', (tester) async {

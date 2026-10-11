@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/services/filter_service.dart';
+import '../../domain/entities/evento.dart';
 import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
 import '../providers/settings_provider.dart';
@@ -23,11 +24,17 @@ class SolapinesList extends StatelessWidget {
   /// Máximo de tarjetas a mostrar. `null` = sin tope (Reporte).
   final int? limite;
 
+  /// Evento seleccionado en el AppBar. Solo lo usa el feed del escáner para
+  /// el contador: solapines de HOY de ese evento ("si cambio a Doble
+  /// desayuno, el contador arranca en 0").
+  final Evento? eventoActual;
+
   const SolapinesList({
     super.key,
     required this.provider,
     this.filtro,
     this.limite = 3,
+    this.eventoActual,
   });
 
   @override
@@ -39,12 +46,21 @@ class SolapinesList extends StatelessWidget {
       builder: (context, _) {
         final List<ScanRecord> conjunto;
         final List<ScanRecord> ordenados;
+        final List<ScanRecord> paraContar;
 
         if (filtroActual == null) {
           // Feed del escáner: sin filtros, últimos por actividad global.
           conjunto = provider.records;
           ordenados = List<ScanRecord>.from(conjunto)
             ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
+          // Contador del feed: solapines de HOY del evento seleccionado. Un
+          // duplicado no infla el número: cuenta personas, no intentos.
+          final hoy = DateTime.now();
+          paraContar = eventoActual == null
+              ? const <ScanRecord>[]
+              : conjunto
+                  .where((r) => r.tieneEventoEnDia(eventoActual!, hoy))
+                  .toList();
         } else {
           conjunto =
               FilterService.aplicarFiltros(provider.records, filtroActual);
@@ -52,6 +68,7 @@ class SolapinesList extends StatelessWidget {
             conjunto,
             filtroActual,
           );
+          paraContar = conjunto;
         }
 
         final visibles = limite == null
@@ -59,9 +76,9 @@ class SolapinesList extends StatelessWidget {
             : ordenados.take(limite!).toList();
 
         final solapineCount =
-            conjunto.where((r) => r.type == ScanType.solapine).length;
+            paraContar.where((r) => r.type == ScanType.solapine).length;
         final tarjetaCount =
-            conjunto.where((r) => r.type == ScanType.tarjeta).length;
+            paraContar.where((r) => r.type == ScanType.tarjeta).length;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,8 +92,9 @@ class SolapinesList extends StatelessWidget {
     );
   }
 
-  /// Contador del conjunto listado (filtrado en Reporte, total en el feed).
-  /// Se oculta cuando no hay nada: el único mensaje de vacío es el EmptyState.
+  /// Contador del conjunto listado: en Reporte, el filtro completo; en el
+  /// feed, los solapines de HOY del evento seleccionado. Se oculta cuando no
+  /// hay nada: el único mensaje de vacío es el EmptyState.
   Widget _buildHeader(
     BuildContext context,
     int solapineCount,

@@ -317,7 +317,10 @@ class _HomePageState extends State<HomePage> {
                                     constraints: BoxConstraints(
                                       maxWidth: isLargeScreen ? 800 : double.infinity,
                                     ),
-                                    child: SolapinesList(provider: provider),
+                                    child: SolapinesList(
+                                      provider: provider,
+                                      eventoActual: eventoProvider.eventoActual,
+                                    ),
                                   ),
                                 ),
                               ),

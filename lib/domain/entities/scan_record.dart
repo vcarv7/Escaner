@@ -93,6 +93,16 @@ class ScanRecord {
         .length;
   }
 
+  /// true si el registro tiene algún intento de [evento] en el día de [dia].
+  /// Lo usa el contador del feed: solapines de HOY del evento actual.
+  bool tieneEventoEnDia(Evento evento, DateTime dia) {
+    return eventos.any((e) =>
+        e.evento == evento &&
+        e.timestamp.year == dia.year &&
+        e.timestamp.month == dia.month &&
+        e.timestamp.day == dia.day);
+  }
+
   /// Último intento cuyo evento esté en [filtro]. Con [filtro] vacío devuelve
   /// el último intento del registro; sin coincidencias, null.
   EventoScan? ultimoIntentoPara(List<Evento> filtro) {
