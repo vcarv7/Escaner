@@ -41,9 +41,9 @@ class EventoScan {
   );
 }
 
-/// Evento con intentos denegados en un día: [veces] es el total de pases de
-/// ese evento ese día (incluye el primer pase válido que abrió el bloqueo) y
-/// [ultimo] el último intento registrado (para puerta/hora).
+/// Evento con intentos denegados en un día: [veces] es la cantidad de intentos
+/// denegados de ese evento ese día (el primer pase válido que abrió el bloqueo
+/// no suma) y [ultimo] el último intento registrado (para puerta/hora).
 typedef IntentoDenegado = ({Evento evento, int veces, EventoScan ultimo});
 
 class ScanRecord {
@@ -116,7 +116,8 @@ class ScanRecord {
 
   /// Eventos del día de [referencia] cuyo último intento del día quedó
   /// denegado, agrupados por evento y en orden cronológico de aparición.
-  /// [IntentoDenegado.veces] incluye el primer pase válido del día.
+  /// [IntentoDenegado.veces] cuenta SOLO los intentos denegados: en el primer
+  /// denegado vale 1, no 2.
   /// Con [filtro] no vacío solo se consideran esos eventos.
   List<IntentoDenegado> denegadosDelDia(
     EventoScan referencia, {
@@ -139,7 +140,7 @@ class ScanRecord {
       if (delEvento.last.status == ScanStatus.denied) {
         resultado.add((
           evento: intento.evento,
-          veces: delEvento.length,
+          veces: delEvento.where((e) => e.status == ScanStatus.denied).length,
           ultimo: delEvento.last,
         ));
       }

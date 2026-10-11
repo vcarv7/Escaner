@@ -257,7 +257,7 @@ void main() {
       );
     });
 
-    test('denegadosDelDia agrupa con la cantidad de pases por evento', () {
+    test('denegadosDelDia cuenta solo los intentos denegados', () {
       final record = conEventos([
         intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
         intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
@@ -269,7 +269,8 @@ void main() {
 
       expect(denegados, hasLength(1));
       expect(denegados.single.evento, Evento.desayuno);
-      expect(denegados.single.veces, 2);
+      // Un solo denegado: el primer pase válido no suma.
+      expect(denegados.single.veces, 1);
       expect(denegados.single.ultimo.status, ScanStatus.denied);
     });
 

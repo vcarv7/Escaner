@@ -92,7 +92,8 @@ class ScanRecordCard extends StatelessWidget {
 
     final partes = <String>[
       for (final denegado in denegados)
-        '${denegado.evento.displayName} denegado ${denegado.veces} veces',
+        '${denegado.evento.displayName} denegado ${denegado.veces} '
+            '${denegado.veces == 1 ? 'vez' : 'veces'}',
     ];
     if (referencia != null &&
         !denegados.any((d) => d.evento == referencia.evento)) {
@@ -199,7 +200,6 @@ class ScanRecordCard extends StatelessWidget {
             evento: denegado.evento,
             puerta: denegado.ultimo.puerta,
             denegado: true,
-            veces: denegado.veces,
           ),
         if (!denegados.any((d) => d.evento == referencia.evento))
           _buildEventoRow(
@@ -217,7 +217,6 @@ class ScanRecordCard extends StatelessWidget {
     required Evento evento,
     String? puerta,
     required bool denegado,
-    int veces = 1,
   }) {
     final color = denegado ? Colors.red.shade700 : Theme.of(context).colorScheme.primary;
     return Padding(
@@ -242,10 +241,6 @@ class ScanRecordCard extends StatelessWidget {
               maxLines: 1,
             ),
           ),
-          if (denegado) ...[
-            const SizedBox(width: 6),
-            _buildDenegadoChip(veces),
-          ],
           if (puerta != null) ...[
             const SizedBox(width: 8),
             Icon(
@@ -267,24 +262,6 @@ class ScanRecordCard extends StatelessWidget {
     );
   }
 
-  Widget _buildDenegadoChip(int veces) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: Colors.red.shade100,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        veces > 1 ? 'Denegado ×$veces' : 'Denegado',
-        style: TextStyle(
-          fontSize: 11,
-          color: Colors.red.shade800,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
   Widget _buildBadgeRow(
     BuildContext context,
     ScanStatus statusMostrado,
@@ -299,23 +276,33 @@ class ScanRecordCard extends StatelessWidget {
           style: const TextStyle(fontSize: ScanItemConstants.infoFontSize),
         ),
         const SizedBox(width: 12),
-        _buildStatusBadge(statusMostrado),
+        _buildStatusBadge(statusMostrado, ref),
       ],
     );
   }
 
-  Widget _buildStatusBadge(ScanStatus statusMostrado) {
+  Widget _buildStatusBadge(ScanStatus statusMostrado, EventoScan? ref) {
     if (statusMostrado == ScanStatus.notReserved ||
         statusMostrado == ScanStatus.inactive) {
       return const SizedBox.shrink();
     }
 
-    final (bgColor, textColor, text) = switch (statusMostrado) {
+    final (bgColor, textColor, baseText) = switch (statusMostrado) {
       ScanStatus.reserved => (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
       ScanStatus.inactive => (Colors.orange.shade100, Colors.orange.shade800, 'Usuario Inactivo'),
       ScanStatus.denied => (Colors.red.shade100, Colors.red.shade800, 'Acceso Denegado'),
       ScanStatus.notReserved => (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
     };
+
+    // En denegado el badge grande lleva cuántas veces se denegó el evento de
+    // referencia ese día (sin contar el primer pase válido): ×1 en el primero.
+    var texto = baseText;
+    if (statusMostrado == ScanStatus.denied && ref != null) {
+      final veces = _vecesDenegado(ref);
+      if (veces > 0) {
+        texto = '$baseText ×$veces';
+      }
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -324,7 +311,7 @@ class ScanRecordCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        text,
+        texto,
         style: TextStyle(
           color: textColor,
           fontSize: ScanItemConstants.badgeFontSize,
@@ -332,6 +319,16 @@ class ScanRecordCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Intentos denegados del evento de [ref] ese día. 0 si no hay entrada
+  /// (dato viejo sin `status` por evento, por ejemplo).
+  int _vecesDenegado(EventoScan ref) {
+    final denegados = record.denegadosDelDia(ref, filtro: eventosFiltrados);
+    for (final denegado in denegados) {
+      if (denegado.evento == ref.evento) return denegado.veces;
+    }
+    return 0;
   }
 
   String _statusLabel(ScanStatus statusMostrado) {

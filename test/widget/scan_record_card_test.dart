@@ -57,7 +57,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('sin filtro: denegado con contador y último intento visibles',
+  testWidgets('sin filtro: el denegado del día se lista sin chip',
       (tester) async {
     final record = ScanRecord(
       id: '3',
@@ -89,12 +89,13 @@ void main() {
     );
 
     expect(find.text('Desayuno'), findsOneWidget);
-    expect(find.text('Denegado ×2'), findsOneWidget);
     expect(find.text('Doble desayuno'), findsOneWidget);
     expect(find.text('Reservado'), findsOneWidget);
+    // El contador chiquito ya no existe.
+    expect(find.textContaining('Denegado ×'), findsNothing);
   });
 
-  testWidgets('denegado con tres pases muestra ×3', (tester) async {
+  testWidgets('dos denegados muestran ×2 en el badge grande', (tester) async {
     final record = ScanRecord(
       id: '4',
       code: 'ABC001',
@@ -125,11 +126,11 @@ void main() {
       MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
     );
 
-    expect(find.text('Denegado ×3'), findsOneWidget);
-    expect(find.text('Acceso Denegado'), findsOneWidget);
+    expect(find.text('Acceso Denegado ×2'), findsOneWidget);
+    expect(find.text('Denegado ×3'), findsNothing);
   });
 
-  testWidgets('con filtro de desayuno muestra el denegado y su badge',
+  testWidgets('con filtro de desayuno el primer denegado muestra ×1',
       (tester) async {
     final record = ScanRecord(
       id: '5',
@@ -168,8 +169,7 @@ void main() {
     );
 
     expect(find.text('Desayuno'), findsOneWidget);
-    expect(find.text('Denegado ×2'), findsOneWidget);
-    expect(find.text('Acceso Denegado'), findsOneWidget);
+    expect(find.text('Acceso Denegado ×1'), findsOneWidget);
     expect(find.text('Doble desayuno'), findsNothing);
     expect(find.text('Reservado'), findsNothing);
   });
@@ -214,8 +214,8 @@ void main() {
 
     expect(find.text('Doble desayuno'), findsOneWidget);
     expect(find.text('Reservado'), findsOneWidget);
-    expect(find.text('Denegado ×2'), findsNothing);
-    expect(find.text('Acceso Denegado'), findsNothing);
+    expect(find.textContaining('Acceso Denegado'), findsNothing);
+    expect(find.textContaining('Denegado ×'), findsNothing);
   });
 
   testWidgets('la referencia contextual manda: muestra ese escaneo y su fecha',
