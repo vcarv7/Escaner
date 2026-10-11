@@ -56,31 +56,35 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           ? Row(
               children: [
                 if (eventoActual != null)
+                  // El evento se queda con todo el espacio hasta los
+                  // selectores; si aun así no cabe (pantallas chicas + letra
+                  // grande), se escala lo mínimo en vez de cortar letras.
                   Flexible(
-                    child: Text(
-                      eventoActual.displayName,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).colorScheme.onSurface,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        eventoActual.displayName,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                       ),
                     ),
                   ),
                 if (eventoActual != null && puertaActual != null)
                   const SizedBox(width: 12),
                 if (puertaActual != null)
-                  Flexible(
-                    child: Text(
-                      puertaActual,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                  // La puerta es corta: ancho propio, siempre completa.
+                  Text(
+                    puertaActual,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
               ],

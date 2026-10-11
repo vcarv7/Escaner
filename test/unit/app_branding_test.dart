@@ -166,6 +166,61 @@ void main() {
       );
     });
 
+    testWidgets('el evento doble se ve completo en una pantalla angosta',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final eventoProvider =
+          EventoProvider()..seleccionarEvento(Evento.desayunoDoble);
+      final puertaProvider = PuertaProvider()..seleccionarPuerta('111');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            // Misma escala real de la app (1.18) para que el texto sea más
+            // largo que con la escala por defecto.
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.18),
+            ),
+            child: child!,
+          ),
+          home: MultiProvider(
+            providers: [
+              ChangeNotifierProvider<EventoProvider>.value(value: eventoProvider),
+              ChangeNotifierProvider(create: (_) => SettingsProvider()),
+              ChangeNotifierProvider<PuertaProvider>.value(value: puertaProvider),
+            ],
+            child: Scaffold(
+              appBar: HomeAppBar(
+                onMenuPressed: () {},
+                showActions: false,
+                // Los dos iconos reales del escáner para reproducir el ancho
+                // disponible de verdad.
+                extraActions: [
+                  IconButton(
+                    onPressed: () {},
+                    icon: const Icon(Icons.restaurant),
+                    iconSize: 26,
+                  ),
+                  IconButton(
+                    onPressed: () {},
+                    icon: const Icon(Icons.door_front_door),
+                    iconSize: 26,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Doble desayuno'), findsOneWidget);
+      expect(find.text('111'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('en Ajustes la barra muestra SIGA centrado aunque haya contexto',
         (tester) async {
       final eventoProvider = EventoProvider()..seleccionarEvento(Evento.desayuno);
