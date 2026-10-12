@@ -51,23 +51,30 @@ void main() {
       ];
       when(mockRepository.getAllPersonas()).thenAnswer((_) async => personas);
       when(mockRepository.hasCache()).thenAnswer((_) async => true);
-      when(mockCacheService.loadMeta()).thenAnswer((_) async => null);
+      when(mockCacheService.loadMeta()).thenAnswer(
+        (_) async => SyncMeta(
+          lastSync: DateTime(2026, 10, 9, 8),
+          totalCount: 2,
+        ),
+      );
       await provider.loadFromCache();
     }
 
-    test('vacía lista, índices y contadores', () async {
+    test('conserva lista, índices y contadores', () async {
       await cargarPersonas();
       expect(provider.hasPersonas, isTrue);
       expect(provider.totalCount, 2);
 
       await provider.clearSession();
 
-      expect(provider.hasPersonas, isFalse);
-      expect(provider.personas, isEmpty);
-      expect(provider.totalCount, 0);
-      expect(provider.lastSync, isNull);
-      expect(provider.findByCodigoSolapin('ABC123'), isNull);
-      expect(provider.findBySolapin('9999'), isNull);
+      expect(provider.hasPersonas, isTrue);
+      expect(provider.personas, hasLength(2));
+      expect(provider.totalCount, 2);
+      expect(provider.lastSync, DateTime(2026, 10, 9, 8));
+      expect(provider.status, PersonaListStatus.lista);
+      expect(provider.puedeEscanear, isTrue);
+      expect(provider.findByCodigoSolapin('ABC123')?.nombreCompleto, 'Juan Perez');
+      expect(provider.findBySolapin('9999')?.nombreCompleto, 'Juan Perez');
     });
 
     test('delega en el repositorio para limpiar su caché en memoria', () async {
@@ -96,11 +103,11 @@ void main() {
       expect(notifyCount, 1);
     });
 
-    test('permite recargar desde caché tras limpiar', () async {
+    test('recargar desde caché sigue funcionando tras limpiar', () async {
       await cargarPersonas();
       when(mockRepository.clearSession()).thenAnswer((_) async {});
       await provider.clearSession();
-      expect(provider.hasPersonas, isFalse);
+      expect(provider.hasPersonas, isTrue);
 
       await provider.loadFromCache();
 
@@ -175,7 +182,7 @@ void main() {
       expect(provider.error, isNotNull);
     });
 
-    test('clearSession deja la lista vacía y bloquea el escaneo', () async {
+    test('clearSession no bloquea el escaneo: el catálogo sigue sin sesión', () async {
       when(mockRepository.getAllPersonas()).thenAnswer((_) async => dosPersonas);
       when(mockRepository.hasCache()).thenAnswer((_) async => true);
       when(mockRepository.clearSession()).thenAnswer((_) async {});
@@ -184,8 +191,8 @@ void main() {
 
       await provider.clearSession();
 
-      expect(provider.status, PersonaListStatus.vacia);
-      expect(provider.puedeEscanear, isFalse);
+      expect(provider.status, PersonaListStatus.lista);
+      expect(provider.puedeEscanear, isTrue);
     });
   });
 

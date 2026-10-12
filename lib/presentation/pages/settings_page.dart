@@ -363,6 +363,9 @@ class SettingsPage extends StatelessWidget {
   Future<void> _handleLogout(BuildContext context) async {
     await context.read<AuthProvider>().logout();
     if (!context.mounted) return;
+    // `clearSession` solo aborta el sync en vuelo: NO borra el catálogo de
+    // personas. Sin conexión el operador debe seguir escaneando aunque cierre
+    // sesión sin querer.
     await context.read<PersonaProvider>().clearSession();
     if (!context.mounted) return;
     OverlayMessage.success(context, 'Sesión cerrada correctamente');

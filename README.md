@@ -151,6 +151,8 @@ reintentar algo que no puede corregir.
   sincronización, para que la app abra con datos sin red.
 - Cada persona guarda también su área (`nombreEstructura` del listado), que usa
   la exportación de la lista de accesos.
+- **Cerrar sesión no borra el catálogo** (memoria ni disco): el escaneo offline
+  sigue disponible aunque el operador cierre sesión sin querer.
 - Descarta personas que llegan sin código válido (queda el conteo, que se muestra
   como informativo).
 

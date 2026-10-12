@@ -236,31 +236,29 @@ class PersonaProvider extends ChangeNotifier {
     }
   }
 
-  /// Vacía la lista de personas SOLO en memoria (provider y repositorio).
+  /// Cierra la sesión SIN tocar el catálogo de personas (memoria ni disco):
+  /// solo cancela el sync en vuelo y limpia el estado de sincronización.
   ///
-  /// No toca `personas_cache.json`: el catálogo es un dataset del dispositivo,
-  /// no de la sesión, y debe sobrevivir a la expiración del token, al cierre de
-  /// sesión y a la falta de conexión para que el escaneo siga siendo offline.
+  /// El catálogo es un dataset del dispositivo, no de la sesión: el escaneo
+  /// debe seguir funcionando sin conexión aunque el operador cierre sesión sin
+  /// querer. Vaciar la memoria lo dejaba sin personas hasta reiniciar la app
+  /// (el login exige conexión), con el disco intacto pero inalcanzable.
   ///
+  /// No toca `personas_cache.json` (hay test: "NO borra la caché en disco").
   /// Ojo: el caché en disco no está namespacado por usuario, así que esto NO
-  /// aísla datos entre usuarios distintos. Solo libera memoria; el siguiente
-  /// `loadFromCache()` recupera el mismo catálogo del disco, sin importar quién
-  /// lo haya descargado. Como la lista de personas no filtra por usuario, hoy eso
-  /// no supone una fuga, pero no lo trates como si la supusiera.
+  /// aísla datos entre usuarios distintos; como la lista de personas no filtra
+  /// por usuario, hoy eso no supone una fuga, pero no lo trates como si la
+  /// supusiera.
   Future<void> clearSession() async {
     // Si hay una sincronización en vuelo (p. ej. logout desde otra
-    // pantalla), abortarla antes de vaciar para no escribir caché después.
+    // pantalla), abortarla: sin token no tiene sentido y no debe escribir
+    // caché después.
     try {
       _syncCancelToken?.cancel('Sesión cerrada');
     } catch (_) {}
     _elapsedTimer?.cancel();
     _elapsedTimer = null;
     _syncCancelToken = null;
-    _personas = [];
-    _byCodigoSolapin = {};
-    _bySolapin = {};
-    _totalCount = 0;
-    _lastSync = null;
     _error = null;
     _isLoading = false;
     _isSyncing = false;
@@ -272,7 +270,6 @@ class PersonaProvider extends ChangeNotifier {
     _syncRecibidos = 0;
     _syncDescartados = 0;
     _syncElapsed = Duration.zero;
-    _status = PersonaListStatus.vacia;
     notifyListeners();
     await _repository.clearSession();
   }
