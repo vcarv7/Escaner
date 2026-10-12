@@ -130,7 +130,10 @@ class SolapinesList extends StatelessWidget {
         filtro.fechaFin == null;
     final mostrarChipFecha = !esUnicoHoy && !rangoVacio;
 
-    if (filtro.eventos.isEmpty && filtro.puertas.isEmpty && !mostrarChipFecha) {
+    if (filtro.eventos.isEmpty &&
+        filtro.puertas.isEmpty &&
+        filtro.tiposDenegados.isEmpty &&
+        !mostrarChipFecha) {
       return const SizedBox.shrink();
     }
 
@@ -183,6 +186,22 @@ class SolapinesList extends StatelessWidget {
                   filtro.copyWith(
                     puertas: filtro.puertas
                         .where((p) => p != puerta)
+                        .toList(),
+                  ),
+                );
+              },
+            ),
+          for (final tipo in filtro.tiposDenegados)
+            Chip(
+              label: Text(
+                tipo == TipoDenegado.multiple ? 'Múltiple' : 'Cruzado',
+                style: const TextStyle(fontSize: 12),
+              ),
+              onDeleted: () {
+                context.read<SettingsProvider>().setFiltro(
+                  filtro.copyWith(
+                    tiposDenegados: filtro.tiposDenegados
+                        .where((t) => t != tipo)
                         .toList(),
                   ),
                 );

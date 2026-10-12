@@ -19,6 +19,7 @@ import '../widgets/common/math_curve_loader.dart';
 import '../widgets/filtros/filtro_eventos_section.dart';
 import '../widgets/filtros/filtro_fecha_section.dart';
 import '../widgets/filtros/filtro_puertas_section.dart';
+import '../widgets/filtros/filtro_denegados_section.dart';
 import '../widgets/reporte/exportar_solapines.dart';
 import '../widgets/reporte/importar_solapines.dart';
 import 'reporte_page.dart';
@@ -141,6 +142,24 @@ class _HomePageState extends State<HomePage> {
             titulo: 'Puertas',
             child: Consumer<SettingsProvider>(
               builder: (context, s, _) => FiltroPuertasSection(
+                filtro: s.filtro,
+                onChanged: (nuevo) => s.setFiltro(nuevo),
+              ),
+            ),
+          ),
+        ),
+      ),
+      Semantics(
+        label: 'Filtrar por acceso denegado',
+        child: IconButton(
+          icon: const Icon(Icons.contact_page),
+          iconSize: 26,
+          tooltip: 'Acceso denegado',
+          onPressed: () => FiltroSeccionDialog.show(
+            context,
+            titulo: 'Acceso denegado',
+            child: Consumer<SettingsProvider>(
+              builder: (context, s, _) => FiltroDenegadosSection(
                 filtro: s.filtro,
                 onChanged: (nuevo) => s.setFiltro(nuevo),
               ),
