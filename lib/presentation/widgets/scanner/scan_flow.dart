@@ -1,0 +1,106 @@
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/validation_utils.dart';
+import '../../providers/evento_provider.dart';
+import '../../providers/persona_provider.dart';
+import '../../providers/puerta_provider.dart';
+import '../../providers/scan_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../dialogs/puerta_selector_dialog.dart';
+import '../overlay/overlay_message.dart';
+
+/// Orquesta un escaneo desde el código hasta el feedback: catálogo → evento →
+/// puerta → validación → registro → aviso. Compartido por la cámara y la
+/// entrada manual: antes esto estaba duplicado en dos métodos casi idénticos
+/// que solo divergían en el origen del código.
+Future<void> registrarScan(BuildContext context, String code) async {
+  // Un barcode puede traer espacios o saltos de línea: normalizar UNA vez
+  // acá para que validación, registro y feedback usen el mismo valor.
+  final codigo = code.trim().toUpperCase();
+
+  // El escaneo necesita el catálogo local. Con la lista vacía, `processScan`
+  // descartaría todo como inactivo, así que se corta antes de intentarlo.
+  if (!context.read<PersonaProvider>().puedeEscanear) return;
+
+  final eventoProvider = context.read<EventoProvider>();
+
+  if (!eventoProvider.tieneEventoSeleccionado) {
+    eventoProvider.autoSeleccionarEvento();
+  }
+
+  if (!eventoProvider.tieneEventoSeleccionado) {
+    if (!context.mounted) return;
+    OverlayMessage.error(context, AppConstants.sinEventoMensaje);
+    return;
+  }
+
+  final puertaProvider = context.read<PuertaProvider>();
+  String? puerta;
+
+  if (puertaProvider.tienePuertaSeleccionada) {
+    puerta = puertaProvider.puertaSeleccionada;
+  } else {
+    puerta = await PuertaSelectorDialog.show(context);
+    if (puerta == null) return;
+    if (!context.mounted) return;
+    puertaProvider.seleccionarPuerta(puerta);
+  }
+
+  final personaProvider = context.read<PersonaProvider>();
+  final provider = context.read<ScanProvider>();
+
+  if (!ValidationUtils.isValidCode(codigo)) {
+    if (!context.mounted) return;
+    OverlayMessage.error(context, AppConstants.solapinInvalidoMensaje);
+    return;
+  }
+
+  final outcome = provider.processScan(
+    codigo,
+    eventoProvider.eventoActual!,
+    puerta,
+    personaProvider,
+  );
+
+  _showScanFeedback(context, codigo, outcome, provider);
+}
+
+void _showScanFeedback(
+  BuildContext context,
+  String code,
+  ScanOutcome outcome,
+  ScanProvider provider,
+) {
+  if (!context.mounted) return;
+
+  if (outcome == ScanOutcome.inactivo) {
+    // Solapín fuera del catálogo: no se registró nada; aviso fuerte.
+    context.read<SettingsProvider>().playErrorFeedback();
+    OverlayMessage.warning(context, 'Usuario Inactivo');
+    return;
+  }
+  if (outcome == ScanOutcome.invalido) return;
+
+  // Registrado o duplicado: el registro del código existe, se resuelve por
+  // código. Usar `records.last` mostraba el nombre de OTRA persona cuando el
+  // solapín ya existía (los registros no se reordenan).
+  final item = provider.records.firstWhere(
+    (r) => r.code.toUpperCase() == code.toUpperCase(),
+  );
+
+  if (outcome == ScanOutcome.registrado) {
+    context.read<SettingsProvider>().triggerScanFeedback();
+    final categoria = item.categoriaResidente == 1 ? 'Interno' : 'Externo';
+    final nombre = (item.personaNombre ?? '').trim();
+    // Con nombre vacío en el catálogo, mostrar el código.
+    final etiqueta = nombre.isEmpty ? item.code : nombre;
+    OverlayMessage.success(context, '$etiqueta - $categoria');
+  } else {
+    // Solo los intentos DENEGADOS: el primer pase válido no suma, así el
+    // primer denegado anuncia "1ª vez" y no "2ª".
+    final veces = item.denegadosEnDiaDe(item.eventos.last);
+    context.read<SettingsProvider>().playErrorFeedback();
+    OverlayMessage.error(context, 'Acceso Denegado ($vecesª vez)');
+  }
+}
