@@ -89,6 +89,18 @@ class ScanItemConstants {
     };
   }
 
+  /// Etiqueta de un denegado según sus tipos de puerta: el nombre del tipo
+  /// cuando es uno solo, "múltiple y cruzado" cuando aplican ambos, y el
+  /// genérico cuando no hay datos para clasificar.
+  static String etiquetaDenegado(Set<TipoDenegado> tipos) {
+    if (tipos.isEmpty) return 'Acceso Denegado';
+    final multiple = tipos.contains(TipoDenegado.multiple);
+    final cruzado = tipos.contains(TipoDenegado.cruzado);
+    if (multiple && cruzado) return 'Acceso múltiple y cruzado';
+    if (multiple) return 'Acceso múltiple';
+    return 'Acceso cruzado';
+  }
+
   /// Etiqueta de accesibilidad de la tarjeta: persona, solapín, categoría,
   /// eventos denegados del día (con su conteo, "vez/veces") y estado. La
   /// referencia agrega su evento solo si no está ya entre los denegados.

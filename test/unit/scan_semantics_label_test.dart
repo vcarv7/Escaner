@@ -136,4 +136,32 @@ void main() {
           'No reservado');
     });
   });
+
+  group('ScanItemConstants.etiquetaDenegado', () {
+    test('un tipo tiene su nombre', () {
+      expect(
+        ScanItemConstants.etiquetaDenegado({TipoDenegado.multiple}),
+        'Acceso múltiple',
+      );
+      expect(
+        ScanItemConstants.etiquetaDenegado({TipoDenegado.cruzado}),
+        'Acceso cruzado',
+      );
+    });
+
+    test('ambos tipos se combinan', () {
+      expect(
+        ScanItemConstants.etiquetaDenegado(
+            {TipoDenegado.multiple, TipoDenegado.cruzado}),
+        'Acceso múltiple y cruzado',
+      );
+    });
+
+    test('sin tipo queda el genérico', () {
+      expect(
+        ScanItemConstants.etiquetaDenegado(const {}),
+        'Acceso Denegado',
+      );
+    });
+  });
 }

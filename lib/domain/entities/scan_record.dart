@@ -4,6 +4,17 @@ enum ScanStatus { reserved, notReserved, inactive, denied }
 
 enum ScanType { solapine, tarjeta }
 
+/// Tipos de acceso denegado que puede acumular una persona en una tupla
+/// (evento, día).
+enum TipoDenegado {
+  /// La misma puerta 2+ veces: volvió a pasar por donde ya había pasado.
+  multiple,
+
+  /// 2+ puertas distintas: cada puerta lo registró "bien" y el cruce aparece
+  /// al unificar las listas (import).
+  cruzado,
+}
+
 class EventoScan {
   final Evento evento;
   final DateTime timestamp;
@@ -165,6 +176,38 @@ class ScanRecord {
       }
     }
     return resultado;
+  }
+
+  /// Tipos de denegado de la tupla (evento, día) de [referencia]:
+  /// - `multiple`: alguna puerta se repite (2+ intentos en la misma puerta);
+  /// - `cruzado`: 2+ puertas distintas (con número conocido).
+  ///
+  /// Vacío con un solo intento o sin datos de puerta suficientes: un intento
+  /// suelto sin puerta no se clasifica para no inventar un cruce.
+  Set<TipoDenegado> tiposDenegadoEnDia(EventoScan referencia) {
+    final delDia = eventos
+        .where((e) =>
+            e.evento == referencia.evento &&
+            e.timestamp.year == referencia.timestamp.year &&
+            e.timestamp.month == referencia.timestamp.month &&
+            e.timestamp.day == referencia.timestamp.day)
+        .toList();
+    if (delDia.length < 2) return const {};
+
+    final porPuerta = <String, int>{};
+    for (final e in delDia) {
+      final puerta = e.puerta ?? '';
+      porPuerta[puerta] = (porPuerta[puerta] ?? 0) + 1;
+    }
+
+    final tipos = <TipoDenegado>{};
+    if (porPuerta.values.any((veces) => veces > 1)) {
+      tipos.add(TipoDenegado.multiple);
+    }
+    if (porPuerta.keys.where((p) => p.isNotEmpty).length > 1) {
+      tipos.add(TipoDenegado.cruzado);
+    }
+    return tipos;
   }
 
   ScanRecord copyWith({

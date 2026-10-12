@@ -410,4 +410,98 @@ void main() {
       expect(deserialized.puerta, isNull);
     });
   });
+
+  group('ScanRecord - tipos de denegado', () {
+    ScanRecord conEventos(List<EventoScan> eventos) => ScanRecord(
+          id: 'id-1',
+          code: 'ABC123',
+          type: ScanType.solapine,
+          scannedAt: eventos.first.timestamp,
+          eventos: eventos,
+          status: eventos.last.status,
+        );
+
+    EventoScan intento(
+      Evento evento,
+      DateTime timestamp, {
+      String? puerta,
+      ScanStatus status = ScanStatus.reserved,
+    }) =>
+        EventoScan(
+            evento: evento,
+            timestamp: timestamp,
+            puerta: puerta,
+            status: status);
+
+    test('misma puerta dos veces → múltiple', () {
+      final r = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8), puerta: '121'),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 9),
+            puerta: '121', status: ScanStatus.denied),
+      ]);
+
+      expect(r.tiposDenegadoEnDia(r.eventos.last), {TipoDenegado.multiple});
+    });
+
+    test('dos puertas distintas → cruzado', () {
+      final r = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8), puerta: '121'),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 30),
+            puerta: '131', status: ScanStatus.denied),
+      ]);
+
+      expect(r.tiposDenegadoEnDia(r.eventos.last), {TipoDenegado.cruzado});
+    });
+
+    test('repetida más otra puerta → múltiple y cruzado', () {
+      final r = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8), puerta: '121'),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 9),
+            puerta: '121', status: ScanStatus.denied),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 10),
+            puerta: '131', status: ScanStatus.denied),
+      ]);
+
+      expect(r.tiposDenegadoEnDia(r.eventos.last),
+          {TipoDenegado.multiple, TipoDenegado.cruzado});
+    });
+
+    test('un solo intento no tiene tipo', () {
+      final r = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8), puerta: '121'),
+      ]);
+
+      expect(r.tiposDenegadoEnDia(r.eventos.single), isEmpty);
+    });
+
+    test('otros días u otros eventos no cuentan', () {
+      final r = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8), puerta: '121'),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8), puerta: '131'),
+        intento(Evento.almuerzo, DateTime(2026, 10, 9, 12), puerta: '121'),
+      ]);
+
+      expect(r.tiposDenegadoEnDia(r.eventos[1]), isEmpty);
+    });
+
+    test('repetida sin dato de puerta cuenta como múltiple', () {
+      final r = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 9),
+            status: ScanStatus.denied),
+      ]);
+
+      expect(r.tiposDenegadoEnDia(r.eventos.last), {TipoDenegado.multiple});
+    });
+
+    test('una sin puerta y otra con puerta no inventa cruzado', () {
+      final r = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 9),
+            puerta: '131', status: ScanStatus.denied),
+      ]);
+
+      expect(r.tiposDenegadoEnDia(r.eventos.last), isEmpty);
+    });
+  });
 }
