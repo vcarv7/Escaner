@@ -181,8 +181,7 @@ class ScanRecordCard extends StatelessWidget {
 
   /// Muestra lo que importa al operador: los eventos denegados del día con su
   /// contador ("pasó ×N") y el intento de referencia (el último del filtro, o
-  /// el último global sin filtro). El acumulado completo sigue en el Excel y
-  /// en la papelera.
+  /// el último global sin filtro). El acumulado completo sigue en el Excel.
   Widget _buildEventos(BuildContext context, EventoScan? referencia) {
     if (record.eventos.isEmpty || referencia == null) {
       return const SizedBox.shrink();

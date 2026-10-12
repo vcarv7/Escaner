@@ -199,42 +199,4 @@ void main() {
       expect(restored.eventos.single.status, ScanStatus.reserved);
     });
   });
-
-  group('papelera', () {
-    test('restaurar no duplica si el código ya está activo', () {
-      scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
-      final original = recordDe('ABC001')!;
-      scanProvider.deleteRecord(original);
-
-      // El código se vuelve a escanear mientras estaba en papelera.
-      scanProvider.processScan('ABC001', Evento.almuerzo, '1',
-          personaProvider);
-      final nuevo = recordDe('ABC001')!;
-
-      scanProvider.restoreRecord(original);
-
-      final activos = scanProvider.records
-          .where((r) => r.code == 'ABC001')
-          .toList();
-      expect(activos, hasLength(1));
-      expect(activos.single.id, nuevo.id);
-      expect(scanProvider.trashRecords, isEmpty);
-    });
-
-    test('restaurar todos no duplica códigos activos', () {
-      scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
-      final original = recordDe('ABC001')!;
-      scanProvider.deleteRecord(original);
-      scanProvider.processScan('ABC001', Evento.almuerzo, '1',
-          personaProvider);
-
-      scanProvider.restoreAll();
-
-      expect(
-        scanProvider.records.where((r) => r.code == 'ABC001').toList(),
-        hasLength(1),
-      );
-      expect(scanProvider.trashRecords, isEmpty);
-    });
-  });
 }

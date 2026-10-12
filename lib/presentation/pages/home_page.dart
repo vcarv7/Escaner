@@ -62,11 +62,16 @@ class _HomePageState extends State<HomePage> {
     _cleanupSubscription = context.read<ScanProvider>().autoDeleteNotifications.listen((notif) {
       if (!mounted) return;
       final partes = <String>[];
-      if (notif.itemsMovidosAPapelera > 0) {
-        partes.add('${notif.itemsMovidosAPapelera} a la papelera');
+      final eliminados = notif.itemsEliminados;
+      if (eliminados > 0) {
+        partes.add(eliminados == 1
+            ? '1 solapín eliminado'
+            : '$eliminados solapines eliminados');
       }
-      if (notif.itemsEliminados > 0) {
-        partes.add('${notif.itemsEliminados} eliminados');
+      final podados = notif.eventosPodados;
+      if (podados > 0) {
+        partes.add(
+            podados == 1 ? '1 escaneo viejo' : '$podados escaneos viejos');
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

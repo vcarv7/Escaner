@@ -6,61 +6,71 @@ import 'package:escaner_1/domain/entities/scan_record.dart';
 void main() {
   final ahora = DateTime.now();
 
-  ScanRecord record(
-    String code,
-    Duration sinActividad, {
-    bool conScannedAtViejo = false,
-  }) {
-    final ultimaActividad = ahora.subtract(sinActividad);
-    return ScanRecord(
-      id: code,
-      code: code,
-      type: ScanType.solapine,
-      scannedAt: conScannedAtViejo
-          ? ahora.subtract(const Duration(days: 40))
-          : ultimaActividad,
-      eventos: [
-        EventoScan(evento: Evento.desayuno, timestamp: ultimaActividad),
-      ],
-      status: ScanStatus.reserved,
-    );
-  }
+  ScanRecord record(String code, List<DateTime> fechas) => ScanRecord(
+        id: code,
+        code: code,
+        type: ScanType.solapine,
+        scannedAt: fechas.first,
+        eventos: [
+          for (final fecha in fechas)
+            EventoScan(evento: Evento.desayuno, timestamp: fecha),
+        ],
+        status: ScanStatus.reserved,
+      );
 
   group('AutoDeleteService.revisarScanRecords', () {
-    test('un registro viejo pero con actividad reciente no expira', () {
-      final r = record('A', const Duration(days: 1), conScannedAtViejo: true);
+    test('un escaneo de 29 días se conserva tal cual', () {
+      final r = record('A', [ahora.subtract(const Duration(days: 29))]);
 
-      final notif = AutoDeleteService.revisarScanRecords([r], []);
+      final notif = AutoDeleteService.revisarScanRecords([r]);
 
       expect(notif.recordsRestantes, hasLength(1));
-      expect(notif.itemsMovidosAPapelera, 0);
+      expect(notif.recordsRestantes.single.eventos, hasLength(1));
+      expect(notif.eventosPodados, 0);
+      expect(notif.itemsEliminados, 0);
     });
 
-    test('sin actividad por 16 días se mueve a la papelera', () {
-      final r = record('A', const Duration(days: 16));
+    test('el ejemplo: el escaneo viejo se poda y el registro conserva el nuevo',
+        () {
+      // El del "día 10" tiene 30 días; el del "día 11", 29.
+      final viejo = ahora.subtract(const Duration(days: 30));
+      final nuevo = ahora.subtract(const Duration(days: 29));
 
-      final notif = AutoDeleteService.revisarScanRecords([r], []);
+      final notif = AutoDeleteService.revisarScanRecords([
+        record('A', [viejo, nuevo]),
+      ]);
+
+      expect(notif.recordsRestantes, hasLength(1));
+      final restante = notif.recordsRestantes.single;
+      expect(restante.eventos, hasLength(1));
+      expect(restante.eventos.single.timestamp, nuevo);
+      expect(notif.eventosPodados, 1);
+      expect(notif.itemsEliminados, 0);
+    });
+
+    test('cuando vence el último escaneo, el solapín se elimina', () {
+      final notif = AutoDeleteService.revisarScanRecords([
+        record('A', [
+          ahora.subtract(const Duration(days: 31)),
+          ahora.subtract(const Duration(days: 30)),
+        ]),
+      ]);
 
       expect(notif.recordsRestantes, isEmpty);
-      expect(notif.itemsMovidosAPapelera, 1);
-      expect(notif.trashActualizada, hasLength(1));
-    });
-
-    test('en papelera con 31 días sin actividad se elimina', () {
-      final r = record('A', const Duration(days: 31));
-
-      final notif = AutoDeleteService.revisarScanRecords([], [r]);
-
-      expect(notif.trashActualizada, isEmpty);
       expect(notif.itemsEliminados, 1);
+      expect(notif.eventosPodados, 2);
     });
 
-    test('en papelera con 14 días sin actividad se conserva', () {
-      final r = record('A', const Duration(days: 14));
+    test('los registros frescos pasan intactos', () {
+      final r = record('A', [
+        ahora.subtract(const Duration(days: 1)),
+        ahora,
+      ]);
 
-      final notif = AutoDeleteService.revisarScanRecords([], [r]);
+      final notif = AutoDeleteService.revisarScanRecords([r]);
 
-      expect(notif.trashActualizada, hasLength(1));
+      expect(notif.recordsRestantes.single.eventos, hasLength(2));
+      expect(notif.eventosPodados, 0);
       expect(notif.itemsEliminados, 0);
     });
   });

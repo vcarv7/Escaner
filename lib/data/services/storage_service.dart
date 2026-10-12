@@ -16,9 +16,7 @@ class ScanPayloadParseResult {
 
 class StorageService {
   static const String _recordsKey = 'scanned_records';
-  static const String _trashKey = 'trash_records';
   static const String _recordsCorruptKey = 'scanned_records_corrupt_backup';
-  static const String _trashCorruptKey = 'trash_records_corrupt_backup';
 
   static const FlutterSecureStorage _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(
@@ -102,28 +100,6 @@ class StorageService {
   static Future<bool> clearRecords() async {
     try {
       await _storage.delete(key: _recordsKey);
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  static Future<List<ScanRecord>> loadTrash() =>
-      _loadLenient(_trashKey, _trashCorruptKey);
-
-  static Future<bool> saveTrash(List<ScanRecord> records) async {
-    try {
-      final jsonList = records.map((r) => r.toJson()).toList();
-      await _storage.write(key: _trashKey, value: json.encode(jsonList));
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  static Future<bool> clearTrash() async {
-    try {
-      await _storage.delete(key: _trashKey);
       return true;
     } catch (e) {
       return false;

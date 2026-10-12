@@ -1,66 +1,57 @@
 import '../../domain/entities/scan_record.dart';
 
 class AutoDeleteNotification {
-  final int itemsMovidosAPapelera;
+  /// Registros que se quedaron sin escaneos vivos y se eliminaron.
   final int itemsEliminados;
+
+  /// Escaneos (EventoScan) que superaron los 30 días y se podaron.
+  final int eventosPodados;
+
   final List<ScanRecord> recordsRestantes;
-  final List<ScanRecord> trashActualizada;
 
   const AutoDeleteNotification({
-    required this.itemsMovidosAPapelera,
     required this.itemsEliminados,
+    required this.eventosPodados,
     required this.recordsRestantes,
-    required this.trashActualizada,
   });
 }
 
 class AutoDeleteService {
-  static const int _diasHastaPapelera = 15;
-  static const int _diasHastaEliminar = 30;
-
-  /// Mueve a papelera lo que lleva ≥15 días sin actividad y elimina de la
-  /// papelera lo que lleva ≥30. La antigüedad se mide por `ultimoEscaneo`:
-  /// un registro que se sigue escaneando a diario no expira.
+  /// Cada escaneo vive 30 días desde SU fecha: los vencidos se podan del
+  /// registro, y el solapín desaparece cuando se queda sin ninguno.
   ///
-  /// Acá no hay timers ni streams: la revisión periódica la agenda
+  /// Acá no hay timers ni papelera: la revisión periódica la agenda
   /// `ScanProvider` (init + cada hora) y este método es puro.
-  static AutoDeleteNotification revisarScanRecords(
-    List<ScanRecord> records,
-    List<ScanRecord> trashRecords,
-  ) {
+  static const int _diasDeVida = 30;
+
+  static AutoDeleteNotification revisarScanRecords(List<ScanRecord> records) {
     final ahora = DateTime.now();
 
     final List<ScanRecord> recordsRestantes = [];
-    final List<ScanRecord> trashActualizada = List<ScanRecord>.from(trashRecords);
-    int itemsMovidos = 0;
     int itemsEliminados = 0;
+    int eventosPodados = 0;
 
     for (final record in records) {
-      final dias = ahora.difference(record.ultimoEscaneo).inDays;
-      if (dias >= _diasHastaPapelera) {
-        final yaEnTrash = trashActualizada.any(
-          (t) => t.id == record.id,
-        );
-        if (!yaEnTrash) {
-          trashActualizada.add(record);
-          itemsMovidos++;
-        }
-      } else {
-        recordsRestantes.add(record);
+      final frescos = record.eventos
+          .where((e) => ahora.difference(e.timestamp).inDays < _diasDeVida)
+          .toList();
+      eventosPodados += record.eventos.length - frescos.length;
+
+      if (frescos.isEmpty) {
+        itemsEliminados++;
+        continue;
       }
+      recordsRestantes.add(
+        frescos.length == record.eventos.length
+            ? record
+            : record.copyWith(eventos: frescos),
+      );
     }
 
-    final int antes = trashActualizada.length;
-    trashActualizada.removeWhere(
-      (t) => ahora.difference(t.ultimoEscaneo).inDays >= _diasHastaEliminar,
-    );
-    itemsEliminados = antes - trashActualizada.length;
-
     return AutoDeleteNotification(
-      itemsMovidosAPapelera: itemsMovidos,
       itemsEliminados: itemsEliminados,
+      eventosPodados: eventosPodados,
       recordsRestantes: recordsRestantes,
-      trashActualizada: trashActualizada,
     );
   }
 }

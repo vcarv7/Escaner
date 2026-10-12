@@ -25,7 +25,6 @@ enum ScanOutcome {
 
 class ScanProvider extends ChangeNotifier {
   List<ScanRecord> _records = [];
-  List<ScanRecord> _trashRecords = [];
   bool _isLoading = true;
   bool _initialized = false;
 
@@ -34,7 +33,6 @@ class ScanProvider extends ChangeNotifier {
       StreamController<AutoDeleteNotification>.broadcast();
 
   List<ScanRecord> get records => List.unmodifiable(_records);
-  List<ScanRecord> get trashRecords => List.unmodifiable(_trashRecords);
   bool get isLoading => _isLoading;
 
   Stream<AutoDeleteNotification> get autoDeleteNotifications =>
@@ -51,7 +49,6 @@ class ScanProvider extends ChangeNotifier {
     if (_initialized) return;
     _initialized = true;
     _records = await StorageService.loadRecords();
-    _trashRecords = await StorageService.loadTrash();
     _isLoading = false;
     _applyAutoDelete();
     _autoDeleteTimer =
@@ -60,12 +57,10 @@ class ScanProvider extends ChangeNotifier {
   }
 
   void _applyAutoDelete() {
-    final notif = AutoDeleteService.revisarScanRecords(_records, _trashRecords);
-    if (notif.itemsMovidosAPapelera > 0 || notif.itemsEliminados > 0) {
+    final notif = AutoDeleteService.revisarScanRecords(_records);
+    if (notif.itemsEliminados > 0 || notif.eventosPodados > 0) {
       _records = notif.recordsRestantes;
-      _trashRecords = notif.trashActualizada;
       _saveRecords();
-      _saveTrash();
       _notifController.add(notif);
       notifyListeners();
     }
@@ -160,55 +155,6 @@ class ScanProvider extends ChangeNotifier {
 
   bool _isValidCode(String code) => ValidationUtils.isValidCode(code);
 
-  void deleteRecord(ScanRecord record) {
-    _records.removeWhere((r) => r.id == record.id);
-    _trashRecords.add(record);
-    _saveRecords();
-    _saveTrash();
-    notifyListeners();
-  }
-
-  void restoreRecord(ScanRecord record) {
-    _trashRecords.removeWhere((r) => r.id == record.id);
-    final mismoIdx = _records.indexWhere((r) => r.id == record.id);
-    if (mismoIdx != -1) {
-      _records[mismoIdx] = record;
-    } else if (!_records.any(
-        (r) => r.code.toUpperCase() == record.code.toUpperCase())) {
-      // Si ya hay un registro activo con ese código (se re-escaneó mientras
-      // estaba en papelera), no se restaura: duplicaría la tarjeta y el dedup
-      // quedaría mirando solo el primero.
-      _records.add(record);
-    }
-    _saveRecords();
-    _saveTrash();
-    notifyListeners();
-  }
-
-  void clearTrash() {
-    _trashRecords.clear();
-    StorageService.clearTrash();
-    notifyListeners();
-  }
-
-  void restoreAll() {
-    for (final record in List.from(_trashRecords)) {
-      _trashRecords.removeWhere((r) => r.id == record.id);
-      final mismoIdx = _records.indexWhere((r) => r.id == record.id);
-      if (mismoIdx != -1) {
-        _records[mismoIdx] = record;
-      } else if (!_records.any(
-          (r) => r.code.toUpperCase() == record.code.toUpperCase())) {
-        // No se restauran códigos que ya tienen un registro activo (se
-        // duplicaría la tarjeta).
-        _records.add(record);
-      }
-    }
-    _saveRecords();
-    _saveTrash();
-    notifyListeners();
-  }
-
   /// Cola de escritura: encadena los guardados para que dos escaneos seguidos
   /// no compitan por el mismo JSON (antes ganaba la última en terminar, no la
   /// última lógica, y podía persistirse un estado viejo).
@@ -221,12 +167,6 @@ class ScanProvider extends ChangeNotifier {
   void _saveRecords() {
     _encolarSave(() async {
       await StorageService.saveRecords(_records);
-    });
-  }
-
-  void _saveTrash() {
-    _encolarSave(() async {
-      await StorageService.saveTrash(_trashRecords);
     });
   }
 }
