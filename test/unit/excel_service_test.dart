@@ -38,6 +38,7 @@ void main() {
         'Complejo',
         'Comedor',
         'Puerta',
+        'Estado',
       ]);
     });
   });
@@ -78,6 +79,7 @@ void main() {
         'CC1',
         'C3',
         '132',
+        'Acceso',
       ]);
       expect(rows[1], [
         'Juan Perez',
@@ -89,6 +91,7 @@ void main() {
         'CC1',
         'C2',
         '121',
+        'Acceso',
       ]);
     });
 
@@ -123,7 +126,7 @@ void main() {
       expect(rows.map((r) => r[1]), ['B1', 'A1']);
     });
 
-    test('los intentos denegados no entran en la lista', () {
+    test('los intentos denegados viajan con Estado "Denegado"', () {
       final r = record(
         code: 'ABC001',
         solapin: '001',
@@ -147,8 +150,12 @@ void main() {
 
       final rows = ExcelService.buildRows([r]);
 
-      expect(rows, hasLength(1));
-      expect(rows.single[4], '08:00:00');
+      expect(rows, hasLength(2));
+      // Orden por hora descendente: primero el rechazo de las 9.
+      expect(rows[0][4], '09:00:00');
+      expect(rows[0][9], 'Denegado');
+      expect(rows[1][4], '08:00:00');
+      expect(rows[1][9], 'Acceso');
     });
 
     test('el evento doble sale con su nombre visible ("Doble desayuno")', () {
@@ -204,6 +211,7 @@ void main() {
       expect(rows.single[3], '09/10/2026');
       expect(rows.single[4], '08:30:10');
       expect(rows.single[5], isEmpty);
+      expect(rows.single[9], 'Acceso');
     });
 
     test('registro viejo sin eventos y no concedido no deja fila', () {
@@ -215,6 +223,20 @@ void main() {
       );
 
       expect(ExcelService.buildRows([r]), isEmpty);
+    });
+
+    test('registro viejo sin eventos y denegado deja una fila "Denegado"', () {
+      final r = record(
+        code: 'XYZ999',
+        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        eventos: const [],
+        status: ScanStatus.denied,
+      );
+
+      final rows = ExcelService.buildRows([r]);
+
+      expect(rows, hasLength(1));
+      expect(rows.single[9], 'Denegado');
     });
   });
 }

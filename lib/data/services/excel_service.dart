@@ -55,20 +55,23 @@ class ExcelService {
     'Complejo',
     'Comedor',
     'Puerta',
+    'Estado',
   ];
 
-  /// Filas del export, en el formato de la lista de accesos oficial: una por
-  /// pase CONCEDIDO (`reserved`), ordenadas por hora descendente. Los intentos
-  /// denegados son rechazos, no accesos: no entran (el reporte oficial tampoco
-  /// tiene columna de estado).
+  /// Filas del export, en el formato de la lista de accesos oficial más la
+  /// columna `Estado` al final, ordenadas por hora descendente. Incluye los
+  /// intentos denegados: la lista es también el reporte general y la fuente de
+  /// importación en otro equipo (que reconstruye los tipos con las puertas).
   ///
   /// - `Evento` usa el nombre visible del evento ("Desayuno", "Doble desayuno"):
   ///   el sistema oficial registra el doble como evento hijo y su lista muestra
   ///   ese mismo nombre.
   /// - `Complejo`/`Comedor` se derivan del número de puerta (1er dígito
   ///   complejo, 2do comedor): puerta 121 → CC1, C2.
+  /// - `Estado`: "Acceso" para el pase concedido; "Denegado" para el rechazo.
   /// - Un registro viejo sin eventos (dato corrupto) deja una fila con la
-  ///   fecha/hora del escaneo y sin datos de evento, solo si quedó concedido.
+  ///   fecha/hora del escaneo y sin datos de evento, si quedó accesible o
+  ///   denegado.
   static List<List<String>> buildRows(List<ScanRecord> records) {
     final filas = <(DateTime, List<String>)>[];
 
@@ -78,7 +81,10 @@ class ExcelService {
       final area = record.personaArea ?? '';
 
       if (record.eventos.isEmpty) {
-        if (record.status != ScanStatus.reserved) continue;
+        if (record.status != ScanStatus.reserved &&
+            record.status != ScanStatus.denied) {
+          continue;
+        }
         final local = record.scannedAt.toLocal();
         filas.add((
           local,
@@ -92,13 +98,13 @@ class ExcelService {
             '',
             '',
             '',
+            record.status == ScanStatus.reserved ? 'Acceso' : 'Denegado',
           ],
         ));
         continue;
       }
 
       for (final eventoScan in record.eventos) {
-        if (eventoScan.status != ScanStatus.reserved) continue;
         final local = eventoScan.timestamp.toLocal();
         final puerta = eventoScan.puerta ?? '';
         final (complejo, comedor) = _complejoYComedor(puerta);
@@ -114,6 +120,7 @@ class ExcelService {
             complejo,
             comedor,
             puerta,
+            eventoScan.status == ScanStatus.reserved ? 'Acceso' : 'Denegado',
           ],
         ));
       }
