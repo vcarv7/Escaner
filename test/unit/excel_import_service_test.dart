@@ -3,6 +3,7 @@ import 'package:excel_community/excel_community.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:escaner_1/data/services/excel_import_service.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
+import 'package:escaner_1/domain/entities/scan_record.dart';
 
 /// Construye un xlsx en memoria con las filas dadas (celdas de texto).
 Uint8List buildXlsx(List<List<String>> rows) {
@@ -133,6 +134,32 @@ void main() {
 
       expect(result, isNotNull);
       expect(result!.filas.single.credencial, 'T9');
+    });
+
+    test('respeta la columna Estado cuando viene', () {
+      final bytes = buildXlsx([
+        [...headers, 'Estado'],
+        ['Ana López', 'F1', '', '06/10/2026', '08:00:00', 'Desayuno', '', '', '121', 'Acceso'],
+        ['Ana López', 'F1', '', '06/10/2026', '08:30:00', 'Desayuno', '', '', '121', 'Denegado'],
+        ['Luis', 'F2', '', '06/10/2026', '09:00:00', 'Desayuno', '', '', '131', ''],
+      ]);
+
+      final result = ExcelImportService.parse(bytes)!;
+
+      expect(result.filas[0].status, ScanStatus.reserved);
+      expect(result.filas[1].status, ScanStatus.denied);
+      expect(result.filas[2].status, ScanStatus.reserved);
+    });
+
+    test('sin columna Estado todos quedan concedidos', () {
+      final bytes = buildXlsx([
+        headers,
+        ['Ana', 'F1', '', '06/10/2026', '08:00:00', 'Desayuno', '', '', '121'],
+      ]);
+
+      final result = ExcelImportService.parse(bytes)!;
+
+      expect(result.filas.single.status, ScanStatus.reserved);
     });
   });
 

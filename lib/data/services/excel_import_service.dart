@@ -1,6 +1,7 @@
 import 'package:excel_community/excel_community.dart';
 import 'package:flutter/foundation.dart';
 import '../../domain/entities/evento.dart';
+import '../../domain/entities/scan_record.dart';
 
 /// Una fila válida de la lista de accesos importada desde un Excel.
 class FilaImportada {
@@ -11,6 +12,11 @@ class FilaImportada {
   final DateTime timestamp;
   final String puerta;
 
+  /// Estado declarado en el archivo (columna `Estado`). Los archivos sin esa
+  /// columna (formato viejo) dejan todo como `reserved`: el merge reconstruye
+  /// los rechazos por inferencia (el más temprano de la tupla manda).
+  final ScanStatus status;
+
   const FilaImportada({
     required this.credencial,
     required this.nombre,
@@ -18,6 +24,7 @@ class FilaImportada {
     required this.evento,
     required this.timestamp,
     required this.puerta,
+    this.status = ScanStatus.reserved,
   });
 }
 
@@ -112,6 +119,7 @@ class ExcelImportService {
           hora.second,
         ),
         puerta: textoDe('puerta'),
+        status: _estadoDe(textoDe('estado')),
       ));
     }
 
@@ -134,6 +142,14 @@ class ExcelImportService {
         TimeCellValue v => _horaTexto(v.hour, v.minute, v.second),
         _ => '',
       };
+
+  /// Estado de la fila según la columna `Estado` del archivo: "Denegado"
+  /// (sin distinguir mayúsculas) marca rechazo; cualquier otro valor —o la
+  /// ausencia de la columna— deja el intento como concedido.
+  static ScanStatus _estadoDe(String texto) =>
+      texto.trim().toLowerCase() == 'denegado'
+          ? ScanStatus.denied
+          : ScanStatus.reserved;
 
   /// Fecha de la celda: texto `dd/MM/yyyy` (o `dd/MM/yy`) o fecha nativa.
   @visibleForTesting
