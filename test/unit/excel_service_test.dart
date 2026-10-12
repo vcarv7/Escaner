@@ -151,7 +151,7 @@ void main() {
       expect(rows.single[4], '08:00:00');
     });
 
-    test('el evento doble sale con el nombre base, sin "Doble"', () {
+    test('el evento doble sale con su nombre visible ("Doble desayuno")', () {
       final r = record(
         code: 'ABC001',
         solapin: '001',
@@ -167,7 +167,7 @@ void main() {
 
       final rows = ExcelService.buildRows([r]);
 
-      expect(rows.single[5], 'Desayuno');
+      expect(rows.single[5], 'Doble desayuno');
     });
 
     test('sin puerta válida complejo y comedor quedan vacíos', () {

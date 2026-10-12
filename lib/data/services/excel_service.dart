@@ -62,8 +62,9 @@ class ExcelService {
   /// denegados son rechazos, no accesos: no entran (el reporte oficial tampoco
   /// tiene columna de estado).
   ///
-  /// - `Evento` es el nombre base ("Desayuno"): el sistema oficial marca el
-  ///   doble aparte y no lo saca en esta lista.
+  /// - `Evento` usa el nombre visible del evento ("Desayuno", "Doble desayuno"):
+  ///   el sistema oficial registra el doble como evento hijo y su lista muestra
+  ///   ese mismo nombre.
   /// - `Complejo`/`Comedor` se derivan del número de puerta (1er dígito
   ///   complejo, 2do comedor): puerta 121 → CC1, C2.
   /// - Un registro viejo sin eventos (dato corrupto) deja una fila con la
@@ -109,7 +110,7 @@ class ExcelService {
             area,
             DateUtils.formatDateOnly(local),
             DateUtils.formatTimeOnly(local),
-            eventoScan.evento.nombre,
+            eventoScan.evento.displayName,
             complejo,
             comedor,
             puerta,

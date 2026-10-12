@@ -307,8 +307,8 @@ entran). Columnas: `Nombre`, `Credencial`, `Área`, `Fecha de acceso`,
 - `Área` sale de `nombreEstructura` de la persona, que ya viene en el sync.
 - `Complejo` y `Comedor` se derivan del número de puerta: `121` → complejo
   `CC1`, comedor `C2` (1er dígito complejo, 2do comedor).
-- `Evento` es el nombre base (`Desayuno`): el doble no se distingue en esta
-  lista, igual que el reporte oficial.
+- `Evento` usa el nombre visible (`Desayuno`, `Doble desayuno`): el sistema
+  oficial registra el doble como evento hijo y lo muestra igual en esta lista.
 
 ## Comandos de desarrollo
 
