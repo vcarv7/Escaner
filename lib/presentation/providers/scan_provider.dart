@@ -3,8 +3,11 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/services/storage_service.dart';
 import '../../data/services/auto_delete_service.dart';
+import '../../data/services/excel_import_service.dart';
+import '../../data/services/import_merge_service.dart';
 import '../../domain/entities/scan_record.dart';
 import '../../domain/entities/evento.dart';
+import '../../domain/entities/persona.dart';
 import '../../core/utils/validation_utils.dart';
 import '../providers/persona_provider.dart';
 
@@ -151,6 +154,25 @@ class ScanProvider extends ChangeNotifier {
     _saveRecords();
     notifyListeners();
     return ScanOutcome.registrado;
+  }
+
+  /// Unifica una lista de accesos importada (Excel de otro operador) con los
+  /// escaneos locales. Devuelve el resumen para la UI y persiste si hubo
+  /// cambios.
+  ImportResumen applyImport(
+    List<FilaImportada> filas,
+    Persona? Function(String codigo) resolverPersona,
+  ) {
+    final resultado =
+        ImportMergeService.merge(_records, filas, resolverPersona);
+    _records = resultado.records;
+    final huboCambios = resultado.resumen.accesosImportados > 0 ||
+        resultado.resumen.duplicadosDenegados > 0;
+    if (huboCambios) {
+      _saveRecords();
+    }
+    notifyListeners();
+    return resultado.resumen;
   }
 
   bool _isValidCode(String code) => ValidationUtils.isValidCode(code);

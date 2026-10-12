@@ -3,6 +3,7 @@ import 'package:mockito/mockito.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/domain/entities/persona.dart';
 import 'package:escaner_1/domain/entities/scan_record.dart';
+import 'package:escaner_1/data/services/excel_import_service.dart';
 import 'package:escaner_1/presentation/providers/persona_provider.dart';
 import 'package:escaner_1/presentation/providers/scan_provider.dart';
 
@@ -197,6 +198,58 @@ void main() {
 
       expect(restored.status, ScanStatus.denied);
       expect(restored.eventos.single.status, ScanStatus.reserved);
+    });
+  });
+
+  group('applyImport', () {
+    test('unifica por solapín y deja el duplicado como denegado', () {
+      scanProvider.processScan('ABC001', Evento.desayuno, '132', personaProvider,
+          timestamp: DateTime(2026, 10, 9, 8, 0, 5));
+
+      final resumen = scanProvider.applyImport(
+        [
+          FilaImportada(
+            credencial: '001',
+            nombre: 'Juan Perez',
+            area: 'Facultad',
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 9, 8, 5),
+            puerta: '131',
+          ),
+        ],
+        personaProvider.findPersona,
+      );
+
+      expect(resumen.duplicadosDenegados, 1);
+      expect(scanProvider.records, hasLength(1));
+      final record = scanProvider.records.single;
+      expect(record.code, 'ABC001');
+      expect(
+        record.eventos.map((e) => e.status),
+        [ScanStatus.reserved, ScanStatus.denied],
+      );
+    });
+
+    test('una persona fuera del catálogo igual entra con los datos del archivo',
+        () {
+      final resumen = scanProvider.applyImport(
+        [
+          FilaImportada(
+            credencial: 'T9',
+            nombre: 'Ana',
+            area: '',
+            evento: Evento.almuerzo,
+            timestamp: DateTime(2026, 10, 9, 12, 0),
+            puerta: '121',
+          ),
+        ],
+        personaProvider.findPersona,
+      );
+
+      expect(resumen.accesosImportados, 1);
+      final record = scanProvider.records.single;
+      expect(record.code, 'T9');
+      expect(record.personaId, isNull);
     });
   });
 }

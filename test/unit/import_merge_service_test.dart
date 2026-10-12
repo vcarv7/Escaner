@@ -1,0 +1,258 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:escaner_1/data/services/excel_import_service.dart';
+import 'package:escaner_1/data/services/import_merge_service.dart';
+import 'package:escaner_1/domain/entities/evento.dart';
+import 'package:escaner_1/domain/entities/persona.dart';
+import 'package:escaner_1/domain/entities/scan_record.dart';
+
+void main() {
+  FilaImportada fila(
+    String credencial,
+    Evento evento,
+    DateTime timestamp, {
+    String puerta = '132',
+    String nombre = 'Juan Perez',
+    String area = 'Facultad',
+  }) {
+    return FilaImportada(
+      credencial: credencial,
+      nombre: nombre,
+      area: area,
+      evento: evento,
+      timestamp: timestamp,
+      puerta: puerta,
+    );
+  }
+
+  ScanRecord record(
+    String code,
+    List<EventoScan> eventos, {
+    String? area,
+    ScanStatus status = ScanStatus.reserved,
+  }) {
+    return ScanRecord(
+      id: code,
+      code: code,
+      type: ScanType.solapine,
+      scannedAt:
+          eventos.isEmpty ? DateTime(2026, 10, 9, 8) : eventos.first.timestamp,
+      personaNombre: 'Local',
+      personaSolapine: code,
+      personaArea: area,
+      eventos: eventos,
+      status: status,
+    );
+  }
+
+  EventoScan intento(
+    Evento evento,
+    DateTime timestamp, {
+    String? puerta,
+    ScanStatus status = ScanStatus.reserved,
+  }) =>
+      EventoScan(
+        evento: evento,
+        timestamp: timestamp,
+        puerta: puerta,
+        status: status,
+      );
+
+  Persona? sinResolver(String codigo) => null;
+
+  group('ImportMergeService.merge', () {
+    test('un registro nuevo entra con el pase válido y los datos del archivo',
+        () {
+      final result = ImportMergeService.merge(
+        [],
+        [fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5))],
+        (codigo) => const Persona(
+          idPersona: 'p1',
+          codigoSolapin: 'C1',
+          solapin: 'T1',
+          nombreCompleto: 'Juan Perez',
+          categoriaResidente: 2,
+        ),
+      );
+
+      expect(result.records, hasLength(1));
+      final r = result.records.single;
+      expect(r.code, 'T1');
+      expect(r.personaId, 'p1');
+      expect(r.personaSolapine, 'T1');
+      expect(r.personaNombre, 'Juan Perez');
+      expect(r.personaArea, 'Facultad');
+      expect(r.categoriaResidente, 2);
+      expect(r.eventos.single.status, ScanStatus.reserved);
+      expect(r.eventos.single.puerta, '132');
+      expect(r.status, ScanStatus.reserved);
+      expect(result.resumen.accesosImportados, 1);
+      expect(result.resumen.duplicadosDenegados, 0);
+    });
+
+    test('agrupa varias filas de la misma persona en un registro', () {
+      final result = ImportMergeService.merge(
+        [],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5)),
+          fila('T1', Evento.almuerzo, DateTime(2026, 10, 9, 12, 30, 45),
+              puerta: '131'),
+        ],
+        sinResolver,
+      );
+
+      expect(result.records, hasLength(1));
+      expect(result.records.single.eventos, hasLength(2));
+      expect(
+        result.records.single.eventos.map((e) => e.evento),
+        [Evento.desayuno, Evento.almuerzo],
+      );
+      expect(result.resumen.accesosImportados, 2);
+    });
+
+    test('duplicado (mismo evento y día, otra hora) queda denegado', () {
+      final local = record('T1',
+          [intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 0), puerta: '132')]);
+
+      final result = ImportMergeService.merge(
+        [local],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
+              puerta: '131'),
+        ],
+        sinResolver,
+      );
+
+      final r = result.records.single;
+      expect(r.eventos, hasLength(2));
+      expect(r.eventos.first.status, ScanStatus.reserved);
+      expect(r.eventos.last.status, ScanStatus.denied);
+      expect(r.status, ScanStatus.denied);
+      expect(result.resumen.duplicadosDenegados, 1);
+      expect(result.resumen.accesosImportados, 0);
+    });
+
+    test('duplicado en la misma hora pero otra puerta también queda denegado',
+        () {
+      final local = record(
+        'T1',
+        [intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5), puerta: '132')],
+      );
+
+      final result = ImportMergeService.merge(
+        [local],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5),
+              puerta: '131'),
+        ],
+        sinResolver,
+      );
+
+      expect(result.records.single.eventos.last.status, ScanStatus.denied);
+      expect(result.resumen.duplicadosDenegados, 1);
+    });
+
+    test('el pase idéntico (mismo evento, día, hora y puerta) se omite', () {
+      final local = record(
+        'T1',
+        [intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5), puerta: '132')],
+      );
+
+      final result = ImportMergeService.merge(
+        [local],
+        [fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5))],
+        sinResolver,
+      );
+
+      expect(result.records.single.eventos, hasLength(1));
+      expect(result.resumen.omitidos, 1);
+      expect(result.resumen.duplicadosDenegados, 0);
+      expect(result.resumen.accesosImportados, 0);
+    });
+
+    test('importar dos veces la misma lista es idempotente', () {
+      final primera = ImportMergeService.merge(
+        [],
+        [fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5))],
+        sinResolver,
+      );
+      final segunda = ImportMergeService.merge(
+        primera.records,
+        [fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5))],
+        sinResolver,
+      );
+
+      expect(segunda.records.single.eventos, hasLength(1));
+      expect(segunda.resumen.accesosImportados, 0);
+      expect(segunda.resumen.duplicadosDenegados, 0);
+      expect(segunda.resumen.omitidos, 1);
+    });
+
+    test('un día distinto no es duplicado', () {
+      final local = record(
+        'T1',
+        [intento(Evento.desayuno, DateTime(2026, 10, 8, 8, 0), puerta: '132')],
+      );
+
+      final result = ImportMergeService.merge(
+        [local],
+        [fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5))],
+        sinResolver,
+      );
+
+      expect(result.records.single.eventos, hasLength(2));
+      expect(result.records.single.eventos.last.status, ScanStatus.reserved);
+      expect(result.resumen.accesosImportados, 1);
+    });
+
+    test('dentro del mismo archivo el repetido también queda denegado', () {
+      final result = ImportMergeService.merge(
+        [],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5)),
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 7, 10),
+              puerta: '131'),
+        ],
+        sinResolver,
+      );
+
+      final r = result.records.single;
+      expect(
+        r.eventos.map((e) => e.status),
+        [ScanStatus.reserved, ScanStatus.denied],
+      );
+      expect(result.resumen.accesosImportados, 1);
+      expect(result.resumen.duplicadosDenegados, 1);
+    });
+
+    test('rellena el área de un registro existente que no la tenía', () {
+      final local = record(
+        'T1',
+        [intento(Evento.almuerzo, DateTime(2026, 10, 9, 12, 0), puerta: '132')],
+      );
+
+      final result = ImportMergeService.merge(
+        [local],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5),
+              area: 'Dirección de Gestión'),
+        ],
+        sinResolver,
+      );
+
+      expect(result.records.single.personaArea, 'Dirección de Gestión');
+    });
+
+    test('el catálogo no resuelve: el registro igual entra, sin personaId', () {
+      final result = ImportMergeService.merge(
+        [],
+        [fila('T9', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5))],
+        sinResolver,
+      );
+
+      final r = result.records.single;
+      expect(r.personaId, isNull);
+      expect(r.categoriaResidente, 1);
+      expect(r.personaSolapine, 'T9');
+    });
+  });
+}

@@ -23,6 +23,7 @@ import '../widgets/filtros/filtro_eventos_section.dart';
 import '../widgets/filtros/filtro_fecha_section.dart';
 import '../widgets/filtros/filtro_puertas_section.dart';
 import '../widgets/reporte/exportar_solapines.dart';
+import '../widgets/reporte/importar_solapines.dart';
 import 'reporte_page.dart';
 import 'settings_page.dart';
 
@@ -343,6 +344,7 @@ class _HomePageState extends State<HomePage> {
                     label: mensajeBloqueo ?? 'Agregar Solapín manualmente',
                     child: FloatingActionButton(
                       key: const ValueKey('fab_add'),
+                      heroTag: 'fab_add',
                       onPressed: mensajeBloqueo == null
                           ? _showAddManualDialog
                           : null,
@@ -351,16 +353,36 @@ class _HomePageState extends State<HomePage> {
                       child: const Icon(Icons.add),
                     ),
                   ),
-                1 => Semantics(
-                    label: 'Exportar escaneos a Excel',
-                    child: FloatingActionButton.extended(
-                      key: const ValueKey('fab_exportar'),
-                      onPressed: () => exportarSolapines(context),
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                      icon: const Icon(Icons.file_download_outlined),
-                      label: const Text('Exportar'),
-                    ),
+                1 => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Semantics(
+                        label: 'Importar lista de accesos desde Excel',
+                        child: FloatingActionButton.extended(
+                          key: const ValueKey('fab_importar'),
+                          heroTag: 'fab_importar',
+                          onPressed: () => importarSolapines(context),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                          icon: const Icon(Icons.file_upload_outlined),
+                          label: const Text('Importar'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Semantics(
+                        label: 'Exportar escaneos a Excel',
+                        child: FloatingActionButton.extended(
+                          key: const ValueKey('fab_exportar'),
+                          heroTag: 'fab_exportar',
+                          onPressed: () => exportarSolapines(context),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                          icon: const Icon(Icons.file_download_outlined),
+                          label: const Text('Exportar'),
+                        ),
+                      ),
+                    ],
                   ),
                 _ => null,
               },

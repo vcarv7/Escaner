@@ -1,0 +1,211 @@
+import 'package:excel_community/excel_community.dart';
+import 'package:flutter/foundation.dart';
+import '../../domain/entities/evento.dart';
+
+/// Una fila válida de la lista de accesos importada desde un Excel.
+class FilaImportada {
+  final String credencial;
+  final String nombre;
+  final String area;
+  final Evento evento;
+  final DateTime timestamp;
+  final String puerta;
+
+  const FilaImportada({
+    required this.credencial,
+    required this.nombre,
+    required this.area,
+    required this.evento,
+    required this.timestamp,
+    required this.puerta,
+  });
+}
+
+/// Resultado del parseo: filas válidas y cuántas se descartaron.
+class ImportParseResult {
+  final List<FilaImportada> filas;
+  final int invalidas;
+
+  const ImportParseResult({required this.filas, required this.invalidas});
+}
+
+/// Lector del xlsx de la lista de accesos (el mismo formato que exporta la
+/// app): encabezados mapeados por nombre (tolera tildes y mayúsculas) y celdas
+/// de fecha/hora tanto en texto como nativas de Excel (por si el archivo viene
+/// del sistema oficial). Todo local: la importación funciona sin conexión.
+class ExcelImportService {
+  ExcelImportService._();
+
+  /// Encabezados mínimos para reconocer el archivo como lista de accesos.
+  static const List<String> _requeridos = [
+    'credencial',
+    'fecha de acceso',
+    'hora de acceso',
+    'evento',
+  ];
+
+  /// Parsea [bytes] (xlsx). Devuelve null si ninguna hoja tiene el formato de
+  /// la lista de accesos.
+  static ImportParseResult? parse(Uint8List bytes) {
+    final Excel excel;
+    try {
+      excel = Excel.decodeBytes(bytes);
+    } catch (_) {
+      return null;
+    }
+
+    for (final sheet in excel.tables.values) {
+      final resultado = _parseSheet(sheet);
+      if (resultado != null) return resultado;
+    }
+    return null;
+  }
+
+  static ImportParseResult? _parseSheet(Sheet sheet) {
+    final rows = sheet.rows;
+    if (rows.isEmpty) return null;
+
+    final columnas = <String, int>{};
+    for (var i = 0; i < rows.first.length; i++) {
+      final texto = normalizarEncabezado(_textoDe(rows.first[i]?.value));
+      if (texto.isNotEmpty && !columnas.containsKey(texto)) {
+        columnas[texto] = i;
+      }
+    }
+    if (!_requeridos.every(columnas.containsKey)) return null;
+
+    final filas = <FilaImportada>[];
+    var invalidas = 0;
+
+    for (final row in rows.skip(1)) {
+      final textos = [for (final data in row) _textoDe(data?.value).trim()];
+      if (textos.every((t) => t.isEmpty)) continue; // fila vacía
+
+      String textoDe(String columna) {
+        final i = columnas[columna];
+        if (i == null || i < 0 || i >= textos.length) return '';
+        return textos[i];
+      }
+
+      final credencial = textoDe('credencial');
+      final fecha = parseFecha(_celda(row, columnas['fecha de acceso']));
+      final hora = parseHora(_celda(row, columnas['hora de acceso']));
+      final evento = Evento.fromString(textoDe('evento'));
+      if (credencial.isEmpty ||
+          fecha == null ||
+          hora == null ||
+          evento == null) {
+        invalidas++;
+        continue;
+      }
+      filas.add(FilaImportada(
+        credencial: credencial.toUpperCase(),
+        nombre: textoDe('nombre'),
+        area: textoDe('area'),
+        evento: evento,
+        timestamp: DateTime(
+          fecha.year,
+          fecha.month,
+          fecha.day,
+          hora.hour,
+          hora.minute,
+          hora.second,
+        ),
+        puerta: textoDe('puerta'),
+      ));
+    }
+
+    return ImportParseResult(filas: filas, invalidas: invalidas);
+  }
+
+  static CellValue? _celda(List<Data?> row, int? index) {
+    if (index == null || index < 0 || index >= row.length) return null;
+    return row[index]?.value;
+  }
+
+  /// Texto plano de una celda, sea texto, número o fecha/hora nativa de Excel.
+  static String _textoDe(CellValue? value) => switch (value) {
+        null => '',
+        TextCellValue v => v.value.toString(),
+        IntCellValue v => v.value.toString(),
+        DoubleCellValue v => v.value.toString(),
+        DateCellValue v => _fechaTexto(v.year, v.month, v.day),
+        DateTimeCellValue v => _fechaTexto(v.year, v.month, v.day),
+        TimeCellValue v => _horaTexto(v.hour, v.minute, v.second),
+        _ => '',
+      };
+
+  /// Fecha de la celda: texto `dd/MM/yyyy` (o `dd/MM/yy`) o fecha nativa.
+  @visibleForTesting
+  static DateTime? parseFecha(CellValue? value) {
+    switch (value) {
+      case DateCellValue v:
+        return DateTime(v.year, v.month, v.day);
+      case DateTimeCellValue v:
+        return DateTime(v.year, v.month, v.day);
+      default:
+        return _parseFechaTexto(_textoDe(value).trim());
+    }
+  }
+
+  /// Hora de la celda: texto `HH:mm[:ss]` o hora nativa de Excel.
+  @visibleForTesting
+  static ({int hour, int minute, int second})? parseHora(CellValue? value) {
+    switch (value) {
+      case TimeCellValue v:
+        return (hour: v.hour, minute: v.minute, second: v.second);
+      case DateTimeCellValue v:
+        return (hour: v.hour, minute: v.minute, second: v.second);
+      default:
+        return _parseHoraTexto(_textoDe(value).trim());
+    }
+  }
+
+  /// Normaliza un encabezado: minúsculas, sin tildes y espacios colapsados.
+  @visibleForTesting
+  static String normalizarEncabezado(String texto) {
+    const conTilde = 'áéíóúüñ';
+    const sinTilde = 'aeiouun';
+    var resultado = texto.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    for (var i = 0; i < conTilde.length; i++) {
+      resultado = resultado.replaceAll(conTilde[i], sinTilde[i]);
+    }
+    return resultado;
+  }
+
+  static DateTime? _parseFechaTexto(String texto) {
+    final match =
+        RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$').firstMatch(texto);
+    if (match == null) return null;
+    final day = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    var year = int.parse(match.group(3)!);
+    if (year < 100) year += 2000;
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    return DateTime(year, month, day);
+  }
+
+  static ({int hour, int minute, int second})? _parseHoraTexto(String texto) {
+    final match =
+        RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$').firstMatch(texto);
+    if (match == null) return null;
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final second = int.parse(match.group(3) ?? '0');
+    if (hour > 23 || minute > 59 || second > 59) return null;
+    return (hour: hour, minute: minute, second: second);
+  }
+
+  static String _fechaTexto(int year, int month, int day) {
+    final d = day.toString().padLeft(2, '0');
+    final m = month.toString().padLeft(2, '0');
+    return '$d/$m/$year';
+  }
+
+  static String _horaTexto(int hour, int minute, int second) {
+    final h = hour.toString().padLeft(2, '0');
+    final mi = minute.toString().padLeft(2, '0');
+    final s = second.toString().padLeft(2, '0');
+    return '$h:$mi:$s';
+  }
+}

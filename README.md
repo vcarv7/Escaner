@@ -289,10 +289,10 @@ El layout es adaptativo con `LayoutBuilder`: breakpoint en 600 px y ancho máxim
 **Dev:** `flutter_test`, `mockito` + `build_runner`, `flutter_lints`,
 `flutter_launcher_icons`.
 
-> `file_picker` figura en `pubspec.yaml` pero no se usa en ninguna parte de `lib/`.
 > La exportación escribe en el directorio de documentos de la app y comparte con
 > `share_plus`, porque Android 11+ no acepta `File` sobre las URIs que devolvía
-> `FilePicker.saveFile`. Es una dependencia pendiente de eliminar.
+> `FilePicker.saveFile`. `file_picker` se usa solo para **importar**: elegir el
+> `.xlsx` y leerlo con `withData`.
 
 ## Exportación
 
@@ -311,6 +311,24 @@ entran). Columnas: `Nombre`, `Credencial`, `Área`, `Fecha de acceso`,
   `CC1`, comedor `C2` (1er dígito complejo, 2do comedor).
 - `Evento` usa el nombre visible (`Desayuno`, `Doble desayuno`): el sistema
   oficial registra el doble como evento hijo y lo muestra igual en esta lista.
+
+### Importación
+
+El FAB **Importar** (pestaña Reporte) lee un `.xlsx` con el mismo formato de la
+lista de accesos (el que exporta la app u otro operador) y lo unifica con los
+escaneos locales, sin conexión: es el caso de dos operadores en puertas
+distintas.
+
+Reglas por persona + evento + día:
+
+- No existe ese pase → entra como válido (`reserved`).
+- Existe con otro pase (otra hora u otra puerta) → queda **denegado**: el
+  duplicado de dos puertas se reporta en la tarjeta y en el contador del día.
+- Un pase idéntico (mismo evento, día, hora al segundo y puerta) → se omite:
+  reimportar una lista ya unificada no duplica ni infla denegados.
+
+Las filas importadas son escaneos normales: entran a la lista, a los filtros y
+a la exportación (que sigue llevando una sola fila por acceso válido).
 
 ## Comandos de desarrollo
 
