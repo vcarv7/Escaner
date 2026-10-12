@@ -1,4 +1,5 @@
 import 'evento.dart';
+import 'scan_record.dart';
 
 enum TipoRangoFecha { unico, predefinido, personalizado }
 
@@ -11,8 +12,8 @@ class _Sentinel {
 
 const _sentinel = _Sentinel();
 
-/// Filtro de la lista de escaneos (fecha + eventos + puertas). Listas vacías
-/// de eventos/puertas = sin filtro ("todos").
+/// Filtro de la lista de escaneos (fecha + eventos + puertas + tipo de
+/// denegado). Listas vacías = sin filtro ("todos").
 class FiltroData {
   final DateTime fecha;
   final TipoRangoFecha tipoRango;
@@ -24,6 +25,10 @@ class FiltroData {
   final List<Evento> eventos;
   final List<String> puertas;
 
+  /// Tipos de acceso denegado a listar (múltiple / cruzado). Vacía = sin
+  /// filtro por tipo.
+  final List<TipoDenegado> tiposDenegados;
+
   FiltroData({
     required this.fecha,
     this.tipoRango = TipoRangoFecha.unico,
@@ -32,6 +37,7 @@ class FiltroData {
     this.fechaFin,
     this.eventos = const [],
     this.puertas = const [],
+    this.tiposDenegados = const [],
   });
 
   // El patrón sentinel permite vaciar las listas (`copyWith(eventos: [])`) y
@@ -44,6 +50,7 @@ class FiltroData {
     Object? fechaFin = _sentinel,
     Object? eventos = _sentinel,
     Object? puertas = _sentinel,
+    Object? tiposDenegados = _sentinel,
   }) {
     return FiltroData(
       fecha: fecha ?? this.fecha,
@@ -61,6 +68,9 @@ class FiltroData {
       puertas: identical(puertas, _sentinel)
           ? this.puertas
           : puertas as List<String>,
+      tiposDenegados: identical(tiposDenegados, _sentinel)
+          ? this.tiposDenegados
+          : tiposDenegados as List<TipoDenegado>,
     );
   }
 

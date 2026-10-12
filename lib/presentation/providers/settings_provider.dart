@@ -5,6 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
 import '../../domain/entities/evento.dart';
 import '../../domain/entities/filtro_data.dart';
+import '../../domain/entities/scan_record.dart';
 
 // El modelo del filtro vive en domain; se re-exporta para no romper a los
 // consumidores que hoy lo importan desde acá.
@@ -33,6 +34,13 @@ Evento? _eventoPorNombre(String name) {
   return null;
 }
 
+TipoDenegado? _denegadoPorNombre(String name) {
+  for (final tipo in TipoDenegado.values) {
+    if (tipo.name == name) return tipo;
+  }
+  return null;
+}
+
 class SettingsProvider extends ChangeNotifier {
   /// Rutas de los audios (bajo `assets/`). Hay un test que verifica que los
   /// archivos existen: un sonido renombrado o borrado dejaba el aviso en
@@ -48,6 +56,7 @@ class SettingsProvider extends ChangeNotifier {
   static const _keyFiltroFechaFin = 'filtro_fecha_fin';
   static const _keyFiltroEventos = 'filtro_eventos';
   static const _keyFiltroPuertas = 'filtro_puertas';
+  static const _keyFiltroDenegados = 'filtro_denegados';
   // Claves viejas (un solo valor): solo se leen para migrar filtros guardados.
   static const _keyFiltroEvento = 'filtro_evento';
   static const _keyFiltroPuerta = 'filtro_puerta';
@@ -80,6 +89,8 @@ class SettingsProvider extends ChangeNotifier {
         _migrarEvento(prefs.getInt(_keyFiltroEvento));
     final puertasGuardadas = prefs.getStringList(_keyFiltroPuertas) ??
         _migrarPuerta(prefs.getString(_keyFiltroPuerta));
+    final denegadosGuardados =
+        prefs.getStringList(_keyFiltroDenegados) ?? const [];
 
     // "Única" es rodante: arranca siempre en HOY, ignorando la fecha guardada
     // (evita que la lista quede pegada al día en que se usó el filtro por
@@ -98,6 +109,10 @@ class SettingsProvider extends ChangeNotifier {
           : DateTime.fromMillisecondsSinceEpoch(fechaFinMillis),
       eventos: eventosGuardados.map(_eventoPorNombre).whereType<Evento>().toList(),
       puertas: puertasGuardadas,
+      tiposDenegados: denegadosGuardados
+          .map(_denegadoPorNombre)
+          .whereType<TipoDenegado>()
+          .toList(),
     );
 
     notifyListeners();
@@ -129,6 +144,8 @@ class SettingsProvider extends ChangeNotifier {
     }
     await prefs.setStringList(_keyFiltroEventos, filtro.eventos.map((e) => e.name).toList());
     await prefs.setStringList(_keyFiltroPuertas, filtro.puertas);
+    await prefs.setStringList(
+        _keyFiltroDenegados, filtro.tiposDenegados.map((t) => t.name).toList());
     // Claves del formato viejo: ya migradas, no dejarlas crecer.
     await prefs.remove(_keyFiltroEvento);
     await prefs.remove(_keyFiltroPuerta);

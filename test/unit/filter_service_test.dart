@@ -211,4 +211,100 @@ void main() {
       expect(ordenados.map((r) => r.id), ['B', 'A']);
     });
   });
+
+  group('FilterService - filtro por tipo de denegado', () {
+    ScanRecord conTupla(String code, List<EventoScan> eventos) => ScanRecord(
+          id: code,
+          code: code,
+          type: ScanType.solapine,
+          scannedAt: eventos.first.timestamp,
+          eventos: eventos,
+          status: eventos.last.status,
+        );
+
+    EventoScan intento(
+      Evento evento,
+      DateTime timestamp,
+      String puerta, {
+      ScanStatus status = ScanStatus.reserved,
+    }) =>
+        EventoScan(
+          evento: evento,
+          timestamp: timestamp,
+          puerta: puerta,
+          status: status,
+        );
+
+    final multiple = conTupla('M', [
+      intento(Evento.desayuno, DateTime(2026, 10, 9, 8), '121'),
+      intento(Evento.desayuno, DateTime(2026, 10, 9, 9), '121',
+          status: ScanStatus.denied),
+    ]);
+    final cruzado = conTupla('X', [
+      intento(Evento.desayuno, DateTime(2026, 10, 9, 8), '121'),
+      intento(Evento.desayuno, DateTime(2026, 10, 9, 9), '131',
+          status: ScanStatus.denied),
+    ]);
+    final valido = conTupla('V', [
+      intento(Evento.desayuno, DateTime(2026, 10, 9, 8), '121'),
+    ]);
+
+    FiltroData conTipos(List<TipoDenegado> tipos) => FiltroData(
+          fecha: DateTime(2026, 10, 9),
+          tiposDenegados: tipos,
+        );
+
+    test('sin tipos no filtra', () {
+      final result = FilterService.aplicarFiltros(
+          [multiple, cruzado, valido], conTipos(const []));
+
+      expect(result, hasLength(3));
+    });
+
+    test('múltiple trae solo la tupla múltiple', () {
+      final result = FilterService.aplicarFiltros(
+          [multiple, cruzado, valido], conTipos([TipoDenegado.multiple]));
+
+      expect(result.map((r) => r.code), ['M']);
+    });
+
+    test('cruzado trae solo la tupla cruzada', () {
+      final result = FilterService.aplicarFiltros(
+          [multiple, cruzado, valido], conTipos([TipoDenegado.cruzado]));
+
+      expect(result.map((r) => r.code), ['X']);
+    });
+
+    test('ambos tipos suman (OR)', () {
+      final result = FilterService.aplicarFiltros([multiple, cruzado, valido],
+          conTipos([TipoDenegado.multiple, TipoDenegado.cruzado]));
+
+      expect(result.map((r) => r.code), ['M', 'X']);
+    });
+
+    test('una tupla de otro día no clasifica con la fecha del filtro', () {
+      final otroDia = conTupla('O', [
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8), '121'),
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 9), '121',
+            status: ScanStatus.denied),
+      ]);
+
+      final result = FilterService.aplicarFiltros(
+          [otroDia], conTipos([TipoDenegado.multiple]));
+
+      expect(result, isEmpty);
+    });
+
+    test('el evento del filtro manda sobre el tipo', () {
+      final filtroAlmuerzo = FiltroData(
+        fecha: DateTime(2026, 10, 9),
+        eventos: [Evento.almuerzo],
+        tiposDenegados: [TipoDenegado.multiple],
+      );
+
+      final result = FilterService.aplicarFiltros([multiple], filtroAlmuerzo);
+
+      expect(result, isEmpty);
+    });
+  });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:escaner_1/domain/entities/scan_record.dart';
 import 'package:escaner_1/presentation/providers/settings_provider.dart';
 
 void main() {
@@ -65,6 +66,22 @@ void main() {
       await provider2.init();
       expect(provider2.filtro.fechaInicio, DateTime(2026, 10, 1));
       expect(provider2.filtro.fechaFin, DateTime(2026, 10, 9));
+    });
+
+    test('los tipos de denegado persisten y recargan', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = SettingsProvider();
+      await provider.init();
+      await provider.setFiltro(FiltroData(
+        fecha: DateTime.now(),
+        tiposDenegados: [TipoDenegado.multiple, TipoDenegado.cruzado],
+      ));
+
+      final provider2 = SettingsProvider();
+      await provider2.init();
+      expect(provider2.filtro.tiposDenegados,
+          [TipoDenegado.multiple, TipoDenegado.cruzado]);
     });
   });
 
