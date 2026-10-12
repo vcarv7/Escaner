@@ -123,9 +123,12 @@ void main() {
               ChangeNotifierProvider(create: (_) => EventoProvider()),
               ChangeNotifierProvider(create: (_) => SettingsProvider()),
               ChangeNotifierProvider(create: (_) => PuertaProvider()),
+              ChangeNotifierProvider<AuthProvider>.value(
+                value: FakeAuthProvider(),
+              ),
             ],
             child: Scaffold(
-              appBar: HomeAppBar(onMenuPressed: () {}, showActions: false),
+              appBar: const HomeAppBar(showActions: false),
             ),
           ),
         ),
@@ -148,9 +151,12 @@ void main() {
               ChangeNotifierProvider<EventoProvider>.value(value: eventoProvider),
               ChangeNotifierProvider(create: (_) => SettingsProvider()),
               ChangeNotifierProvider<PuertaProvider>.value(value: puertaProvider),
+              ChangeNotifierProvider<AuthProvider>.value(
+                value: FakeAuthProvider(),
+              ),
             ],
             child: Scaffold(
-              appBar: HomeAppBar(onMenuPressed: () {}, showActions: false),
+              appBar: const HomeAppBar(showActions: false),
             ),
           ),
         ),
@@ -190,10 +196,12 @@ void main() {
               ChangeNotifierProvider<EventoProvider>.value(value: eventoProvider),
               ChangeNotifierProvider(create: (_) => SettingsProvider()),
               ChangeNotifierProvider<PuertaProvider>.value(value: puertaProvider),
+              ChangeNotifierProvider<AuthProvider>.value(
+                value: FakeAuthProvider(),
+              ),
             ],
             child: Scaffold(
               appBar: HomeAppBar(
-                onMenuPressed: () {},
                 showActions: false,
                 // Los dos iconos reales del escáner para reproducir el ancho
                 // disponible de verdad.
@@ -233,10 +241,12 @@ void main() {
               ChangeNotifierProvider<EventoProvider>.value(value: eventoProvider),
               ChangeNotifierProvider(create: (_) => SettingsProvider()),
               ChangeNotifierProvider<PuertaProvider>.value(value: puertaProvider),
+              ChangeNotifierProvider<AuthProvider>.value(
+                value: FakeAuthProvider(),
+              ),
             ],
             child: Scaffold(
               appBar: HomeAppBar(
-                onMenuPressed: () {},
                 showActions: false,
                 showContext: false,
               ),
@@ -264,10 +274,12 @@ void main() {
               ChangeNotifierProvider(create: (_) => EventoProvider()),
               ChangeNotifierProvider(create: (_) => SettingsProvider()),
               ChangeNotifierProvider(create: (_) => PuertaProvider()),
+              ChangeNotifierProvider<AuthProvider>.value(
+                value: FakeAuthProvider(),
+              ),
             ],
             child: Scaffold(
               appBar: HomeAppBar(
-                onMenuPressed: () {},
                 showActions: false,
                 showContext: false,
                 extraActions: const [

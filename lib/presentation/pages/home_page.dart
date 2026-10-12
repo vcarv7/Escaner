@@ -17,7 +17,6 @@ import '../widgets/home_nav_bar.dart';
 import '../widgets/dialogs/add_manual_dialog.dart';
 import '../widgets/dialogs/filtro_seccion_dialog.dart';
 import '../widgets/dialogs/puerta_selector_dialog.dart';
-import '../widgets/drawer/app_drawer.dart';
 import '../widgets/overlay/overlay_message.dart';
 import '../widgets/common/math_curve_loader.dart';
 import '../widgets/filtros/filtro_eventos_section.dart';
@@ -36,7 +35,6 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   StreamSubscription<AutoDeleteNotification>? _cleanupSubscription;
 
   @override
@@ -275,15 +273,12 @@ class _HomePageState extends State<HomePage> {
             );
 
             return Scaffold(
-              key: _scaffoldKey,
               appBar: HomeAppBar(
-                onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
                 showActions: _selectedIndex == 0,
                 showContext: _selectedIndex == 0,
                 extraActions:
                     _selectedIndex == 1 ? _accionesReporte(context) : const [],
               ),
-              drawer: const AppDrawer(),
               body: Stack(
                 children: [
                   AnimatedSwitcher(

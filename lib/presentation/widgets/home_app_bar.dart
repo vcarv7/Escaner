@@ -5,9 +5,9 @@ import '../providers/evento_provider.dart';
 import '../providers/puerta_provider.dart';
 import 'dialogs/evento_selector_dialog.dart';
 import 'dialogs/puerta_selector_dialog.dart';
+import 'session_button.dart';
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
-  final VoidCallback onMenuPressed;
   final bool showActions;
 
   /// Cuando es false (p. ej. en Ajustes) la barra muestra siempre "SIGA"
@@ -22,7 +22,6 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   const HomeAppBar({
     super.key,
-    required this.onMenuPressed,
     this.showActions = true,
     this.showContext = true,
     this.title,
@@ -45,13 +44,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         showContext && (eventoActual != null || puertaActual != null);
 
     return AppBar(
-      leading: Semantics(
-        label: 'Abrir menú lateral',
-        child: IconButton(
-          icon: const Icon(Icons.menu),
-          onPressed: onMenuPressed,
-        ),
-      ),
+      leading: const SessionButton(),
       title: mostrarContexto
           ? Row(
               children: [
