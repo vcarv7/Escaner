@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import '../../domain/entities/evento.dart';
 import '../../domain/entities/persona.dart';
 import '../../domain/entities/scan_record.dart';
 import 'excel_import_service.dart';
@@ -16,10 +17,15 @@ class ImportResumen {
   /// Pases idénticos que ya estaban (reimportación): no se tocaron.
   final int omitidos;
 
+  /// true si el merge agregó intentos o corrigió estados: el provider persiste
+  /// y la UI avisa cuando pasa (incluye el saneo sin altas nuevas).
+  final bool huboCambios;
+
   const ImportResumen({
     required this.accesosImportados,
     required this.duplicadosDenegados,
     required this.omitidos,
+    required this.huboCambios,
   });
 }
 
@@ -34,11 +40,13 @@ class ImportMergeResult {
 /// locales. Puro: no toca disco ni UI.
 ///
 /// Reglas por (persona, evento, día):
-/// - No existe → pase válido (`reserved`).
-/// - Existe con otro pase (otra hora u otra puerta) → `denied`: el duplicado
-///   de dos puertas queda reportado.
-/// - Existe un pase idéntico (mismo evento, día, hora al segundo y puerta) →
-///   se omite: es la misma fila que regresa en una lista ya unificada.
+/// - No existe la tupla → el intento entra como válido (`reserved`), salvo que
+///   la propia fila venga marcada `Denegado` en el archivo.
+/// - Existe otro intento ese día (otra hora u otra puerta) → entra `denied`.
+/// - Pase idéntico (mismo evento, día, hora al segundo y puerta) → se omite.
+/// - Al cerrar cada tupla se canoniza: el intento MÁS TEMPRANO queda válido y
+///   el resto denegados, sin importar el origen. Así se sana, al reimportar,
+///   cualquier tupla que un import viejo haya dejado torcida.
 class ImportMergeService {
   ImportMergeService._();
 
@@ -51,6 +59,7 @@ class ImportMergeService {
     var accesos = 0;
     var duplicados = 0;
     var omitidos = 0;
+    var huboCambios = false;
 
     final porCredencial = <String, List<FilaImportada>>{};
     for (final fila in filas) {
@@ -71,40 +80,43 @@ class ImportMergeService {
           (r.personaSolapine ?? '').toUpperCase() == entry.key);
       final existente = index == -1 ? null : records[index];
       final eventos = List<EventoScan>.from(existente?.eventos ?? const []);
+      final eventosAntes = List<EventoScan>.from(eventos);
 
       for (final fila in filasPersona) {
-        final mismoDia = eventos.any((e) =>
-            e.evento == fila.evento &&
-            _mismoDia(e.timestamp, fila.timestamp));
-        if (!mismoDia) {
-          eventos.add(EventoScan(
-            evento: fila.evento,
-            timestamp: fila.timestamp,
-            puerta: _puerta(fila),
-            status: ScanStatus.reserved,
-          ));
-          accesos++;
-          continue;
-        }
         final mismoPase = eventos.any((e) =>
             e.evento == fila.evento &&
             _mismoSegundo(e.timestamp, fila.timestamp) &&
             (e.puerta ?? '') == fila.puerta);
+
         if (mismoPase) {
           omitidos++;
-          continue;
+        } else {
+          final yaHabiaEseDia = eventos.any((e) =>
+              e.evento == fila.evento && _mismoDia(e.timestamp, fila.timestamp));
+          eventos.add(EventoScan(
+            evento: fila.evento,
+            timestamp: fila.timestamp,
+            puerta: _puerta(fila),
+            status: yaHabiaEseDia || fila.status == ScanStatus.denied
+                ? ScanStatus.denied
+                : ScanStatus.reserved,
+          ));
+          if (yaHabiaEseDia || fila.status == ScanStatus.denied) {
+            duplicados++;
+          } else {
+            accesos++;
+          }
         }
-        eventos.add(EventoScan(
-          evento: fila.evento,
-          timestamp: fila.timestamp,
-          puerta: _puerta(fila),
-          status: ScanStatus.denied,
-        ));
-        duplicados++;
+
+        // Aunque la fila se omita (reimportación), la tupla se canoniza: así
+        // se sanan los estados torcidos que dejaron imports viejos.
+        _normalizarDia(eventos, fila.evento, fila.timestamp);
       }
 
-      if (eventos.length == (existente?.eventos.length ?? 0)) continue;
       eventos.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      eventosAntes.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      if (_mismosEventos(eventosAntes, eventos)) continue;
+      huboCambios = true;
 
       if (existente == null) {
         final persona = resolverPersona(entry.key);
@@ -138,6 +150,7 @@ class ImportMergeService {
         accesosImportados: accesos,
         duplicadosDenegados: duplicados,
         omitidos: omitidos,
+        huboCambios: huboCambios,
       ),
     );
   }
@@ -150,6 +163,57 @@ class ImportMergeService {
       if (fila.area.isNotEmpty) return fila.area;
     }
     return null;
+  }
+
+  /// Canoniza la tupla (evento, día): el intento MÁS TEMPRANO queda válido y
+  /// el resto denegados, sin importar el origen. Un grupo de un solo intento
+  /// conserva su estado: un denegado suelto no se convierte en válido.
+  ///
+  /// Sin esto, un pase importado más temprano que el local dejaba al local
+  /// "reservado" (la tarjeta no mostraba el denegado que el resumen contaba) y
+  /// las tuplas torcidas de imports viejos no se sanaban al reimportar.
+  static void _normalizarDia(
+    List<EventoScan> eventos,
+    Evento evento,
+    DateTime dia,
+  ) {
+    final indices = <int>[
+      for (var i = 0; i < eventos.length; i++)
+        if (eventos[i].evento == evento &&
+            _mismoDia(eventos[i].timestamp, dia))
+          i,
+    ];
+    if (indices.length < 2) return;
+
+    indices
+        .sort((a, b) => eventos[a].timestamp.compareTo(eventos[b].timestamp));
+    for (var pos = 0; pos < indices.length; pos++) {
+      final i = indices[pos];
+      final esperado = pos == 0 ? ScanStatus.reserved : ScanStatus.denied;
+      if (eventos[i].status == esperado) continue;
+      final e = eventos[i];
+      eventos[i] = EventoScan(
+        evento: e.evento,
+        timestamp: e.timestamp,
+        puerta: e.puerta,
+        status: esperado,
+      );
+    }
+  }
+
+  /// true si las dos listas tienen los mismos intentos (evento, hora, puerta y
+  /// estado) en el mismo orden.
+  static bool _mismosEventos(List<EventoScan> a, List<EventoScan> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].evento != b[i].evento ||
+          a[i].timestamp != b[i].timestamp ||
+          (a[i].puerta ?? '') != (b[i].puerta ?? '') ||
+          a[i].status != b[i].status) {
+        return false;
+      }
+    }
+    return true;
   }
 
   static bool _mismoDia(DateTime a, DateTime b) =>

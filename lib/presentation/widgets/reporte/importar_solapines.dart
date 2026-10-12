@@ -66,6 +66,10 @@ Future<void> importarSolapines(BuildContext context) async {
       '${resumen.duplicadosDenegados} duplicados denegados',
     if (parse.invalidas > 0) '${parse.invalidas} filas inválidas',
   ];
+  // Reimportar no da altas, pero puede haber corregido estados torcidos.
+  if (partes.isEmpty && resumen.huboCambios) {
+    partes.add('estados actualizados');
+  }
   if (partes.isEmpty) {
     OverlayMessage.warning(context, 'Sin novedades: la lista ya estaba importada');
     return;

@@ -151,6 +151,62 @@ void main() {
       expect(result.resumen.duplicadosDenegados, 1);
     });
 
+    test(
+        'el pase importado más temprano manda: el local posterior queda denegado',
+        () {
+      final local = record(
+        'T1',
+        [intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5), puerta: '132')],
+      );
+
+      final result = ImportMergeService.merge(
+        [local],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0),
+              puerta: '131'),
+        ],
+        sinResolver,
+      );
+
+      final r = result.records.single;
+      expect(r.eventos, hasLength(2));
+      expect(r.eventos.first.timestamp, DateTime(2026, 10, 9, 8, 0));
+      expect(r.eventos.first.status, ScanStatus.reserved);
+      expect(r.eventos.last.timestamp, DateTime(2026, 10, 9, 8, 5));
+      expect(r.eventos.last.status, ScanStatus.denied);
+      expect(r.status, ScanStatus.denied);
+      expect(result.resumen.duplicadosDenegados, 1);
+      expect(result.resumen.accesosImportados, 0);
+      expect(result.resumen.huboCambios, isTrue);
+    });
+
+    test('reimportar sanea una tupla torcida (el más temprano válido)', () {
+      final torcido = record('T1', [
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 0),
+            puerta: '131', status: ScanStatus.denied),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5), puerta: '132'),
+      ]);
+
+      final result = ImportMergeService.merge(
+        [torcido],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0),
+              puerta: '131'),
+        ],
+        sinResolver,
+      );
+
+      final r = result.records.single;
+      expect(r.eventos.first.timestamp, DateTime(2026, 10, 9, 8, 0));
+      expect(r.eventos.first.status, ScanStatus.reserved);
+      expect(r.eventos.last.status, ScanStatus.denied);
+      expect(r.status, ScanStatus.denied);
+      expect(result.resumen.omitidos, 1);
+      expect(result.resumen.accesosImportados, 0);
+      expect(result.resumen.duplicadosDenegados, 0);
+      expect(result.resumen.huboCambios, isTrue);
+    });
+
     test('el pase idéntico (mismo evento, día, hora y puerta) se omite', () {
       final local = record(
         'T1',
@@ -185,6 +241,7 @@ void main() {
       expect(segunda.resumen.accesosImportados, 0);
       expect(segunda.resumen.duplicadosDenegados, 0);
       expect(segunda.resumen.omitidos, 1);
+      expect(segunda.resumen.huboCambios, isFalse);
     });
 
     test('un día distinto no es duplicado', () {

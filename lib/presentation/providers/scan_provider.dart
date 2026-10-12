@@ -166,9 +166,7 @@ class ScanProvider extends ChangeNotifier {
     final resultado =
         ImportMergeService.merge(_records, filas, resolverPersona);
     _records = resultado.records;
-    final huboCambios = resultado.resumen.accesosImportados > 0 ||
-        resultado.resumen.duplicadosDenegados > 0;
-    if (huboCambios) {
+    if (resultado.resumen.huboCambios) {
       _saveRecords();
     }
     notifyListeners();
