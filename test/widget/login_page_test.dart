@@ -46,7 +46,7 @@ class ControllableAuthProvider implements AuthProvider {
   void dispose() {}
 
   @override
-  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {

@@ -34,7 +34,7 @@ class FakeAuthProvider implements AuthProvider {
   void dispose() {}
 
   @override
-  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Widget _montar(AuthProvider auth) {

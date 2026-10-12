@@ -20,7 +20,7 @@ class _FakeApiClient implements ApiClient {
   Dio get dio => _dio;
 
   @override
-  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Adapter mínimo: responde en vez de tocar la red, y registra qué se pidió para

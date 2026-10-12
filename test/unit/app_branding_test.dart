@@ -33,7 +33,7 @@ class FakeAuthProvider implements AuthProvider {
   void dispose() {}
 
   @override
-  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Verifica el nombre de la app y los textos que ve el operador.
