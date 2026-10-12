@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/theme/app_theme.dart';
 import '../providers/settings_provider.dart';
 import '../providers/persona_provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/dialogs/logout_dialog.dart';
 import '../widgets/sync_progress_inline.dart';
+import '../widgets/settings/sync_error_visual.dart';
 import '../widgets/overlay/overlay_message.dart';
 import 'login_page.dart';
 
@@ -88,34 +88,9 @@ class SettingsPage extends StatelessWidget {
     // La sincronización es la ÚNICA operación que exige sesión: es la única que
     // habla con el servidor. El escaneo es local y sigue funcionando sin token.
     final haySesion = context.watch<AuthProvider>().isAuthenticated;
-    Color? errorColor;
-    IconData? errorIcon;
-
-    if (personaProvider.error != null) {
-      final errorMsg = personaProvider.error!.toLowerCase();
-      if (errorMsg.contains('tiempo') || errorMsg.contains('timeout')) {
-        errorColor = AppTheme.warning;
-        errorIcon = Icons.access_time;
-      } else if (errorMsg.contains('conexión') ||
-          errorMsg.contains('sin conexión') ||
-          errorMsg.contains('red')) {
-        errorColor = colorScheme.error;
-        errorIcon = Icons.wifi_off;
-      } else if (errorMsg.contains('servidor') || errorMsg.contains('500')) {
-        errorColor = colorScheme.error;
-        errorIcon = Icons.error_outline;
-      } else if (errorMsg.contains('no autorizado') ||
-          errorMsg.contains('sesión expirada')) {
-        errorColor = AppTheme.warning;
-        errorIcon = Icons.lock_outline;
-      } else if (errorMsg.contains('acceso denegado')) {
-        errorColor = colorScheme.error;
-        errorIcon = Icons.block;
-      } else {
-        errorColor = colorScheme.error;
-        errorIcon = Icons.error_outline;
-      }
-    }
+    final errorVisual = personaProvider.error == null
+        ? null
+        : syncErrorVisual(personaProvider.error!, colorScheme);
 
     return _buildCard(
       colorScheme,
@@ -183,16 +158,16 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
           ],
-          if (personaProvider.error != null) ...[
+          if (errorVisual != null) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(errorIcon, size: 16, color: errorColor),
+                Icon(errorVisual.icon, size: 16, color: errorVisual.color),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     personaProvider.error!,
-                    style: TextStyle(fontSize: 13, color: errorColor),
+                    style: TextStyle(fontSize: 13, color: errorVisual.color),
                   ),
                 ),
               ],
