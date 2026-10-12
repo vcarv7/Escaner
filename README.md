@@ -212,7 +212,8 @@ en el selector.
   esta semana, este mes) o rango personalizado; más filtro por evento y por
   puerta. Orden ascendente o descendente.
 - **Tema claro/oscuro** y **feedback** (ninguno, sonido, vibración) persistidos en
-  `shared_preferences`. El escaneo registrado usa `assets/sounds/scan_sound.mp3`;
+  `shared_preferences`. El escaneo registrado usa `assets/sounds/scan_sound.mp3`
+  y **por defecto suena** (el operador no tiene que configurar nada);
   los avisos fuertes (acceso denegado o usuario inactivo) suenan con
   `assets/sounds/error_sound.mp3` y vibración doble, siempre (sin depender del ajuste).
 - Todos los ajustes (tema, feedback, filtros, orden) sobreviven al reinicio.

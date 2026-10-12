@@ -34,6 +34,12 @@ Evento? _eventoPorNombre(String name) {
 }
 
 class SettingsProvider extends ChangeNotifier {
+  /// Rutas de los audios (bajo `assets/`). Hay un test que verifica que los
+  /// archivos existen: un sonido renombrado o borrado dejaba el aviso en
+  /// silencio (solo el beep del sistema) hasta descubrirlo en el comedor.
+  static const String scanSoundAsset = 'sounds/scan_sound.mp3';
+  static const String errorSoundAsset = 'sounds/error_sound.mp3';
+
   static const _keyScanFeedback = 'scan_feedback';
   static const _keyFiltroTipoRango = 'filtro_tipo_rango';
   static const _keyFiltroPredefinido = 'filtro_predefinido';
@@ -46,7 +52,9 @@ class SettingsProvider extends ChangeNotifier {
   static const _keyFiltroEvento = 'filtro_evento';
   static const _keyFiltroPuerta = 'filtro_puerta';
 
-  ScanFeedback _scanFeedback = ScanFeedback.none;
+  // Por defecto suena: el escaneo exitoso se confirma sin que el operador
+  // tenga que configurar nada.
+  ScanFeedback _scanFeedback = ScanFeedback.sound;
   FiltroData _filtro = FiltroData(fecha: DateTime.now());
   // Se crea recién cuando hace falta (feedback = sonido): así los tests que
   // solo tocan estado no llaman al canal de plataforma de audioplayers.
@@ -57,7 +65,8 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    final feedbackIndex = prefs.getInt(_keyScanFeedback) ?? 0;
+    final feedbackIndex =
+        prefs.getInt(_keyScanFeedback) ?? ScanFeedback.sound.index;
     _scanFeedback = ScanFeedback.values[feedbackIndex.clamp(0, 2)];
 
     // Cargar filtro guardado
@@ -130,7 +139,7 @@ class SettingsProvider extends ChangeNotifier {
     switch (_scanFeedback) {
       case ScanFeedback.sound:
         final player = _audioPlayer ??= AudioPlayer();
-        await player.play(AssetSource('sounds/scan_sound.mp3'));
+        await player.play(AssetSource(scanSoundAsset));
         break;
       case ScanFeedback.vibration:
         final hasVibrator = await Vibration.hasVibrator();
@@ -149,7 +158,7 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> playErrorFeedback() async {
     try {
       final player = _audioPlayer ??= AudioPlayer();
-      await player.play(AssetSource('sounds/error_sound.mp3'));
+      await player.play(AssetSource(errorSoundAsset));
     } catch (_) {
       // Tests o fallo del audio propio: queda el beep del sistema como red.
       try {

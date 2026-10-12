@@ -67,4 +67,26 @@ void main() {
       expect(provider2.filtro.fechaFin, DateTime(2026, 10, 9));
     });
   });
+
+  group('SettingsProvider - feedback del escaneo', () {
+    test('sin preferencia guardada el escaneo suena por defecto', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = SettingsProvider();
+      await provider.init();
+
+      expect(provider.scanFeedback, ScanFeedback.sound);
+    });
+
+    test('un "ninguno" guardado por el operador se respeta', () async {
+      SharedPreferences.setMockInitialValues({
+        'scan_feedback': ScanFeedback.none.index,
+      });
+
+      final provider = SettingsProvider();
+      await provider.init();
+
+      expect(provider.scanFeedback, ScanFeedback.none);
+    });
+  });
 }
