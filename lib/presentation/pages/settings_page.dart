@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../widgets/dialogs/logout_dialog.dart';
 import '../widgets/sync_progress_inline.dart';
 import '../widgets/overlay/overlay_message.dart';
+import 'login_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -311,6 +312,31 @@ class SettingsPage extends StatelessWidget {
     AuthProvider auth,
     ColorScheme colorScheme,
   ) {
+    // Sin sesión no hay nada que cerrar: el botón invita a iniciarla, igual
+    // que el botón de sesión del AppBar.
+    if (!auth.isAuthenticated) {
+      return _buildCard(
+        colorScheme,
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const ValueKey('settings_login_button'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const LoginPage()),
+            ),
+            icon: const Icon(Icons.login_rounded),
+            label: const Text('Iniciar sesión'),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return _buildCard(
       colorScheme,
       Column(
