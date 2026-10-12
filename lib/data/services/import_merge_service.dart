@@ -21,11 +21,21 @@ class ImportResumen {
   /// y la UI avisa cuando pasa (incluye el saneo sin altas nuevas).
   final bool huboCambios;
 
+  /// Tuplas (persona, evento, día) que tocó el archivo y quedaron con acceso
+  /// múltiple (misma puerta 2+). Una tupla con ambos tipos suma acá y en
+  /// [cruzados].
+  final int multiples;
+
+  /// Tuplas tocadas que quedaron cruzadas (2+ puertas distintas).
+  final int cruzados;
+
   const ImportResumen({
     required this.accesosImportados,
     required this.duplicadosDenegados,
     required this.omitidos,
     required this.huboCambios,
+    required this.multiples,
+    required this.cruzados,
   });
 }
 
@@ -60,6 +70,8 @@ class ImportMergeService {
     var duplicados = 0;
     var omitidos = 0;
     var huboCambios = false;
+    var multiples = 0;
+    var cruzados = 0;
 
     final porCredencial = <String, List<FilaImportada>>{};
     for (final fila in filas) {
@@ -118,10 +130,11 @@ class ImportMergeService {
       if (_mismosEventos(eventosAntes, eventos)) continue;
       huboCambios = true;
 
+      final ScanRecord actualizado;
       if (existente == null) {
         final persona = resolverPersona(entry.key);
         final primera = filasPersona.first;
-        records.add(ScanRecord(
+        actualizado = ScanRecord(
           id: const Uuid().v4(),
           code: entry.key,
           type: ScanType.solapine,
@@ -133,14 +146,27 @@ class ImportMergeService {
           categoriaResidente: persona?.categoriaResidente ?? 1,
           eventos: eventos,
           status: eventos.last.status,
-        ));
+        );
+        records.add(actualizado);
       } else {
         final areaActual = existente.personaArea ?? '';
-        records[index] = existente.copyWith(
+        actualizado = existente.copyWith(
           eventos: eventos,
           status: eventos.last.status,
           personaArea: areaActual.isEmpty ? _areaDe(filasPersona) : areaActual,
         );
+        records[index] = actualizado;
+      }
+
+      // Resumen por tipo: las tuplas que tocó el archivo y quedaron
+      // denegadas, contadas por tipo (una tupla con ambos suma en las dos).
+      for (final (evento, dia) in _tuplasDe(filasPersona)) {
+        final referencia = actualizado.eventos.lastWhere(
+          (e) => e.evento == evento && _mismoDia(e.timestamp, dia),
+        );
+        final tipos = actualizado.tiposDenegadoEnDia(referencia);
+        if (tipos.contains(TipoDenegado.multiple)) multiples++;
+        if (tipos.contains(TipoDenegado.cruzado)) cruzados++;
       }
     }
 
@@ -151,6 +177,8 @@ class ImportMergeService {
         duplicadosDenegados: duplicados,
         omitidos: omitidos,
         huboCambios: huboCambios,
+        multiples: multiples,
+        cruzados: cruzados,
       ),
     );
   }
@@ -215,6 +243,16 @@ class ImportMergeService {
     }
     return true;
   }
+
+  /// Tuplas (evento, día) que toca una lista de filas del archivo.
+  static Set<(Evento, DateTime)> _tuplasDe(List<FilaImportada> filas) => {
+        for (final fila in filas)
+          (
+            fila.evento,
+            DateTime(
+                fila.timestamp.year, fila.timestamp.month, fila.timestamp.day),
+          ),
+      };
 
   static bool _mismoDia(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;

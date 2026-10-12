@@ -64,6 +64,10 @@ Future<void> importarSolapines(BuildContext context) async {
       '${resumen.accesosImportados} accesos importados',
     if (resumen.duplicadosDenegados > 0)
       '${resumen.duplicadosDenegados} duplicados denegados',
+    if (resumen.multiples > 0)
+      '${resumen.multiples} ${resumen.multiples == 1 ? 'múltiple' : 'múltiples'}',
+    if (resumen.cruzados > 0)
+      '${resumen.cruzados} ${resumen.cruzados == 1 ? 'cruzado' : 'cruzados'}',
     if (parse.invalidas > 0) '${parse.invalidas} filas inválidas',
   ];
   // Reimportar no da altas, pero puede haber corregido estados torcidos.
@@ -74,5 +78,9 @@ Future<void> importarSolapines(BuildContext context) async {
     OverlayMessage.warning(context, 'Sin novedades: la lista ya estaba importada');
     return;
   }
-  OverlayMessage.success(context, partes.join(' · '));
+  OverlayMessage.success(
+    context,
+    partes.join(' · '),
+    duration: const Duration(seconds: 5),
+  );
 }

@@ -28,20 +28,24 @@ class OverlayMessage {
     overlay.insert(entry);
   }
 
-  static void success(BuildContext context, String message) {
-    show(context, message, Colors.green);
+  static void success(BuildContext context, String message,
+      {Duration? duration}) {
+    show(context, message, Colors.green, duration: duration);
   }
 
-  static void warning(BuildContext context, String message) {
-    show(context, message, Colors.orange);
+  static void warning(BuildContext context, String message,
+      {Duration? duration}) {
+    show(context, message, Colors.orange, duration: duration);
   }
 
-  static void error(BuildContext context, String message) {
-    show(context, message, Colors.red);
+  static void error(BuildContext context, String message,
+      {Duration? duration}) {
+    show(context, message, Colors.red, duration: duration);
   }
 
-  static void info(BuildContext context, String message) {
-    show(context, message, Colors.blue);
+  static void info(BuildContext context, String message,
+      {Duration? duration}) {
+    show(context, message, Colors.blue, duration: duration);
   }
 }
 

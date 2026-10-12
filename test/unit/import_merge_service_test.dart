@@ -311,5 +311,59 @@ void main() {
       expect(r.categoriaResidente, 1);
       expect(r.personaSolapine, 'T9');
     });
+
+    test('el resumen cuenta tuplas múltiples y cruzadas', () {
+      final result = ImportMergeService.merge(
+        [],
+        [
+          // Múltiple: misma puerta dos veces.
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5),
+              puerta: '121'),
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 5, 0),
+              puerta: '121'),
+          // Cruzada: dos puertas distintas.
+          fila('T2', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5),
+              puerta: '121'),
+          fila('T2', Evento.desayuno, DateTime(2026, 10, 9, 8, 30, 0),
+              puerta: '131'),
+          // Válida: una sola fila.
+          fila('T3', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5),
+              puerta: '121'),
+        ],
+        sinResolver,
+      );
+
+      expect(result.resumen.multiples, 1);
+      expect(result.resumen.cruzados, 1);
+    });
+
+    test('una tupla con ambos tipos suma en los dos contadores', () {
+      final result = ImportMergeService.merge(
+        [],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5),
+              puerta: '121'),
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 5, 0),
+              puerta: '121'),
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 9, 0),
+              puerta: '131'),
+        ],
+        sinResolver,
+      );
+
+      expect(result.resumen.multiples, 1);
+      expect(result.resumen.cruzados, 1);
+    });
+
+    test('sin tuplas denegadas no hay conteo por tipo', () {
+      final result = ImportMergeService.merge(
+        [],
+        [fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5))],
+        sinResolver,
+      );
+
+      expect(result.resumen.multiples, 0);
+      expect(result.resumen.cruzados, 0);
+    });
   });
 }
