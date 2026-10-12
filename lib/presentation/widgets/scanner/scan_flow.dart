@@ -9,6 +9,7 @@ import '../../providers/scan_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../dialogs/puerta_selector_dialog.dart';
 import '../overlay/overlay_message.dart';
+import '../scan_item/scan_item_constants.dart';
 
 /// Orquesta un escaneo desde el código hasta el feedback: catálogo → evento →
 /// puerta → validación → registro → aviso. Compartido por la cámara y la
@@ -98,9 +99,12 @@ void _showScanFeedback(
     OverlayMessage.success(context, '$etiqueta - $categoria');
   } else {
     // Solo los intentos DENEGADOS: el primer pase válido no suma, así el
-    // primer denegado anuncia "1ª vez" y no "2ª".
+    // primer denegado anuncia "1ª vez" y no "2ª". El tipo sale de la tupla
+    // recién registrada: misma puerta → múltiple; otra puerta → cruzado.
     final veces = item.denegadosEnDiaDe(item.eventos.last);
+    final etiqueta =
+        ScanItemConstants.etiquetaDenegado(item.tiposDenegadoEnDia(item.eventos.last));
     context.read<SettingsProvider>().playErrorFeedback();
-    OverlayMessage.error(context, 'Acceso Denegado ($vecesª vez)');
+    OverlayMessage.error(context, '$etiqueta ($vecesª vez)');
   }
 }

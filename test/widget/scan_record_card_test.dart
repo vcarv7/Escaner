@@ -126,7 +126,7 @@ void main() {
       MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
     );
 
-    expect(find.text('Acceso Denegado ×2'), findsOneWidget);
+    expect(find.text('Acceso múltiple ×2'), findsOneWidget);
     expect(find.text('Denegado ×3'), findsNothing);
   });
 
@@ -169,7 +169,7 @@ void main() {
     );
 
     expect(find.text('Desayuno'), findsOneWidget);
-    expect(find.text('Acceso Denegado ×1'), findsOneWidget);
+    expect(find.text('Acceso múltiple ×1'), findsOneWidget);
     expect(find.text('Doble desayuno'), findsNothing);
     expect(find.text('Reservado'), findsNothing);
   });
@@ -328,5 +328,75 @@ void main() {
     );
 
     expect(find.byIcon(Icons.tag), findsOneWidget);
+  });
+
+  testWidgets('dos puertas el mismo día muestran "Acceso cruzado"',
+      (tester) async {
+    final record = ScanRecord(
+      id: '11',
+      code: 'ABC001',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 9, 8),
+      personaNombre: 'Pedro',
+      personaSolapine: '1234',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8),
+          puerta: '121',
+        ),
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8, 30),
+          puerta: '131',
+          status: ScanStatus.denied,
+        ),
+      ],
+      status: ScanStatus.denied,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+    );
+
+    expect(find.text('Acceso cruzado ×1'), findsOneWidget);
+  });
+
+  testWidgets('puerta repetida más otra puerta muestran ambos tipos',
+      (tester) async {
+    final record = ScanRecord(
+      id: '12',
+      code: 'ABC001',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 9, 8),
+      personaNombre: 'Pedro',
+      personaSolapine: '1234',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8),
+          puerta: '121',
+        ),
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8, 5),
+          puerta: '121',
+          status: ScanStatus.denied,
+        ),
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8, 9),
+          puerta: '131',
+          status: ScanStatus.denied,
+        ),
+      ],
+      status: ScanStatus.denied,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+    );
+
+    expect(find.text('Acceso múltiple y cruzado ×2'), findsOneWidget);
   });
 }

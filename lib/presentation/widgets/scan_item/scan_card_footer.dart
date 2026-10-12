@@ -23,7 +23,13 @@ class ScanCardFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    // Wrap y no Row: con el tipo combinado ("Acceso múltiple y cruzado") el
+    // badge puede no caber junto a la fecha en pantallas angostas; así baja
+    // a la línea siguiente en vez de desbordar.
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 4,
       children: [
         Text(
           // La fecha es la del escaneo de referencia (el que matchea el
@@ -31,7 +37,6 @@ class ScanCardFooter extends StatelessWidget {
           ScanItemConstants.formatDate(ref?.timestamp ?? record.ultimoEscaneo),
           style: const TextStyle(fontSize: ScanItemConstants.infoFontSize),
         ),
-        const SizedBox(width: 12),
         _buildStatusBadge(statusMostrado, ref),
       ],
     );
@@ -48,8 +53,15 @@ class ScanCardFooter extends StatelessWidget {
         (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
       ScanStatus.inactive =>
         (Colors.orange.shade100, Colors.orange.shade800, 'Usuario Inactivo'),
-      ScanStatus.denied =>
-        (Colors.red.shade100, Colors.red.shade800, 'Acceso Denegado'),
+      ScanStatus.denied => (
+          Colors.red.shade100,
+          Colors.red.shade800,
+          // El tipo sale de las puertas de la tupla (evento, día).
+          ref == null
+              ? 'Acceso Denegado'
+              : ScanItemConstants.etiquetaDenegado(
+                  record.tiposDenegadoEnDia(ref)),
+        ),
       ScanStatus.notReserved =>
         (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
     };
