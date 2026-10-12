@@ -70,8 +70,15 @@ android {
 
     applicationVariants.configureEach {
         outputs.configureEach {
-            (this as? ApkVariantOutputImpl)?.outputFileName =
+            val output = this as? ApkVariantOutputImpl ?: return@configureEach
+            // Con split por ABI hay varios outputs por variante: sin el sufijo
+            // se pisarían entre ellos con el mismo nombre.
+            val abi = output.getFilter(com.android.build.OutputFile.ABI)
+            output.outputFileName = if (abi.isNullOrEmpty()) {
                 "SIGA-${buildType.name}.apk"
+            } else {
+                "SIGA-${buildType.name}-$abi.apk"
+            }
         }
     }
 }
