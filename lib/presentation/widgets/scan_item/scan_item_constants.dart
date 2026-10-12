@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_utils.dart' as app_date;
+import '../../../domain/entities/evento.dart';
+import '../../../domain/entities/scan_record.dart';
 
 class ScanItemColors {
   static const Color solapine = AppTheme.primary;
@@ -75,5 +77,48 @@ class ScanItemConstants {
     if (solapineCount == 0) return '$tarjetaCount $tarjetaText';
     if (tarjetaCount == 0) return '$solapineCount $solapinText';
     return '$solapineCount $solapinText y $tarjetaCount $tarjetaText';
+  }
+
+  /// Etiqueta humana del estado del escaneo.
+  static String statusLabel(ScanStatus status) {
+    return switch (status) {
+      ScanStatus.reserved => 'Reservado',
+      ScanStatus.inactive => 'Usuario Inactivo',
+      ScanStatus.denied => 'Acceso Denegado',
+      ScanStatus.notReserved => 'No reservado',
+    };
+  }
+
+  /// Etiqueta de accesibilidad de la tarjeta: persona, solapín, categoría,
+  /// eventos denegados del día (con su conteo, "vez/veces") y estado. La
+  /// referencia agrega su evento solo si no está ya entre los denegados.
+  static String scanSemanticsLabel({
+    required ScanRecord record,
+    required ScanStatus statusMostrado,
+    required EventoScan? referencia,
+    required List<Evento> eventosFiltrados,
+  }) {
+    final statusText = statusLabel(statusMostrado);
+    final categoriaText =
+        record.categoriaResidente == 1 ? 'Interno' : 'Externo';
+
+    final denegados = referencia == null
+        ? const <IntentoDenegado>[]
+        : record.denegadosDelDia(referencia, filtro: eventosFiltrados);
+
+    final partes = <String>[
+      for (final denegado in denegados)
+        '${denegado.evento.displayName} denegado ${denegado.veces} '
+            '${denegado.veces == 1 ? 'vez' : 'veces'}',
+    ];
+    if (referencia != null &&
+        !denegados.any((d) => d.evento == referencia.evento)) {
+      partes.add(referencia.evento.displayName);
+    }
+
+    final eventosText = partes.isEmpty ? '' : ', ${partes.join(', ')}';
+    return '${record.personaNombre ?? statusText}, solapín '
+        '${record.personaSolapine ?? record.code}, $categoriaText'
+        '$eventosText, $statusText';
   }
 }

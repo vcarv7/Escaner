@@ -36,7 +36,12 @@ class ScanRecordCard extends StatelessWidget {
 
     final card = Semantics(
       container: true,
-      label: _buildSemanticsLabel(statusMostrado, ref),
+      label: ScanItemConstants.scanSemanticsLabel(
+        record: record,
+        statusMostrado: statusMostrado,
+        referencia: ref,
+        eventosFiltrados: eventosFiltrados,
+      ),
       child: Card(
         margin: const EdgeInsets.only(bottom: ScanItemConstants.cardMargin),
         child: Padding(
@@ -80,28 +85,6 @@ class ScanRecordCard extends StatelessWidget {
     }
 
     return card;
-  }
-
-  String _buildSemanticsLabel(ScanStatus statusMostrado, EventoScan? referencia) {
-    final statusText = _statusLabel(statusMostrado);
-    final categoriaText = record.categoriaResidente == 1 ? 'Interno' : 'Externo';
-
-    final denegados = referencia == null
-        ? const <IntentoDenegado>[]
-        : record.denegadosDelDia(referencia, filtro: eventosFiltrados);
-
-    final partes = <String>[
-      for (final denegado in denegados)
-        '${denegado.evento.displayName} denegado ${denegado.veces} '
-            '${denegado.veces == 1 ? 'vez' : 'veces'}',
-    ];
-    if (referencia != null &&
-        !denegados.any((d) => d.evento == referencia.evento)) {
-      partes.add(referencia.evento.displayName);
-    }
-
-    final eventosText = partes.isEmpty ? '' : ', ${partes.join(', ')}';
-    return '${record.personaNombre ?? statusText}, solapín ${record.personaSolapine ?? record.code}, $categoriaText$eventosText, $statusText';
   }
 
   Widget _buildNombre(ScanStatus statusMostrado) {
@@ -328,15 +311,6 @@ class ScanRecordCard extends StatelessWidget {
       if (denegado.evento == ref.evento) return denegado.veces;
     }
     return 0;
-  }
-
-  String _statusLabel(ScanStatus statusMostrado) {
-    return switch (statusMostrado) {
-      ScanStatus.reserved => 'Reservado',
-      ScanStatus.inactive => 'Usuario Inactivo',
-      ScanStatus.denied => 'Acceso Denegado',
-      ScanStatus.notReserved => 'No reservado',
-    };
   }
 
   Widget _buildBadge(bool isSolapine) {

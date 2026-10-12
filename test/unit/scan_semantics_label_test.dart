@@ -1,0 +1,139 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:escaner_1/domain/entities/evento.dart';
+import 'package:escaner_1/domain/entities/scan_record.dart';
+import 'package:escaner_1/presentation/widgets/scan_item/scan_item_constants.dart';
+
+void main() {
+  ScanRecord record({
+    List<EventoScan> eventos = const [],
+    String? personaNombre,
+    String? personaSolapine,
+    int categoriaResidente = 0,
+    String code = 'ABC123',
+  }) =>
+      ScanRecord(
+        id: 'id-1',
+        code: code,
+        type: ScanType.solapine,
+        scannedAt: DateTime(2026, 10, 9, 8),
+        eventos: eventos,
+        status: ScanStatus.reserved,
+        personaNombre: personaNombre,
+        personaSolapine: personaSolapine,
+        categoriaResidente: categoriaResidente,
+      );
+
+  EventoScan intento(
+    Evento evento,
+    DateTime timestamp, {
+    ScanStatus status = ScanStatus.reserved,
+  }) =>
+      EventoScan(evento: evento, timestamp: timestamp, status: status);
+
+  group('ScanItemConstants.scanSemanticsLabel', () {
+    test('arma nombre, solapín, categoría y estado', () {
+      final r = record(
+        personaNombre: 'Victor Cardoso',
+        personaSolapine: '001',
+        categoriaResidente: 1,
+      );
+
+      expect(
+        ScanItemConstants.scanSemanticsLabel(
+          record: r,
+          statusMostrado: ScanStatus.reserved,
+          referencia: null,
+          eventosFiltrados: const [],
+        ),
+        'Victor Cardoso, solapín 001, Interno, Reservado',
+      );
+    });
+
+    test('sin nombre usa el estado como nombre y el código de solapín', () {
+      final r = record();
+
+      expect(
+        ScanItemConstants.scanSemanticsLabel(
+          record: r,
+          statusMostrado: ScanStatus.inactive,
+          referencia: null,
+          eventosFiltrados: const [],
+        ),
+        'Usuario Inactivo, solapín ABC123, Externo, Usuario Inactivo',
+      );
+    });
+
+    test('los denegados del día van con su conteo en plural', () {
+      final r = record(
+        personaNombre: 'Ana',
+        personaSolapine: '002',
+        eventos: [
+          intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+          intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
+              status: ScanStatus.denied),
+          intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 9),
+              status: ScanStatus.denied),
+        ],
+      );
+
+      final label = ScanItemConstants.scanSemanticsLabel(
+        record: r,
+        statusMostrado: ScanStatus.denied,
+        referencia: r.eventos.last,
+        eventosFiltrados: const [],
+      );
+
+      expect(label, contains('Desayuno denegado 2 veces'));
+    });
+
+    test('un solo denegado va en singular', () {
+      final r = record(
+        personaNombre: 'Ana',
+        eventos: [
+          intento(Evento.almuerzo, DateTime(2026, 10, 9, 12)),
+          intento(Evento.almuerzo, DateTime(2026, 10, 9, 12, 5),
+              status: ScanStatus.denied),
+        ],
+      );
+
+      final label = ScanItemConstants.scanSemanticsLabel(
+        record: r,
+        statusMostrado: ScanStatus.denied,
+        referencia: r.eventos.last,
+        eventosFiltrados: const [],
+      );
+
+      expect(label, contains('Almuerzo denegado 1 vez'));
+    });
+
+    test('la referencia válida agrega su evento si no está denegado', () {
+      final r = record(
+        personaNombre: 'Ana',
+        eventos: [
+          intento(Evento.comida, DateTime(2026, 10, 9, 13)),
+        ],
+      );
+
+      final label = ScanItemConstants.scanSemanticsLabel(
+        record: r,
+        statusMostrado: ScanStatus.reserved,
+        referencia: r.eventos.last,
+        eventosFiltrados: const [],
+      );
+
+      expect(label, contains(', Comida, Reservado'));
+    });
+  });
+
+  group('ScanItemConstants.statusLabel', () {
+    test('etiqueta cada estado', () {
+      expect(ScanItemConstants.statusLabel(ScanStatus.reserved), 'Reservado');
+      expect(
+          ScanItemConstants.statusLabel(ScanStatus.denied), 'Acceso Denegado');
+      expect(ScanItemConstants.statusLabel(ScanStatus.inactive),
+          'Usuario Inactivo');
+      expect(ScanItemConstants.statusLabel(ScanStatus.notReserved),
+          'No reservado');
+    });
+  });
+}
