@@ -149,6 +149,8 @@ reintentar algo que no puede corregir.
   un sync interrumpido.
 - Guarda el resultado en caché local junto con los metadatos de última
   sincronización, para que la app abra con datos sin red.
+- Cada persona guarda también su área (`nombreEstructura` del listado), que usa
+  la exportación de la lista de accesos.
 - Descarta personas que llegan sin código válido (queda el conteo, que se muestra
   como informativo).
 
@@ -292,12 +294,21 @@ El layout es adaptativo con `LayoutBuilder`: breakpoint en 600 px y ancho máxim
 
 ## Exportación
 
-Desde el menú lateral, **Exportar** genera un `.xlsx` con los registros que pasan
-el filtro activo, respetando el orden configurado. Se escribe en el directorio de
-documentos de la app como `solapines_<fecha>.xlsx` y se abre el selector de
-compartir del sistema.
+Desde el menú lateral, **Exportar** genera un `.xlsx` con los escaneos concedidos
+que pasan el filtro activo. Se escribe en el directorio de documentos de la app
+como `dd-MM-yyyy-lista_de_accesos.xlsx` y se abre el selector de compartir del
+sistema.
 
-Columnas: `#`, `nombre_y_apellidos`, `solapin`, `evento`, `tipo`, `fecha`.
+El formato replica la **Lista de accesos** del Sistema Integrado de Alimentación:
+una fila por acceso, ordenadas por hora descendente (los intentos denegados no
+entran). Columnas: `Nombre`, `Credencial`, `Área`, `Fecha de acceso`,
+`Hora de acceso`, `Evento`, `Complejo`, `Comedor`, `Puerta`.
+
+- `Área` sale de `nombreEstructura` de la persona, que ya viene en el sync.
+- `Complejo` y `Comedor` se derivan del número de puerta: `121` → complejo
+  `CC1`, comedor `C2` (1er dígito complejo, 2do comedor).
+- `Evento` es el nombre base (`Desayuno`): el doble no se distingue en esta
+  lista, igual que el reporte oficial.
 
 ## Comandos de desarrollo
 

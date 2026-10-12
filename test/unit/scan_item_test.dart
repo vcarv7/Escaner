@@ -36,6 +36,7 @@ void main() {
           personaId: '1',
           personaSolapine: '001',
           personaNombre: 'Juan Perez',
+          personaArea: 'Facultad de Tecnologías',
           categoriaResidente: 2,
           eventos: eventos,
           status: ScanStatus.denied,
@@ -48,6 +49,7 @@ void main() {
         expect(record.personaId, equals('1'));
         expect(record.personaSolapine, equals('001'));
         expect(record.personaNombre, equals('Juan Perez'));
+        expect(record.personaArea, equals('Facultad de Tecnologías'));
         expect(record.categoriaResidente, equals(2));
         expect(record.eventos, equals(eventos));
         expect(record.status, equals(ScanStatus.denied));
@@ -117,6 +119,7 @@ void main() {
           personaId: '1',
           personaSolapine: '001',
           personaNombre: 'Juan Perez',
+          personaArea: 'Facultad de Tecnologías',
           categoriaResidente: 2,
           eventos: [EventoScan(evento: Evento.almuerzo, timestamp: now, puerta: '111')],
           status: ScanStatus.reserved,
@@ -132,6 +135,7 @@ void main() {
         expect(deserialized.personaId, equals(record.personaId));
         expect(deserialized.personaSolapine, equals(record.personaSolapine));
         expect(deserialized.personaNombre, equals(record.personaNombre));
+        expect(deserialized.personaArea, equals(record.personaArea));
         expect(deserialized.categoriaResidente, equals(record.categoriaResidente));
         expect(deserialized.eventos.length, equals(record.eventos.length));
         expect(deserialized.eventos.first.evento, equals(record.eventos.first.evento));

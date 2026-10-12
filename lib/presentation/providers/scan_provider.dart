@@ -148,6 +148,7 @@ class ScanProvider extends ChangeNotifier {
       personaId: persona.idPersona,
       personaSolapine: persona.solapin,
       personaNombre: persona.nombreCompleto,
+      personaArea: persona.area,
       categoriaResidente: persona.categoriaResidente,
       eventos: [EventoScan(evento: evento, timestamp: now, puerta: puerta, status: ScanStatus.reserved)],
       status: ScanStatus.reserved,

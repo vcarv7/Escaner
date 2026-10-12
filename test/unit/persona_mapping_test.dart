@@ -65,5 +65,21 @@ void main() {
       expect(vacia.idPersona, isEmpty);
       expect(vacia.nombreCompleto, isEmpty);
     });
+
+    test('mapea el área desde nombreEstructura del listado', () {
+      final persona = PersonaApiDatasource.mapToPersona({
+        'id': '1',
+        'nombreCompleto': 'X',
+        'nombreEstructura': 'Dirección de Gestión Tecnológica',
+      });
+
+      expect(persona.area, 'Dirección de Gestión Tecnológica');
+    });
+
+    test('sin nombreEstructura el área queda vacía', () {
+      final persona = PersonaApiDatasource.mapToPersona({'id': '1'});
+
+      expect(persona.area, isEmpty);
+    });
   });
 }

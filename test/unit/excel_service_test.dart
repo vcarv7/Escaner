@@ -8,6 +8,7 @@ void main() {
     required String code,
     String? nombre,
     String? solapin,
+    String? area,
     required DateTime scannedAt,
     required List<EventoScan> eventos,
     ScanStatus status = ScanStatus.reserved,
@@ -19,28 +20,47 @@ void main() {
       scannedAt: scannedAt,
       personaNombre: nombre,
       personaSolapine: solapin,
+      personaArea: area,
       eventos: eventos,
       status: status,
     );
   }
 
+  group('ExcelService.headers', () {
+    test('usa los encabezados del reporte oficial de lista de accesos', () {
+      expect(ExcelService.headers, [
+        'Nombre',
+        'Credencial',
+        'Área',
+        'Fecha de acceso',
+        'Hora de acceso',
+        'Evento',
+        'Complejo',
+        'Comedor',
+        'Puerta',
+      ]);
+    });
+  });
+
   group('ExcelService.buildRows', () {
-    test('una persona con dos eventos produce dos filas con sus datos', () {
+    test('una persona con dos eventos deja dos filas, la más reciente primero',
+        () {
       final r = record(
         code: 'ABC001',
         nombre: 'Juan Perez',
-        solapin: '001',
+        solapin: 'T001',
+        area: 'Facultad de Tecnologías Educativas',
         scannedAt: DateTime(2026, 10, 9, 8, 0),
         eventos: [
           EventoScan(
             evento: Evento.desayuno,
-            timestamp: DateTime(2026, 10, 9, 8, 0),
-            puerta: '111',
+            timestamp: DateTime(2026, 10, 9, 8, 0, 5),
+            puerta: '121',
           ),
           EventoScan(
             evento: Evento.almuerzo,
-            timestamp: DateTime(2026, 10, 9, 12, 30),
-            puerta: '112',
+            timestamp: DateTime(2026, 10, 9, 12, 30, 45),
+            puerta: '132',
           ),
         ],
       );
@@ -49,39 +69,61 @@ void main() {
 
       expect(rows, hasLength(2));
       expect(rows[0], [
-        '1', 'Juan Perez', '001', 'Desayuno', '111',
-        'Reservado', '09/10/26 08:00', 'solapine',
+        'Juan Perez',
+        'T001',
+        'Facultad de Tecnologías Educativas',
+        '09/10/2026',
+        '12:30:45',
+        'Almuerzo',
+        'CC1',
+        'C3',
+        '132',
       ]);
       expect(rows[1], [
-        '2', 'Juan Perez', '001', 'Almuerzo', '112',
-        'Reservado', '09/10/26 12:30', 'solapine',
+        'Juan Perez',
+        'T001',
+        'Facultad de Tecnologías Educativas',
+        '09/10/2026',
+        '08:00:05',
+        'Desayuno',
+        'CC1',
+        'C2',
+        '121',
       ]);
     });
 
-    test('los registros salen ordenados por último escaneo', () {
-      final viejo = record(
+    test('las filas salen ordenadas por hora descendente', () {
+      final temprano = record(
         code: 'A',
         solapin: 'A1',
-        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        scannedAt: DateTime(2026, 10, 9, 7, 0),
         eventos: [
-          EventoScan(evento: Evento.desayuno, timestamp: DateTime(2026, 10, 9, 8, 0)),
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 9, 7, 0),
+            puerta: '111',
+          ),
         ],
       );
-      final reciente = record(
+      final tarde = record(
         code: 'B',
         solapin: 'B1',
-        scannedAt: DateTime(2026, 10, 8, 8, 0),
+        scannedAt: DateTime(2026, 10, 9, 13, 0),
         eventos: [
-          EventoScan(evento: Evento.almuerzo, timestamp: DateTime(2026, 10, 9, 13, 0)),
+          EventoScan(
+            evento: Evento.almuerzo,
+            timestamp: DateTime(2026, 10, 9, 13, 0),
+            puerta: '112',
+          ),
         ],
       );
 
-      final rows = ExcelService.buildRows([viejo, reciente]);
+      final rows = ExcelService.buildRows([temprano, tarde]);
 
-      expect(rows.map((r) => r[2]), ['B1', 'A1']);
+      expect(rows.map((r) => r[1]), ['B1', 'A1']);
     });
 
-    test('el estado es el del evento, no el global del registro', () {
+    test('los intentos denegados no entran en la lista', () {
       final r = record(
         code: 'ABC001',
         solapin: '001',
@@ -91,11 +133,13 @@ void main() {
           EventoScan(
             evento: Evento.desayuno,
             timestamp: DateTime(2026, 10, 9, 8, 0),
+            puerta: '121',
             status: ScanStatus.reserved,
           ),
           EventoScan(
             evento: Evento.desayuno,
             timestamp: DateTime(2026, 10, 9, 9, 0),
+            puerta: '121',
             status: ScanStatus.denied,
           ),
         ],
@@ -103,11 +147,66 @@ void main() {
 
       final rows = ExcelService.buildRows([r]);
 
-      expect(rows[0][5], 'Reservado');
-      expect(rows[1][5], 'Acceso Denegado');
+      expect(rows, hasLength(1));
+      expect(rows.single[4], '08:00:00');
     });
 
-    test('registro sin eventos deja una fila sin datos de evento', () {
+    test('el evento doble sale con el nombre base, sin "Doble"', () {
+      final r = record(
+        code: 'ABC001',
+        solapin: '001',
+        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayunoDoble,
+            timestamp: DateTime(2026, 10, 9, 8, 0),
+            puerta: '121',
+          ),
+        ],
+      );
+
+      final rows = ExcelService.buildRows([r]);
+
+      expect(rows.single[5], 'Desayuno');
+    });
+
+    test('sin puerta válida complejo y comedor quedan vacíos', () {
+      final r = record(
+        code: 'ABC001',
+        solapin: '001',
+        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 9, 8, 0),
+          ),
+        ],
+      );
+
+      final rows = ExcelService.buildRows([r]);
+
+      expect(rows.single[6], isEmpty);
+      expect(rows.single[7], isEmpty);
+      expect(rows.single[8], isEmpty);
+    });
+
+    test('registro concedido sin eventos deja una fila sin datos de evento',
+        () {
+      final r = record(
+        code: 'XYZ999',
+        scannedAt: DateTime(2026, 10, 9, 8, 30, 10),
+        eventos: const [],
+      );
+
+      final rows = ExcelService.buildRows([r]);
+
+      expect(rows, hasLength(1));
+      expect(rows.single[3], '09/10/2026');
+      expect(rows.single[4], '08:30:10');
+      expect(rows.single[5], isEmpty);
+    });
+
+    test('registro viejo sin eventos y no concedido no deja fila', () {
       final r = record(
         code: 'XYZ999',
         scannedAt: DateTime(2026, 10, 9, 8, 0),
@@ -115,12 +214,7 @@ void main() {
         status: ScanStatus.inactive,
       );
 
-      final rows = ExcelService.buildRows([r]);
-
-      expect(rows, hasLength(1));
-      expect(rows[0][1], isEmpty);
-      expect(rows[0][3], isEmpty);
-      expect(rows[0][5], 'Usuario Inactivo');
+      expect(ExcelService.buildRows([r]), isEmpty);
     });
   });
 }

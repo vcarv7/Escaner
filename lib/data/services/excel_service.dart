@@ -18,19 +18,9 @@ Uint8List? _generateExcelBytesSync(List<ScanRecord> records) {
       return null;
     }
 
-    const headers = [
-      '#',
-      'nombre_y_apellidos',
-      'solapin',
-      'evento',
-      'puerta',
-      'estado',
-      'fecha_hora',
-      'tipo',
-    ];
-    for (var col = 0; col < headers.length; col++) {
+    for (var col = 0; col < ExcelService.headers.length; col++) {
       sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: 0)).value =
-          TextCellValue(headers[col]);
+          TextCellValue(ExcelService.headers[col]);
     }
 
     for (var i = 0; i < rows.length; i++) {
@@ -53,62 +43,94 @@ Uint8List? _generateExcelBytesSync(List<ScanRecord> records) {
 }
 
 class ExcelService {
-  /// Filas del export: una por `EventoScan` (una persona con desayuno y
-  /// almuerzo deja dos filas, con su puerta, estado y hora propias). Los
-  /// registros se ordenan por última actividad (igual que la lista) y los
-  /// eventos quedan en orden cronológico. Un registro sin eventos (dato
-  /// viejo/corrupto) deja una fila sin datos de evento.
-  static List<List<String>> buildRows(List<ScanRecord> records) {
-    final ordenados = List<ScanRecord>.from(records)
-      ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
+  /// Encabezados de la lista de accesos: el mismo formato que el reporte
+  /// "Lista de accesos" del Sistema Integrado de Alimentación.
+  static const List<String> headers = [
+    'Nombre',
+    'Credencial',
+    'Área',
+    'Fecha de acceso',
+    'Hora de acceso',
+    'Evento',
+    'Complejo',
+    'Comedor',
+    'Puerta',
+  ];
 
-    final rows = <List<String>>[];
-    for (final record in ordenados) {
+  /// Filas del export, en el formato de la lista de accesos oficial: una por
+  /// pase CONCEDIDO (`reserved`), ordenadas por hora descendente. Los intentos
+  /// denegados son rechazos, no accesos: no entran (el reporte oficial tampoco
+  /// tiene columna de estado).
+  ///
+  /// - `Evento` es el nombre base ("Desayuno"): el sistema oficial marca el
+  ///   doble aparte y no lo saca en esta lista.
+  /// - `Complejo`/`Comedor` se derivan del número de puerta (1er dígito
+  ///   complejo, 2do comedor): puerta 121 → CC1, C2.
+  /// - Un registro viejo sin eventos (dato corrupto) deja una fila con la
+  ///   fecha/hora del escaneo y sin datos de evento, solo si quedó concedido.
+  static List<List<String>> buildRows(List<ScanRecord> records) {
+    final filas = <(DateTime, List<String>)>[];
+
+    for (final record in records) {
       final nombre = record.personaNombre ?? '';
-      final solapin = record.personaSolapine ?? '';
-      final tipo = record.type == ScanType.solapine ? 'solapine' : 'tarjeta';
+      final credencial = record.personaSolapine ?? '';
+      final area = record.personaArea ?? '';
 
       if (record.eventos.isEmpty) {
-        rows.add([
-          '',
-          nombre,
-          solapin,
-          '',
-          '',
-          _estadoLabel(record.status),
-          DateUtils.formatDate(record.scannedAt.toLocal()),
-          tipo,
-        ]);
+        if (record.status != ScanStatus.reserved) continue;
+        final local = record.scannedAt.toLocal();
+        filas.add((
+          local,
+          [
+            nombre,
+            credencial,
+            area,
+            DateUtils.formatDateOnly(local),
+            DateUtils.formatTimeOnly(local),
+            '',
+            '',
+            '',
+            '',
+          ],
+        ));
         continue;
       }
 
       for (final eventoScan in record.eventos) {
-        rows.add([
-          '',
-          nombre,
-          solapin,
-          eventoScan.evento.displayName,
-          eventoScan.puerta ?? '',
-          _estadoLabel(eventoScan.status),
-          DateUtils.formatDate(eventoScan.timestamp.toLocal()),
-          tipo,
-        ]);
+        if (eventoScan.status != ScanStatus.reserved) continue;
+        final local = eventoScan.timestamp.toLocal();
+        final puerta = eventoScan.puerta ?? '';
+        final (complejo, comedor) = _complejoYComedor(puerta);
+        filas.add((
+          local,
+          [
+            nombre,
+            credencial,
+            area,
+            DateUtils.formatDateOnly(local),
+            DateUtils.formatTimeOnly(local),
+            eventoScan.evento.nombre,
+            complejo,
+            comedor,
+            puerta,
+          ],
+        ));
       }
     }
 
-    // El número de fila es presentación, no dato: se asigna al final.
-    for (var i = 0; i < rows.length; i++) {
-      rows[i][0] = '${i + 1}';
-    }
-    return rows;
+    filas.sort((a, b) => b.$1.compareTo(a.$1));
+    return [for (final fila in filas) fila.$2];
   }
 
-  static String _estadoLabel(ScanStatus status) => switch (status) {
-        ScanStatus.reserved => 'Reservado',
-        ScanStatus.inactive => 'Usuario Inactivo',
-        ScanStatus.denied => 'Acceso Denegado',
-        ScanStatus.notReserved => 'No reservado',
-      };
+  /// Complejo y comedor codificados en el número de puerta: '121' → 'CC1' y
+  /// 'C2'. Sin número válido (dato viejo) ambas celdas quedan vacías.
+  static (String, String) _complejoYComedor(String puerta) {
+    if (puerta.length < 2) return ('', '');
+    final complejo = int.tryParse(puerta[0]);
+    final comedor = int.tryParse(puerta[1]);
+    if (complejo == null || comedor == null) return ('', '');
+    return ('CC$complejo', 'C$comedor');
+  }
 
   static Future<Uint8List?> generateExcelBytes(List<ScanRecord> records) async {
     return compute(_generateExcelBytesSync, records);

@@ -9,7 +9,8 @@ import '../../providers/scan_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../overlay/overlay_message.dart';
 
-/// Exporta a Excel los escaneos del filtro activo y los comparte.
+/// Exporta a Excel la lista de accesos (los escaneos concedidos del filtro
+/// activo) y la comparte.
 ///
 /// Antes vivía en el drawer; ahora es la acción del FAB de la página Reporte.
 Future<void> exportarSolapines(BuildContext context) async {
@@ -41,14 +42,14 @@ Future<void> exportarSolapines(BuildContext context) async {
   // y luego compartir con share_plus (Android 11+ no acepta File sobre
   // URIs devueltas por FilePicker.saveFile).
   final dir = await getApplicationDocumentsDirectory();
-  final fileName = 'solapines_${app_date.DateUtils.getDateFileName()}.xlsx';
+  final fileName = '${app_date.DateUtils.getListaAccesosFileName()}.xlsx';
   final filePath = '${dir.path}/$fileName';
 
   final success = await ExcelService.saveExcel(bytes, filePath);
 
   if (!context.mounted) return;
   if (success) {
-    await Share.shareXFiles([XFile(filePath)], text: 'Solapines exportados');
+    await Share.shareXFiles([XFile(filePath)], text: 'Lista de accesos exportada');
   } else {
     OverlayMessage.error(context, 'Error al guardar');
   }

@@ -234,6 +234,9 @@ class PersonaApiDatasource {
     final codigoSolapin = json['codigoSolapin']?.toString() ?? '';
     final solapin = json['solapin']?.toString() ?? '';
     final nombreCompleto = json['nombreCompleto']?.toString() ?? '';
+    // Área de la persona: el listado la entrega como `nombreEstructura`
+    // (nombre de su estructura organizativa); vacía si no tiene estructura.
+    final area = json['nombreEstructura']?.toString() ?? '';
     final categoriaResidente = json['categoriaResidente'] as int? ?? 1;
 
     return Persona(
@@ -241,6 +244,7 @@ class PersonaApiDatasource {
       codigoSolapin: codigoSolapin,
       solapin: solapin,
       nombreCompleto: nombreCompleto,
+      area: area,
       categoriaResidente: categoriaResidente,
     );
   }

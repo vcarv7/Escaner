@@ -22,7 +22,7 @@ void main() {
     );
     when(mockRepository.getAllPersonas()).thenAnswer((_) async => const [
           Persona(idPersona: '1', codigoSolapin: 'ABC001', solapin: '001',
-              nombreCompleto: 'Juan Perez'),
+              nombreCompleto: 'Juan Perez', area: 'Dirección de Prueba'),
         ]);
     when(mockRepository.hasCache()).thenAnswer((_) async => true);
     when(mockCacheService.loadMeta()).thenAnswer((_) async => null);
@@ -54,6 +54,7 @@ void main() {
       expect(record, isNotNull);
       expect(record!.status, ScanStatus.reserved);
       expect(record.personaNombre, 'Juan Perez');
+      expect(record.personaArea, 'Dirección de Prueba');
       expect(record.eventos.single.evento, Evento.desayuno);
       expect(record.eventos.single.status, ScanStatus.reserved);
     });
