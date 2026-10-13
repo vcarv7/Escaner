@@ -369,12 +369,12 @@ la versión de `pubspec.yaml`, y que los textos al operador no dicen "catálogo"
 La versión se declara en `pubspec.yaml` con formato `x.y.z+build`:
 
 ```yaml
-version: 0.8.7+1
+version: 0.9.0+2
 ```
 
 - El sufijo `+N` es el `versionCode` que exige Play Store. **Debe incrementarse en
   cada release**, si no el upload es rechazado.
-- `AppConstants.appVersion` (`0.8.7`) **debe coincidir con el nombre de la versión
+- `AppConstants.appVersion` (`0.9.0`) **debe coincidir con el nombre de la versión
   en `pubspec.yaml`**. El manifest y Gradle no pueden usar constantes Dart, así que
   el valor está duplicado a propósito y `app_branding_test.dart` verifica que no se
   desincronice.
