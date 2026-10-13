@@ -11,8 +11,13 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showActions;
 
   /// Cuando es false (p. ej. en Ajustes) la barra muestra siempre "SIGA"
-  /// centrado: el contexto de evento/puerta solo aplica al escaneo.
+  /// (sin el contexto de evento/puerta, que solo aplica al escaneo).
   final bool showContext;
+
+  /// Cuando es true, el leading es el botón de sesión (login / inicial del
+  /// operador). Solo el escáner lo lleva: en Reporte y Ajustes la barra es
+  /// marca pura con "SIGA" pegado a la izquierda.
+  final bool showSessionButton;
 
   /// Título alternativo cuando no hay contexto (Reporte muestra "Reporte").
   final String? title;
@@ -24,6 +29,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     this.showActions = true,
     this.showContext = true,
+    this.showSessionButton = true,
     this.title,
     this.extraActions = const [],
   });
@@ -44,7 +50,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         showContext && (eventoActual != null || puertaActual != null);
 
     return AppBar(
-      leading: const SessionButton(),
+      leading: showSessionButton ? const SessionButton() : null,
       title: mostrarContexto
           ? Row(
               children: [
@@ -83,7 +89,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
               ],
             )
           : Text(title ?? 'SIGA'),
-      centerTitle: !mostrarContexto,
+      centerTitle: showSessionButton && !mostrarContexto,
       actions: [
         if (showActions) ...[
           Semantics(

@@ -10,6 +10,7 @@ import 'package:escaner_1/presentation/providers/auth_provider.dart';
 import 'package:escaner_1/presentation/widgets/scanner/scanner_widget.dart';
 import 'package:escaner_1/presentation/widgets/home_app_bar.dart';
 import 'package:escaner_1/presentation/widgets/home_nav_bar.dart';
+import 'package:escaner_1/presentation/widgets/session_button.dart';
 import 'package:escaner_1/presentation/providers/evento_provider.dart';
 import 'package:escaner_1/presentation/providers/puerta_provider.dart';
 import 'package:escaner_1/presentation/providers/settings_provider.dart';
@@ -137,6 +138,7 @@ void main() {
 
       expect(find.text('SIGA'), findsOneWidget);
       expect(find.text('Escáner'), findsNothing);
+      expect(find.byType(SessionButton), findsOneWidget);
     });
 
     testWidgets('con evento y puerta el AppBar los muestra y oculta SIGA',
@@ -229,7 +231,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('en Ajustes la barra muestra SIGA centrado aunque haya contexto',
+    testWidgets(
+        'en Ajustes la barra muestra SIGA a la izquierda y sin botón de sesión',
         (tester) async {
       final eventoProvider = EventoProvider()..seleccionarEvento(Evento.desayuno);
       final puertaProvider = PuertaProvider()..seleccionarPuerta('111');
@@ -249,6 +252,7 @@ void main() {
               appBar: HomeAppBar(
                 showActions: false,
                 showContext: false,
+                showSessionButton: false,
               ),
             ),
           ),
@@ -259,9 +263,10 @@ void main() {
       expect(find.text('SIGA'), findsOneWidget);
       expect(find.text('Desayuno'), findsNothing);
       expect(find.text('111'), findsNothing);
+      expect(find.byType(SessionButton), findsNothing);
       expect(
         tester.widget<AppBar>(find.byType(AppBar)).centerTitle,
-        isTrue,
+        isFalse,
       );
     });
 
