@@ -3,6 +3,7 @@ import 'package:mockito/mockito.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/domain/entities/persona.dart';
 import 'package:escaner_1/domain/entities/scan_record.dart';
+import 'package:escaner_1/data/services/excel_import_service.dart';
 import 'package:escaner_1/presentation/providers/persona_provider.dart';
 import 'package:escaner_1/presentation/providers/scan_provider.dart';
 
@@ -22,7 +23,7 @@ void main() {
     );
     when(mockRepository.getAllPersonas()).thenAnswer((_) async => const [
           Persona(idPersona: '1', codigoSolapin: 'ABC001', solapin: '001',
-              nombreCompleto: 'Juan Perez'),
+              nombreCompleto: 'Juan Perez', area: 'Dirección de Prueba'),
         ]);
     when(mockRepository.hasCache()).thenAnswer((_) async => true);
     when(mockCacheService.loadMeta()).thenAnswer((_) async => null);
@@ -46,14 +47,15 @@ void main() {
 
   group('processScan - caso C (código nuevo)', () {
     test('resuelve contra el catálogo local y queda reserved', () {
-      final isNew = scanProvider.processScan(
+      final outcome = scanProvider.processScan(
           'ABC001', Evento.desayuno, '1', personaProvider);
 
-      expect(isNew, isTrue);
+      expect(outcome, ScanOutcome.registrado);
       final record = recordDe('ABC001');
       expect(record, isNotNull);
       expect(record!.status, ScanStatus.reserved);
       expect(record.personaNombre, 'Juan Perez');
+      expect(record.personaArea, 'Dirección de Prueba');
       expect(record.eventos.single.evento, Evento.desayuno);
       expect(record.eventos.single.status, ScanStatus.reserved);
     });
@@ -67,20 +69,19 @@ void main() {
       expect(record.status, ScanStatus.reserved);
     });
 
-    test('código desconocido queda inactive', () {
-      final isNew = scanProvider.processScan(
+    test('código desconocido solo avisa: no registra nada', () {
+      final outcome = scanProvider.processScan(
           'XYZ999', Evento.almuerzo, null, personaProvider);
 
-      expect(isNew, isTrue);
-      final record = recordDe('XYZ999');
-      expect(record!.status, ScanStatus.inactive);
-      expect(record.eventos.single.status, ScanStatus.inactive);
+      expect(outcome, ScanOutcome.inactivo);
+      expect(scanProvider.records, isEmpty);
     });
 
     test('código inválido (símbolos) no registra nada', () {
-      final isNew = scanProvider.processScan('!!!!!', Evento.desayuno, null, personaProvider);
+      final outcome = scanProvider.processScan(
+          '!!!!!', Evento.desayuno, null, personaProvider);
 
-      expect(isNew, isFalse);
+      expect(outcome, ScanOutcome.invalido);
       expect(scanProvider.records, isEmpty);
     });
   });
@@ -88,14 +89,26 @@ void main() {
   group('processScan - caso A (duplicado mismo evento y día)', () {
     test('queda denied para ese evento y el registro global refleja denied', () {
       scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
-      final isNew = scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
+      final outcome = scanProvider.processScan(
+          'ABC001', Evento.desayuno, '1', personaProvider);
 
-      expect(isNew, isFalse);
+      expect(outcome, ScanOutcome.duplicado);
       final record = recordDe('ABC001')!;
       expect(record.status, ScanStatus.denied);
       expect(record.eventos.length, 2);
       expect(record.eventos.last.status, ScanStatus.denied);
       expect(record.eventos.first.status, ScanStatus.reserved);
+    });
+
+    test('un escaneo a medianoche exacta cuenta para el dedup del día', () {
+      final medianoche = DateTime(2026, 10, 9);
+      scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider,
+          timestamp: medianoche);
+      final outcome = scanProvider.processScan(
+          'ABC001', Evento.desayuno, '1', personaProvider,
+          timestamp: medianoche.add(const Duration(hours: 8)));
+
+      expect(outcome, ScanOutcome.duplicado);
     });
   });
 
@@ -103,9 +116,10 @@ void main() {
     test('otro evento el mismo día pasa y desmarca el registro', () {
       scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
       scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
-      final isNew = scanProvider.processScan('ABC001', Evento.almuerzo, '1', personaProvider);
+      final outcome = scanProvider.processScan(
+          'ABC001', Evento.almuerzo, '1', personaProvider);
 
-      expect(isNew, isTrue);
+      expect(outcome, ScanOutcome.registrado);
       final record = recordDe('ABC001')!;
       expect(record.status, ScanStatus.reserved);
       expect(record.eventos.map((e) => e.evento),
@@ -114,21 +128,24 @@ void main() {
           orderedEquals([ScanStatus.reserved, ScanStatus.denied, ScanStatus.reserved]));
     });
 
-    test('otro evento el mismo día sin persona queda inactive pero pasa', () {
-      scanProvider.processScan('XYZ999', Evento.desayuno, null, personaProvider);
-      final isNew = scanProvider.processScan('XYZ999', Evento.comida, null, personaProvider);
+    test('un desconocido no toca un registro existente', () {
+      scanProvider.processScan('ABC001', Evento.desayuno, null, personaProvider);
+      final outcome = scanProvider.processScan(
+          'XYZ999', Evento.comida, null, personaProvider);
 
-      expect(isNew, isTrue);
-      expect(recordDe('XYZ999')!.eventos.length, 2);
+      expect(outcome, ScanOutcome.inactivo);
+      expect(scanProvider.records, hasLength(1));
+      expect(recordDe('XYZ999'), isNull);
+      expect(recordDe('ABC001')!.eventos, hasLength(1));
     });
 
     test('el mismo evento al día siguiente vuelve a pasar (dedup es por día)', () {
       scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
       final manana = hoy.add(const Duration(days: 1));
-      final isNew = scanProvider.processScan(
+      final outcome = scanProvider.processScan(
           'ABC001', Evento.desayuno, '1', personaProvider, timestamp: manana);
 
-      expect(isNew, isTrue);
+      expect(outcome, ScanOutcome.registrado);
       final record = recordDe('ABC001')!;
       expect(record.status, ScanStatus.reserved);
       expect(record.eventos.map((e) => e.status),
@@ -181,6 +198,58 @@ void main() {
 
       expect(restored.status, ScanStatus.denied);
       expect(restored.eventos.single.status, ScanStatus.reserved);
+    });
+  });
+
+  group('applyImport', () {
+    test('unifica por solapín y deja el duplicado como denegado', () {
+      scanProvider.processScan('ABC001', Evento.desayuno, '132', personaProvider,
+          timestamp: DateTime(2026, 10, 9, 8, 0, 5));
+
+      final resumen = scanProvider.applyImport(
+        [
+          FilaImportada(
+            credencial: '001',
+            nombre: 'Juan Perez',
+            area: 'Facultad',
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 9, 8, 5),
+            puerta: '131',
+          ),
+        ],
+        personaProvider.findPersona,
+      );
+
+      expect(resumen.duplicadosDenegados, 1);
+      expect(scanProvider.records, hasLength(1));
+      final record = scanProvider.records.single;
+      expect(record.code, 'ABC001');
+      expect(
+        record.eventos.map((e) => e.status),
+        [ScanStatus.reserved, ScanStatus.denied],
+      );
+    });
+
+    test('una persona fuera del catálogo igual entra con los datos del archivo',
+        () {
+      final resumen = scanProvider.applyImport(
+        [
+          FilaImportada(
+            credencial: 'T9',
+            nombre: 'Ana',
+            area: '',
+            evento: Evento.almuerzo,
+            timestamp: DateTime(2026, 10, 9, 12, 0),
+            puerta: '121',
+          ),
+        ],
+        personaProvider.findPersona,
+      );
+
+      expect(resumen.accesosImportados, 1);
+      final record = scanProvider.records.single;
+      expect(record.code, 'T9');
+      expect(record.personaId, isNull);
     });
   });
 }

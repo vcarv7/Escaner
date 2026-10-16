@@ -35,7 +35,16 @@ extension LoggerExt on Logger {
 
   void logError(Uri uri, DioException err) {
     if (isLoggable(Level.SEVERE)) {
-      severe('ERROR[${err.response?.statusCode}] $uri: ${err.message}');
+      severe('ERROR[${err.type}] $uri: ${err.message}');
+      // `type` y no `response?.statusCode`: en un error de conexion no hay
+      // respuesta, asi que el status code siempre sale null. `message` tampoco
+      // ayuda: el constructor generico de Dio lo deja null y solo las factories
+      // nombradas (connectionTimeout, badResponse) lo rellenan. La causa real
+      // vive en `error`, y sin imprimirla un fallo de TLS queda indistinguible
+      // de un "null" sin informacion.
+      if (err.error != null) {
+        severe('   Causa: ${err.error}');
+      }
       if (err.response?.data != null) {
         severe('   Response: ${err.response!.data}');
       }

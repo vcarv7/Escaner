@@ -4,6 +4,17 @@ enum ScanStatus { reserved, notReserved, inactive, denied }
 
 enum ScanType { solapine, tarjeta }
 
+/// Tipos de acceso denegado que puede acumular una persona en una tupla
+/// (evento, día).
+enum TipoDenegado {
+  /// La misma puerta 2+ veces: volvió a pasar por donde ya había pasado.
+  multiple,
+
+  /// 2+ puertas distintas: cada puerta lo registró "bien" y el cruce aparece
+  /// al unificar las listas (import).
+  cruzado,
+}
+
 class EventoScan {
   final Evento evento;
   final DateTime timestamp;
@@ -41,6 +52,11 @@ class EventoScan {
   );
 }
 
+/// Evento con intentos denegados en un día: [veces] es la cantidad de intentos
+/// denegados de ese evento ese día (el primer pase válido que abrió el bloqueo
+/// no suma) y [ultimo] el último intento registrado (para puerta/hora).
+typedef IntentoDenegado = ({Evento evento, int veces, EventoScan ultimo});
+
 class ScanRecord {
   final String id;
   final String code;
@@ -49,10 +65,13 @@ class ScanRecord {
   final String? personaId;
   final String? personaSolapine;
   final String? personaNombre;
+
+  /// Área/organización de la persona al momento del escaneo (snapshot, igual
+  /// que nombre y solapín): la usa el export de la lista de accesos.
+  final String? personaArea;
   final int categoriaResidente;
   final List<EventoScan> eventos;
   final ScanStatus status;
-  final bool isDuplicate;
 
   const ScanRecord({
     required this.id,
@@ -62,11 +81,134 @@ class ScanRecord {
     this.personaId,
     this.personaSolapine,
     this.personaNombre,
+    this.personaArea,
     this.categoriaResidente = 1,
     required this.eventos,
     required this.status,
-    this.isDuplicate = false,
   });
+
+  /// Timestamp del [EventoScan] más reciente (incluye intentos denegados).
+  /// Ordena la lista —la actividad más reciente primero— y fecha la card.
+  /// Fallback a [scannedAt] para registros sin eventos (datos viejos).
+  DateTime get ultimoEscaneo {
+    if (eventos.isEmpty) return scannedAt;
+    return eventos
+        .map((e) => e.timestamp)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+  }
+
+  /// Cantidad de intentos del mismo evento en el mismo día calendario que
+  /// [intento]: "cuántas veces pasó".
+  int vecesEnDiaDe(EventoScan intento) {
+    return eventos
+        .where((e) =>
+            e.evento == intento.evento &&
+            e.timestamp.year == intento.timestamp.year &&
+            e.timestamp.month == intento.timestamp.month &&
+            e.timestamp.day == intento.timestamp.day)
+        .length;
+  }
+
+  /// Cantidad de intentos DENEGADOS del mismo evento en el mismo día que
+  /// [intento]: es el número que anuncia el banner ("Acceso Denegado, 1ª vez").
+  /// A diferencia de [vecesEnDiaDe], el primer pase válido no suma.
+  int denegadosEnDiaDe(EventoScan intento) {
+    return eventos
+        .where((e) =>
+            e.evento == intento.evento &&
+            e.status == ScanStatus.denied &&
+            e.timestamp.year == intento.timestamp.year &&
+            e.timestamp.month == intento.timestamp.month &&
+            e.timestamp.day == intento.timestamp.day)
+        .length;
+  }
+
+  /// true si el registro tiene algún intento de [evento] en el día de [dia].
+  /// Lo usa el contador del feed: solapines de HOY del evento actual.
+  bool tieneEventoEnDia(Evento evento, DateTime dia) {
+    return eventos.any((e) =>
+        e.evento == evento &&
+        e.timestamp.year == dia.year &&
+        e.timestamp.month == dia.month &&
+        e.timestamp.day == dia.day);
+  }
+
+  /// Último intento cuyo evento esté en [filtro]. Con [filtro] vacío devuelve
+  /// el último intento del registro; sin coincidencias, null.
+  EventoScan? ultimoIntentoPara(List<Evento> filtro) {
+    if (eventos.isEmpty) return null;
+    if (filtro.isEmpty) return eventos.last;
+    for (final intento in eventos.reversed) {
+      if (filtro.contains(intento.evento)) return intento;
+    }
+    return null;
+  }
+
+  /// Eventos del día de [referencia] cuyo último intento del día quedó
+  /// denegado, agrupados por evento y en orden cronológico de aparición.
+  /// [IntentoDenegado.veces] cuenta SOLO los intentos denegados: en el primer
+  /// denegado vale 1, no 2.
+  /// Con [filtro] no vacío solo se consideran esos eventos.
+  List<IntentoDenegado> denegadosDelDia(
+    EventoScan referencia, {
+    List<Evento> filtro = const [],
+  }) {
+    bool enAlcance(Evento evento) => filtro.isEmpty || filtro.contains(evento);
+
+    final delDia = eventos.where((e) =>
+        enAlcance(e.evento) &&
+        e.timestamp.year == referencia.timestamp.year &&
+        e.timestamp.month == referencia.timestamp.month &&
+        e.timestamp.day == referencia.timestamp.day);
+
+    final resultado = <IntentoDenegado>[];
+    final procesados = <Evento>{};
+    for (final intento in delDia) {
+      if (!procesados.add(intento.evento)) continue;
+      final delEvento =
+          delDia.where((e) => e.evento == intento.evento).toList();
+      if (delEvento.last.status == ScanStatus.denied) {
+        resultado.add((
+          evento: intento.evento,
+          veces: delEvento.where((e) => e.status == ScanStatus.denied).length,
+          ultimo: delEvento.last,
+        ));
+      }
+    }
+    return resultado;
+  }
+
+  /// Tipos de denegado de la tupla (evento, día) de [referencia]:
+  /// - `multiple`: alguna puerta se repite (2+ intentos en la misma puerta);
+  /// - `cruzado`: 2+ puertas distintas (con número conocido).
+  ///
+  /// Vacío con un solo intento o sin datos de puerta suficientes: un intento
+  /// suelto sin puerta no se clasifica para no inventar un cruce.
+  Set<TipoDenegado> tiposDenegadoEnDia(EventoScan referencia) {
+    final delDia = eventos
+        .where((e) =>
+            e.evento == referencia.evento &&
+            e.timestamp.year == referencia.timestamp.year &&
+            e.timestamp.month == referencia.timestamp.month &&
+            e.timestamp.day == referencia.timestamp.day)
+        .toList();
+    if (delDia.length < 2) return const {};
+
+    final porPuerta = <String, int>{};
+    for (final e in delDia) {
+      final puerta = e.puerta ?? '';
+      porPuerta[puerta] = (porPuerta[puerta] ?? 0) + 1;
+    }
+
+    final tipos = <TipoDenegado>{};
+    if (porPuerta.values.any((veces) => veces > 1)) {
+      tipos.add(TipoDenegado.multiple);
+    }
+    if (porPuerta.keys.where((p) => p.isNotEmpty).length > 1) {
+      tipos.add(TipoDenegado.cruzado);
+    }
+    return tipos;
+  }
 
   ScanRecord copyWith({
     String? id,
@@ -76,10 +218,10 @@ class ScanRecord {
     String? personaId,
     String? personaSolapine,
     String? personaNombre,
+    String? personaArea,
     int? categoriaResidente,
     List<EventoScan>? eventos,
     ScanStatus? status,
-    bool? isDuplicate,
   }) {
     return ScanRecord(
       id: id ?? this.id,
@@ -89,10 +231,10 @@ class ScanRecord {
       personaId: personaId ?? this.personaId,
       personaSolapine: personaSolapine ?? this.personaSolapine,
       personaNombre: personaNombre ?? this.personaNombre,
+      personaArea: personaArea ?? this.personaArea,
       categoriaResidente: categoriaResidente ?? this.categoriaResidente,
       eventos: eventos ?? this.eventos,
       status: status ?? this.status,
-      isDuplicate: isDuplicate ?? this.isDuplicate,
     );
   }
 
@@ -104,10 +246,10 @@ class ScanRecord {
     'personaId': personaId,
     'personaSolapine': personaSolapine,
     'personaNombre': personaNombre,
+    'personaArea': personaArea,
     'categoriaResidente': categoriaResidente,
     'eventos': eventos.map((e) => e.toJson()).toList(),
     'status': status.name,
-    'isDuplicate': isDuplicate,
   };
 
   factory ScanRecord.fromJson(Map<String, dynamic> json) => ScanRecord(
@@ -118,11 +260,16 @@ class ScanRecord {
     personaId: json['personaId'] as String?,
     personaSolapine: json['personaSolapine'] as String?,
     personaNombre: json['personaNombre'] as String?,
+    personaArea: json['personaArea'] as String?,
     categoriaResidente: json['categoriaResidente'] as int? ?? 1,
     eventos: (json['eventos'] as List<dynamic>?)
         ?.map((e) => EventoScan.fromJson(e as Map<String, dynamic>))
         .toList() ?? [],
-    status: ScanStatus.values.firstWhere((s) => s.name == json['status']),
-    isDuplicate: json['isDuplicate'] as bool? ?? false,
+    // Un status desconocido (dato viejo/futuro o corrupto) no debe botar el
+    // registro completo: se trata como reserved, igual que EventoScan.
+    status: ScanStatus.values.firstWhere(
+      (s) => s.name == json['status'],
+      orElse: () => ScanStatus.reserved,
+    ),
   );
 }

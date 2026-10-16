@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/route_observer.dart';
 import 'presentation/providers/scan_provider.dart';
 import 'presentation/providers/settings_provider.dart';
 import 'presentation/providers/evento_provider.dart';
@@ -23,17 +25,26 @@ class App extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PersonaProvider()..init()),
         ChangeNotifierProvider(create: (_) => PuertaProvider()),
       ],
-      child: Consumer<SettingsProvider>(
-        builder: (context, settings, _) {
-          return MaterialApp(
-            title: 'Escáner',
-            theme: AppTheme.getTheme(false),
-            darkTheme: AppTheme.getTheme(true),
-            themeMode: settings.isDarkTheme ? ThemeMode.dark : ThemeMode.light,
-            debugShowCheckedModeBanner: false,
-            home: const HomePage(),
+      child: MaterialApp(
+        title: 'SIGA',
+        theme: AppTheme.getTheme(),
+        debugShowCheckedModeBanner: false,
+        navigatorObservers: [routeObserver],
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          // Escalado propio (personas mayores) multiplicado por el del
+          // sistema: nunca se pisa el ajuste de accesibilidad del equipo.
+          final systemFactor = media.textScaler.scale(16) / 16;
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(
+                systemFactor * AppConstants.textScaleFactor,
+              ),
+            ),
+            child: child!,
           );
         },
+        home: const HomePage(),
       ),
     );
   }

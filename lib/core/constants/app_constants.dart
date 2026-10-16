@@ -1,18 +1,41 @@
 class AppConstants {
-  static const String appVersion = '0.8.5';
+  static const String appVersion = '0.9.0';
 
   /// Nombre de la app. Debe coincidir con `android:label` del manifest y con
   /// el título del login. Hay un test que verifica que no se desincronicen.
   static const String appName = 'SIGA';
 
+  /// Bloque de marca institucional: aparece en el login y en "Acerca de".
+  static const String universidad = 'Universidad de las Ciencias Informáticas.';
+  static const String copyright = 'XABAL. SIGA Todos los derechos reservados.';
+  static const String desarrolladoPor =
+      'Producto desarrollado por: Dirección de Informatización';
+
   /// Avisos al operador cuando no hay Personas sincronizadas. Al operador no
   /// le corresponde la palabra "catálogo": solo necesita saber qué hacer.
-  /// El escaneo queda bloqueado porque `processScan` interpretaría cualquier
-  /// solapín como "Usuario Inactivo" contra una lista vacía.
+  /// El escaneo queda bloqueado porque `processScan` marcaría cualquier
+  /// solapín como "Usuario Inactivo" contra un catálogo vacío.
   static const String sinPersonasMensaje = 'Sin Personas, sincroniza primero';
+
+  /// Avisos cuando falta la selección previa al escaneo. Cámara e ingreso
+  /// manual quedan bloqueados hasta tener evento y puerta: sin ellos
+  /// `_registrarScan` descartaría el código en vez de registrarlo.
+  static const String sinEventoMensaje = 'Selecciona un evento';
+  static const String sinPuertaMensaje = 'Selecciona una puerta';
+
+  /// Un único texto para los dos caminos que rechazan un solapín: la cámara
+  /// (ScannerWidget) y el ingreso manual (HomePage). Antes cada uno tenía su
+  /// propia redacción, lo que hacía que el mismo rechazo se anunciara de dos
+  /// formas distintas.
+  static const String solapinInvalidoMensaje = 'Solapín inválido';
 
   static const int minCodeLength = 5;
   static const int maxCodeLength = 15;
   static const int pageSize = 50;
   static const Duration scanCooldown = Duration(milliseconds: 2800);
+
+  /// Multiplicador de tamaño de texto de la app. Los operadores son personas
+  /// mayores: se aplica ENCIMA del escalado del sistema (no lo reemplaza),
+  /// así que un teléfono ya configurado con letra grande sigue escalando.
+  static const double textScaleFactor = 1.18;
 }

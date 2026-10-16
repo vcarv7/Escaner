@@ -1,23 +1,51 @@
 import 'package:flutter/material.dart';
+import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
+import 'scan_card_events.dart';
+import 'scan_card_footer.dart';
+import 'scan_card_identity.dart';
 import 'scan_item_constants.dart';
 
+/// Tarjeta de un registro escaneado: identidad, eventos del día y pie con
+/// fecha/estado. Cada sección vive en su propio widget.
 class ScanRecordCard extends StatelessWidget {
   final ScanRecord record;
+
+  /// Eventos activos en el filtro de la lista. Con la lista vacía la tarjeta
+  /// muestra el último intento global (comportamiento sin filtro).
+  final List<Evento> eventosFiltrados;
+
+  /// Escaneo de referencia ya resuelto por el filtro completo (fecha + evento
+  /// + puerta). Si es null, la tarjeta lo resuelve por su cuenta.
+  final EventoScan? referencia;
 
   const ScanRecordCard({
     super.key,
     required this.record,
+    this.eventosFiltrados = const [],
+    this.referencia,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isSolapine = record.type == ScanType.solapine;
     final screenWidth = MediaQuery.of(context).size.width;
+
+    // Referencia: el escaneo que matchea el filtro completo (fecha + evento +
+    // puerta), ya resuelto por la lista. Sin ese dato, se resuelve acá con el
+    // último intento de los eventos filtrados (o el global sin filtro).
+    final ref = referencia ??
+        record.ultimoIntentoPara(eventosFiltrados) ??
+        (record.eventos.isEmpty ? null : record.eventos.last);
+    final statusMostrado = ref?.status ?? record.status;
 
     final card = Semantics(
       container: true,
-      label: _buildSemanticsLabel(),
+      label: ScanItemConstants.scanSemanticsLabel(
+        record: record,
+        statusMostrado: statusMostrado,
+        referencia: ref,
+        eventosFiltrados: eventosFiltrados,
+      ),
       child: Card(
         margin: const EdgeInsets.only(bottom: ScanItemConstants.cardMargin),
         child: Padding(
@@ -25,28 +53,20 @@ class ScanRecordCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  _buildBadge(isSolapine),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildNombre(),
-                        const SizedBox(height: 4),
-                        _buildSolapin(),
-                        const SizedBox(height: 6),
-                        _buildCategoria(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              ScanCardIdentity(record: record, statusMostrado: statusMostrado),
               const SizedBox(height: 12),
-              _buildEventos(context),
+              ScanCardEvents(
+                record: record,
+                referencia: ref,
+                eventosFiltrados: eventosFiltrados,
+              ),
               const SizedBox(height: 8),
-              _buildBadgeRow(context),
+              ScanCardFooter(
+                record: record,
+                statusMostrado: statusMostrado,
+                ref: ref,
+                eventosFiltrados: eventosFiltrados,
+              ),
             ],
           ),
         ),
@@ -61,232 +81,5 @@ class ScanRecordCard extends StatelessWidget {
     }
 
     return card;
-  }
-
-  String _buildSemanticsLabel() {
-    final statusText = _statusLabel();
-    final categoriaText = record.categoriaResidente == 1 ? 'Interno' : 'Externo';
-    final eventosText = record.eventos.map((e) => e.evento.displayName).join(', ');
-    return '${record.personaNombre ?? statusText}, solapín ${record.personaSolapine ?? record.code}, $categoriaText, $eventosText, $statusText';
-  }
-
-  Widget _buildNombre() {
-    if (record.status == ScanStatus.reserved || record.status == ScanStatus.denied) {
-      if (record.personaNombre != null) {
-        return Text(
-          record.personaNombre!,
-          style: TextStyle(
-            fontSize: ScanItemConstants.nombreFontSize,
-            fontWeight: FontWeight.w600,
-            color: record.status == ScanStatus.denied
-                ? ScanItemColors.denied
-                : null,
-          ),
-          overflow: TextOverflow.ellipsis,
-          maxLines: 1,
-        );
-      }
-      return const SizedBox.shrink();
-    }
-
-    final label = record.status == ScanStatus.inactive
-        ? 'Usuario Inactivo'
-        : 'No Reservado';
-
-    return Text(
-      label,
-      style: TextStyle(
-        fontSize: ScanItemConstants.nombreFontSize,
-        fontWeight: FontWeight.w600,
-        color: Colors.orange.shade800,
-      ),
-      overflow: TextOverflow.ellipsis,
-      maxLines: 1,
-    );
-  }
-
-  Widget _buildSolapin() {
-    if (record.personaSolapine != null) {
-      return Text(
-        'Solapín: ${record.personaSolapine}',
-        style: TextStyle(
-          fontSize: ScanItemConstants.infoFontSize,
-          color: Colors.grey.shade700,
-        ),
-        overflow: TextOverflow.ellipsis,
-        maxLines: 1,
-      );
-    }
-    return const SizedBox.shrink();
-  }
-
-  Widget _buildCategoria() {
-    final isInterno = record.categoriaResidente == 1;
-    final color = isInterno ? Colors.blue : Colors.orange;
-    final bgColor = isInterno ? Colors.blue.shade50 : Colors.orange.shade50;
-    final label = isInterno ? 'Interno' : 'Externo';
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEventos(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: record.eventos.map((eventoScan) {
-        final esDenegado = eventoScan.status == ScanStatus.denied;
-        final color = esDenegado ? Colors.red.shade700 : Theme.of(context).colorScheme.primary;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            children: [
-              Icon(
-                esDenegado ? Icons.block : Icons.restaurant,
-                size: 16,
-                color: color,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  eventoScan.evento.displayName,
-                  style: TextStyle(
-                    fontSize: ScanItemConstants.infoFontSize,
-                    color: color,
-                    decoration: esDenegado ? TextDecoration.lineThrough : null,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
-              ),
-              if (esDenegado) ...[
-                const SizedBox(width: 6),
-                _buildDenegadoChip(),
-              ],
-              if (eventoScan.puerta != null) ...[
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.door_front_door,
-                  size: 16,
-                  color: Colors.grey.shade600,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  eventoScan.puerta!,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildDenegadoChip() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: Colors.red.shade100,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        'Denegado',
-        style: TextStyle(
-          fontSize: 11,
-          color: Colors.red.shade800,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBadgeRow(BuildContext context) {
-    return Row(
-      children: [
-        Text(
-          ScanItemConstants.formatDate(record.scannedAt),
-          style: const TextStyle(fontSize: ScanItemConstants.infoFontSize),
-        ),
-        const SizedBox(width: 12),
-        _buildStatusBadge(),
-      ],
-    );
-  }
-
-  Widget _buildStatusBadge() {
-    if (record.status == ScanStatus.notReserved ||
-        record.status == ScanStatus.inactive) {
-      return const SizedBox.shrink();
-    }
-
-    final (bgColor, textColor, text) = switch (record.status) {
-      ScanStatus.reserved => (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
-      ScanStatus.inactive => (Colors.orange.shade100, Colors.orange.shade800, 'Usuario Inactivo'),
-      ScanStatus.denied => (Colors.red.shade100, Colors.red.shade800, 'Acceso Denegado'),
-      ScanStatus.notReserved => (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: textColor,
-          fontSize: ScanItemConstants.badgeFontSize,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  String _statusLabel() {
-    return switch (record.status) {
-      ScanStatus.reserved => 'Reservado',
-      ScanStatus.inactive => 'Usuario Inactivo',
-      ScanStatus.denied => 'Acceso Denegado',
-      ScanStatus.notReserved => 'No reservado',
-    };
-  }
-
-  Widget _buildBadge(bool isSolapine) {
-    final bgColor = ScanItemColors.getBackgroundColor(isSolapine);
-    final iconColor = ScanItemColors.getTypeColor(isSolapine);
-    final icon = isSolapine
-        ? ScanItemConstants.getSolapineIcon()
-        : ScanItemConstants.getTarjetaIcon();
-
-    return Container(
-      width: ScanItemConstants.badgeIconSize,
-      height: ScanItemConstants.badgeIconSize,
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Icon(
-        icon,
-        color: iconColor,
-        size: 28,
-      ),
-    );
   }
 }

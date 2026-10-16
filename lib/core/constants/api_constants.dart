@@ -1,13 +1,15 @@
 class ApiConstants {
-  /// Backend de preview.
+  /// Backend de preview (rama `preview` de backend-siga).
   ///
-  /// El nombre de dominio se usa para el certificado: la CA corporativa solo
-  /// puede avalar `alimentacion-preview.din.uci.cu`. La IP
-  /// (`10.11.2.55`) se aplica aparte, en `tls_trust_io.dart`, porque el DNS de
-  /// la red corporativa no resuelve los hosts internos.
+  /// Caddy termina el TLS en 10.11.2.55 con la CA local "SIGA Preview Local
+  /// CA" (ver `Caddyfile.preview` del backend). El nombre de dominio se usa
+  /// para el certificado: esa raíz está name-constrained a
+  /// `alimentacion-preview.din.uci.cu` y `10.11.2.55`, nada más. La IP se
+  /// aplica aparte, en `tls_trust_io.dart`, porque el DNS de la red
+  /// corporativa no resuelve los hosts internos.
   static const String baseUrl = 'https://alimentacion-preview.din.uci.cu/';
 
-  /// IP del backend de preview. La resuelve `setPlatformAddress` al arrancar.
+  /// IP del preview. La resuelve `setPlatformAddress` al arrancar.
   static const String previewAddress = '10.11.2.55';
   static const String authLogin = '/api/v1/auth/token/';
   static const String authRefresh = '/api/v1/auth/token/refresh/';

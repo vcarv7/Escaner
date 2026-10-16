@@ -10,12 +10,14 @@ void main() {
           codigoSolapin: 'ABC001',
           solapin: '001',
           nombreCompleto: 'Juan Perez',
+          area: 'Facultad de Tecnologías',
         );
 
         expect(persona.idPersona, equals('1'));
         expect(persona.codigoSolapin, equals('ABC001'));
         expect(persona.solapin, equals('001'));
         expect(persona.nombreCompleto, equals('Juan Perez'));
+        expect(persona.area, equals('Facultad de Tecnologías'));
       });
 
       test('creates Persona with empty strings', () {
@@ -40,6 +42,7 @@ void main() {
           'codigoSolapin': 'ABC001',
           'solapin': '001',
           'nombreCompleto': 'Juan Perez',
+          'area': 'Facultad',
         };
 
         final persona = Persona.fromMap(map);
@@ -48,6 +51,7 @@ void main() {
         expect(persona.codigoSolapin, equals('ABC001'));
         expect(persona.solapin, equals('001'));
         expect(persona.nombreCompleto, equals('Juan Perez'));
+        expect(persona.area, equals('Facultad'));
       });
 
       test('creates Persona from map with null values', () {
@@ -56,6 +60,7 @@ void main() {
           'codigoSolapin': null,
           'solapin': null,
           'nombreCompleto': null,
+          'area': null,
         };
 
         final persona = Persona.fromMap(map);
@@ -64,6 +69,7 @@ void main() {
         expect(persona.codigoSolapin, equals(''));
         expect(persona.solapin, equals(''));
         expect(persona.nombreCompleto, equals(''));
+        expect(persona.area, equals(''));
       });
 
       test('creates Persona from map with missing keys', () {
@@ -75,6 +81,7 @@ void main() {
         expect(persona.codigoSolapin, equals(''));
         expect(persona.solapin, equals(''));
         expect(persona.nombreCompleto, equals(''));
+        expect(persona.area, equals(''));
       });
     });
 
@@ -85,6 +92,7 @@ void main() {
           codigoSolapin: 'ABC001',
           solapin: '001',
           nombreCompleto: 'Juan Perez',
+          area: 'Facultad',
         );
 
         final map = persona.toMap();
@@ -93,6 +101,7 @@ void main() {
         expect(map['codigoSolapin'], equals('ABC001'));
         expect(map['solapin'], equals('001'));
         expect(map['nombreCompleto'], equals('Juan Perez'));
+        expect(map['area'], equals('Facultad'));
       });
 
       test('roundtrip: fromMap -> toMap -> fromMap preserves data', () {
@@ -101,6 +110,7 @@ void main() {
           codigoSolapin: 'SOL42',
           solapin: '42',
           nombreCompleto: 'Maria Garcia',
+          area: 'Facultad',
         );
 
         final map = original.toMap();
@@ -110,6 +120,7 @@ void main() {
         expect(restored.codigoSolapin, equals(original.codigoSolapin));
         expect(restored.solapin, equals(original.solapin));
         expect(restored.nombreCompleto, equals(original.nombreCompleto));
+        expect(restored.area, equals(original.area));
       });
     });
   });

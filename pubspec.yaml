@@ -1,7 +1,7 @@
 name: escaner_1
 description: "Escáner de solapines"
 publish_to: 'none'
-version: 0.8.5+1
+version: 0.9.0+2
 
 environment:
   sdk: ^3.10.7
@@ -37,6 +37,15 @@ flutter:
     - assets/images/
     - assets/sounds/
     - assets/certs/
+  fonts:
+    - family: TitilliumWeb
+      fonts:
+        - asset: assets/fonts/TitilliumWeb-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/TitilliumWeb-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/TitilliumWeb-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   image_path: "assets/images/logo_icon.png"

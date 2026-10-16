@@ -3,41 +3,55 @@ import 'package:dio/dio.dart';
 class AppException implements Exception {
   final AppErrorType type;
   final String message;
-  final String? technicalMessage;
   final int? statusCode;
+
+  /// Detalle que devolvió el backend (ej. `detail` de DRF/SimpleJWT).
+  ///
+  /// Se conserva sin mostrar al operador: sirve para distinguir un 401 por
+  /// credenciales inválidas de un 401 espurio (proxy con la app caída, página
+  /// HTML de mantenimiento). Sin esto todo 401 terminaba en
+  /// "Usuario o contraseña incorrectos" y culpaba al operador de un fallo del
+  /// servidor.
+  final String? backendDetail;
 
   const AppException({
     required this.type,
     required this.message,
-    this.technicalMessage,
     this.statusCode,
+    this.backendDetail,
   });
 
-  /// Detalle técnico legible para diagnóstico.
+  /// Extrae un detalle legible del cuerpo de la respuesta.
   ///
-  /// `DioException.message` llega vacío en varios tipos (sobre todo
-  /// `unknown`, que es justo el caso de un fallo de TLS en Android), y ahí el
-  /// operador se queda sin ninguna pista. La causa real suele estar en
-  /// `error` — la excepción que lanzó `dart:io` — así que se vuelca todo.
-  static String describeDio(DioException e) {
-    final buffer = StringBuffer()..writeln('tipo: ${e.type.name}');
-
-    if (e.message != null && e.message!.isNotEmpty) {
-      buffer.writeln('mensaje: ${e.message}');
+  /// DRF/SimpleJWT devuelven `{"detail": "..."}`; los errores de validación
+  /// usan `non_field_errors` o claves por campo. Un proxy caído devuelve HTML
+  /// como `String`: se trunca para no guardar páginas enteras.
+  static String? extractDetail(dynamic data) {
+    if (data == null) return null;
+    if (data is Map) {
+      final detail = data['detail'];
+      if (detail is String && detail.trim().isNotEmpty) {
+        return detail.trim();
+      }
+      final nonFieldErrors = data['non_field_errors'];
+      if (nonFieldErrors is List && nonFieldErrors.isNotEmpty) {
+        final joined = nonFieldErrors.map((e) => e.toString()).join(' ').trim();
+        if (joined.isNotEmpty) return joined;
+      }
+      for (final key in ['message', 'error', 'msg']) {
+        final value = data[key];
+        if (value is String && value.trim().isNotEmpty) {
+          return value.trim();
+        }
+      }
+      return null;
     }
-
-    final causa = e.error;
-    if (causa != null) {
-      buffer.writeln('causa: ${causa.runtimeType}');
-      buffer.writeln(causa.toString());
+    if (data is String) {
+      final trimmed = data.trim();
+      if (trimmed.isEmpty) return null;
+      return trimmed.length > 300 ? trimmed.substring(0, 300) : trimmed;
     }
-
-    final status = e.response?.statusCode;
-    if (status != null) {
-      buffer.writeln('http: $status');
-    }
-
-    return buffer.toString().trim();
+    return null;
   }
 
   factory AppException.fromDioException(DioException e) {
@@ -48,108 +62,104 @@ class AppException implements Exception {
         return AppException(
           type: AppErrorType.timeout,
           message: 'Tiempo de espera agotado. Verifica tu conexión.',
-          technicalMessage: describeDio(e),
         );
       case DioExceptionType.connectionError:
         return AppException(
           type: AppErrorType.noConnection,
           message: 'Sin conexión. Verifica tu red.',
-          technicalMessage: describeDio(e),
         );
       case DioExceptionType.badCertificate:
         return AppException(
           type: AppErrorType.badCertificate,
           message: 'El certificado del servidor no es confiable en esta red',
-          technicalMessage: describeDio(e),
         );
       case DioExceptionType.badResponse:
         final statusCode = e.response?.statusCode;
         if (statusCode != null) {
-          return AppException.fromStatusCode(statusCode, describeDio(e));
+          return AppException.fromStatusCode(
+            statusCode,
+            backendDetail: AppException.extractDetail(e.response?.data),
+          );
         }
         return AppException(
           type: AppErrorType.unknown,
           message: 'Error inesperado.',
-          technicalMessage: describeDio(e),
         );
       case DioExceptionType.cancel:
         return AppException(
           type: AppErrorType.requestCancelled,
           message: 'Petición cancelada.',
-          technicalMessage: describeDio(e),
         );
       case DioExceptionType.unknown:
         return AppException(
           type: AppErrorType.unknownNetwork,
           message: 'Error de red desconocido. Verifica tu conexión.',
-          technicalMessage: describeDio(e),
         );
       default:
         return AppException(
           type: AppErrorType.unknown,
           message: 'Error inesperado. Intenta más tarde.',
-          technicalMessage: describeDio(e),
         );
     }
   }
 
-  factory AppException.fromStatusCode(int statusCode, [String? message]) {
+  factory AppException.fromStatusCode(int statusCode, {String? backendDetail}) {
     switch (statusCode) {
       case >= 500:
         return AppException(
           type: AppErrorType.serverError,
           message: 'Error del servidor. Intenta más tarde.',
-          technicalMessage: message,
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 401:
         return AppException(
           type: AppErrorType.unauthorized,
           message: 'Sesión expirada. Inicia sesión nuevamente.',
-          technicalMessage: message,
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 403:
         return AppException(
           type: AppErrorType.forbidden,
           message: 'Acceso denegado.',
-          technicalMessage: message,
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 404:
         return AppException(
           type: AppErrorType.notFound,
           message: 'Recurso no encontrado.',
-          technicalMessage: message,
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 408:
         return AppException(
           type: AppErrorType.timeout,
           message: 'Tiempo de espera de la petición agotado.',
-          technicalMessage: message,
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case 429:
         return AppException(
           type: AppErrorType.tooManyRequests,
           message: 'Demasiadas peticiones. Espera un momento e intenta de nuevo.',
-          technicalMessage: message,
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       case >= 400:
         return AppException(
           type: AppErrorType.clientError,
           message: 'Error en la petición ($statusCode).',
-          technicalMessage: message,
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
       default:
         return AppException(
           type: AppErrorType.unknown,
           message: 'Error inesperado.',
-          technicalMessage: message,
           statusCode: statusCode,
+          backendDetail: backendDetail,
         );
     }
   }
@@ -170,7 +180,7 @@ class AppException implements Exception {
 
   @override
   String toString() {
-    return 'AppException(type: ${type.name}, message: $message, technical: $technicalMessage, statusCode: $statusCode)';
+    return 'AppException(type: ${type.name}, message: $message, statusCode: $statusCode, backendDetail: $backendDetail)';
   }
 }
 

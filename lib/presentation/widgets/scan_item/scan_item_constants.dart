@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_utils.dart' as app_date;
+import '../../../domain/entities/evento.dart';
+import '../../../domain/entities/scan_record.dart';
 
 class ScanItemColors {
   static const Color solapine = AppTheme.primary;
-  static const Color tarjeta = AppTheme.secondary;
+
+  /// Azul de la paleta SIGA (chart-1). Antes era `AppTheme.secondary`, que
+  /// ahora es el gris de marca: sin este color propio, "Tarjeta" perdería su
+  /// identidad frente a "Solapín".
+  static const Color tarjeta = Color(0xFF3B82F6);
 
   static const Color duplicate = Color(0xFFB71C1C);
   static const Color duplicateBackground = Color(0x33B71C1C);
@@ -12,8 +18,8 @@ class ScanItemColors {
   static const Color denied = Color(0xFFB71C1C);
   static const Color inactive = Color(0xFFFF9800);
 
-  static const Color solapineBackground = Color(0x1AFF0000);
-  static const Color tarjetaBackground = Color(0x1A2196F3);
+  static const Color solapineBackground = Color(0x1ACC092F);
+  static const Color tarjetaBackground = Color(0x1A3B82F6);
 
   static Color getTypeColor(bool isSolapine) {
     return isSolapine ? solapine : tarjeta;
@@ -45,15 +51,86 @@ class ScanItemConstants {
   static IconData getSolapineIcon() => Icons.tag;
   static IconData getTarjetaIcon() => Icons.credit_card;
 
+  /// Iniciales para el badge: primera letra de cada palabra, mayúsculas,
+  /// máximo 2 ("Victor Cardoso" → "VC"). Vacío si no hay nombre.
+  static String inicialesDe(String nombre) {
+    final partes = nombre
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (partes.isEmpty) return '';
+    final iniciales = partes.map((p) => p[0]).join().toUpperCase();
+    return iniciales.length > 2 ? iniciales.substring(0, 2) : iniciales;
+  }
+
+  /// Máximo de tarjetas visibles en el home: solo los últimos escaneos.
+  static const int maxEscaneosVisibles = 3;
+
   static String formatDate(DateTime date) => app_date.DateUtils.formatDate(date);
 
   static String getCountText(int solapineCount, int tarjetaCount) {
     final solapinText = solapineCount == 1 ? solapineName : solapinesPlural;
     final tarjetaText = tarjetaCount == 1 ? tarjetaName : tarjetasPlural;
 
-    if (solapineCount == 0 && tarjetaCount == 0) return 'Sin Solapines';
+    if (solapineCount == 0 && tarjetaCount == 0) return 'Sin resultados';
     if (solapineCount == 0) return '$tarjetaCount $tarjetaText';
     if (tarjetaCount == 0) return '$solapineCount $solapinText';
     return '$solapineCount $solapinText y $tarjetaCount $tarjetaText';
+  }
+
+  /// Etiqueta humana del estado del escaneo.
+  static String statusLabel(ScanStatus status) {
+    return switch (status) {
+      ScanStatus.reserved => 'Reservado',
+      ScanStatus.inactive => 'Usuario Inactivo',
+      ScanStatus.denied => 'Acceso Denegado',
+      ScanStatus.notReserved => 'No reservado',
+    };
+  }
+
+  /// Etiqueta de un denegado según sus tipos de puerta: el nombre del tipo
+  /// cuando es uno solo, "múltiple y cruzado" cuando aplican ambos, y el
+  /// genérico cuando no hay datos para clasificar.
+  static String etiquetaDenegado(Set<TipoDenegado> tipos) {
+    if (tipos.isEmpty) return 'Acceso Denegado';
+    final multiple = tipos.contains(TipoDenegado.multiple);
+    final cruzado = tipos.contains(TipoDenegado.cruzado);
+    if (multiple && cruzado) return 'Acceso múltiple y cruzado';
+    if (multiple) return 'Acceso múltiple';
+    return 'Acceso cruzado';
+  }
+
+  /// Etiqueta de accesibilidad de la tarjeta: persona, solapín, categoría,
+  /// eventos denegados del día (con su conteo, "vez/veces") y estado. La
+  /// referencia agrega su evento solo si no está ya entre los denegados.
+  static String scanSemanticsLabel({
+    required ScanRecord record,
+    required ScanStatus statusMostrado,
+    required EventoScan? referencia,
+    required List<Evento> eventosFiltrados,
+  }) {
+    final statusText = statusLabel(statusMostrado);
+    final categoriaText =
+        record.categoriaResidente == 1 ? 'Interno' : 'Externo';
+
+    final denegados = referencia == null
+        ? const <IntentoDenegado>[]
+        : record.denegadosDelDia(referencia, filtro: eventosFiltrados);
+
+    final partes = <String>[
+      for (final denegado in denegados)
+        '${denegado.evento.displayName} denegado ${denegado.veces} '
+            '${denegado.veces == 1 ? 'vez' : 'veces'}',
+    ];
+    if (referencia != null &&
+        !denegados.any((d) => d.evento == referencia.evento)) {
+      partes.add(referencia.evento.displayName);
+    }
+
+    final eventosText = partes.isEmpty ? '' : ', ${partes.join(', ')}';
+    return '${record.personaNombre ?? statusText}, solapín '
+        '${record.personaSolapine ?? record.code}, $categoriaText'
+        '$eventosText, $statusText';
   }
 }

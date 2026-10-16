@@ -1,4 +1,5 @@
 ﻿import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import '../../domain/entities/persona.dart';
 import '../../domain/repositories/persona_repository.dart';
@@ -11,10 +12,9 @@ import '../services/api_client.dart';
 class _PaginaPersonas {
   final int totalCount;
 
-  /// Registros crudos que devolvió el servidor, antes de descartar los que
-  /// vienen sin `id` o `codigoSolapin`. Es lo que hay que usar para calcular
-  /// cuántas páginas hay: el tamaño de página real del API, no el tamaño de la
-  /// lista ya filtrada.
+  /// Registros que devolvió el servidor en la página. Es lo que hay que usar
+  /// para calcular cuántas páginas hay: el tamaño de página real del API, no el
+  /// tamaño de la lista mapeada.
   final int registrosRecibidos;
   final List<Persona> personas;
 
@@ -30,18 +30,22 @@ class PersonaApiDatasource {
 
   PersonaApiDatasource(this._apiClient);
 
-  /// Timeout total por página. Dio ya corta en la conexión y en la recepción
-  /// con los timeouts de [ApiConstants]; este margen cubre el tiempo total de la
-  /// llamada, incluida la estancia en la cola del cliente de Dio.
-  static const Duration _requestTimeout = Duration(seconds: 30);
-
   /// Descarga todas las personas en 3 fases:
   ///  1. La página 1 va sola: es la única que trae `count` y por lo tanto
   ///     cuántas páginas existen.
   ///  2. Las páginas restantes se piden en lotes de [ApiConstants.personasSyncConcurrency].
   ///  3. Los resultados se aplanan en orden de página, no de llegada.
-  Future<PersonaSyncResult> syncAllPersonas({bool onlyActive = true}) async {
-    final primera = await _cargarPagina(1, onlyActive);
+  ///
+  /// Reporta progreso por lote vía [onProgress] y aborta todo con
+  /// [cancelToken] (un solo token compartido cancela las 6 en vuelo).
+  /// No hay timeout propio: valen los de Dio (60s connect / 90s receive),
+  /// que ya contemplan el peso de las fotos.
+  Future<PersonaSyncResult> syncAllPersonas({
+    bool onlyActive = true,
+    SyncProgressCallback? onProgress,
+    CancelToken? cancelToken,
+  }) async {
+    final primera = await _cargarPagina(1, onlyActive, cancelToken);
     final totalPages = calcularTotalPages(
       primera.totalCount,
       primera.registrosRecibidos,
@@ -49,26 +53,47 @@ class PersonaApiDatasource {
     );
 
     final Map<int, List<Persona>> porPagina = {1: primera.personas};
+    final Map<int, int> crudosPorPagina = {1: primera.registrosRecibidos};
+    onProgress?.call(
+      paginaActual: 1,
+      totalPaginas: totalPages,
+      recibidos: primera.personas.length,
+    );
 
     for (var inicio = 2; inicio <= totalPages; inicio += ApiConstants.personasSyncConcurrency) {
       final lote = <Future<void>>[];
       for (var p = inicio; p < inicio + ApiConstants.personasSyncConcurrency && p <= totalPages; p++) {
         lote.add(() async {
-          final pagina = await _cargarPagina(p, onlyActive);
+          final pagina = await _cargarPagina(p, onlyActive, cancelToken);
           porPagina[p] = pagina.personas;
+          crudosPorPagina[p] = pagina.registrosRecibidos;
         }());
       }
       await Future.wait(lote);
+      onProgress?.call(
+        paginaActual: porPagina.length.clamp(1, totalPages),
+        totalPaginas: totalPages,
+        recibidos: porPagina.values.fold(0, (acc, l) => acc + l.length),
+      );
     }
 
     final allPersonas = aplanarPaginas(porPagina, totalPages);
+    final crudos = crudosPorPagina.values.fold(0, (acc, n) => acc + n);
+    final descartados = calcularDescartados(crudos, allPersonas.length);
 
-    _advertirSiFaltanRegistros(allPersonas.length, primera.totalCount, totalPages);
+    _advertirSiFaltanRegistros(
+      allPersonas.length,
+      primera.totalCount,
+      totalPages,
+      descartados: descartados,
+      crudos: crudos,
+    );
 
     return PersonaSyncResult(
       personas: allPersonas,
       totalCount: primera.totalCount,
       totalPages: totalPages,
+      descartados: descartados,
       syncedAt: DateTime.now(),
     );
   }
@@ -103,12 +128,34 @@ class PersonaApiDatasource {
     return todas;
   }
 
-  /// _mapToPersona descarta registros sin `id` o `codigoSolapin`, así que una
-  /// diferencia pequeña es esperable. Un desajuste grande significa que el
-  /// backend no sirvió todas las páginas y la app quedaría con una lista
-  /// incompleta creyendo que está completa.
-  static void _advertirSiFaltanRegistros(int recibidos, int totalCount, int totalPages) {
+  /// Diferencia entre filas crudas y filas útiles. Hoy no se descarta ninguna
+  /// fila (se cargan todas, aunque vengan sin código), así que devuelve 0; se
+  /// conserva por si se reactiva algún filtro. Función pura para testearla sin
+  /// red.
+  static int calcularDescartados(int crudos, int utiles) {
+    if (crudos <= 0 || utiles >= crudos) return 0;
+    return crudos - utiles;
+  }
+
+  /// No hay descartes locales: si `recibidos` no cuadra con `totalCount` es
+  /// porque el backend no sirvió todas las páginas y la app quedaría con una
+  /// lista incompleta creyendo que está completa.
+  static void _advertirSiFaltanRegistros(
+    int recibidos,
+    int totalCount,
+    int totalPages, {
+    int descartados = 0,
+    int crudos = 0,
+  }) {
     if (totalCount <= 0) return;
+
+    // Resumen siempre visible: aunque la brecha sea < 5% ya queda registrada
+    // (antes pasaba en silencio y el operador veía bailar el número).
+    app_logger.log.info(
+      'Sync personas: $recibidos útiles de $totalCount en servidor '
+      '($crudos crudos, $descartados sin código válido) en $totalPages páginas.',
+    );
+
     if (recibidos >= totalCount) return;
 
     final faltan = totalCount - recibidos;
@@ -120,7 +167,11 @@ class PersonaApiDatasource {
     );
   }
 
-  Future<_PaginaPersonas> _cargarPagina(int page, bool onlyActive) async {
+  Future<_PaginaPersonas> _cargarPagina(
+    int page,
+    bool onlyActive,
+    CancelToken? cancelToken,
+  ) async {
     final queryParams = <String, dynamic>{
       'page': page,
       'page_size': ApiConstants.defaultPageSize,
@@ -131,14 +182,18 @@ class PersonaApiDatasource {
 
     Response<dynamic> response;
     try {
-      response = await _apiClient
-          .get(ApiConstants.personas, queryParameters: queryParams)
-          .timeout(_requestTimeout, onTimeout: () {
-        throw AppException.timeout('La descarga de personas tardó más de $_requestTimeout');
-      });
-    } on TimeoutException {
-      throw AppException.timeout('La descarga de personas tardó más de $_requestTimeout');
+      // Sin `.timeout()` propio: valen connectTimeout/receiveTimeout de Dio
+      // (60/90s) porque las fotos pesan. Un timeout extra de 30s mataba la
+      // primera página y mostraba un mensaje con el Duration crudo.
+      response = await _apiClient.get(
+        ApiConstants.personas,
+        queryParameters: queryParams,
+        cancelToken: cancelToken,
+      );
     } on DioException catch (e) {
+      // Cancelación: propagar tal cual para que el provider la distinga de
+      // un error y no la pinte en rojo.
+      if (e.type == DioExceptionType.cancel) rethrow;
       throw AppException.fromDioException(e);
     }
 
@@ -152,10 +207,10 @@ class PersonaApiDatasource {
     final personas = <Persona>[];
     for (final item in results) {
       if (item is Map<String, dynamic>) {
-        final persona = _mapToPersona(item);
-        if (persona != null) {
-          personas.add(persona);
-        }
+        // Se cargan TODAS las filas del servidor, aunque vengan sin
+        // `codigoSolapin`/`solapin`: sin código no serán resolubles al
+        // escanear, pero deben contar y quedar en el catálogo.
+        personas.add(PersonaApiDatasource.mapToPersona(item));
       }
     }
 
@@ -166,22 +221,30 @@ class PersonaApiDatasource {
     );
   }
 
-  Persona? _mapToPersona(Map<String, dynamic> json) {
-    final id = json['id']?.toString();
+  /// Mapea un registro crudo del API a [Persona]. Pública para testear sin red.
+  ///
+  /// Se cargan TODAS las filas del servidor, aunque vengan sin ningún código
+  /// (`codigoSolapin` y `solapin` vacíos) o sin `id`: el negocio pidió contar y
+  /// guardar todo lo que devuelve el API. Sin código, la persona no será
+  /// resoluble al escanear (los índices ignoran códigos vacíos), pero sí
+  /// aparece en el catálogo y en el total.
+  @visibleForTesting
+  static Persona mapToPersona(Map<String, dynamic> json) {
+    final id = json['id']?.toString() ?? '';
     final codigoSolapin = json['codigoSolapin']?.toString() ?? '';
     final solapin = json['solapin']?.toString() ?? '';
     final nombreCompleto = json['nombreCompleto']?.toString() ?? '';
+    // Área de la persona: el listado la entrega como `nombreEstructura`
+    // (nombre de su estructura organizativa); vacía si no tiene estructura.
+    final area = json['nombreEstructura']?.toString() ?? '';
     final categoriaResidente = json['categoriaResidente'] as int? ?? 1;
-
-    if (id == null || id.isEmpty || codigoSolapin.isEmpty) {
-      return null;
-    }
 
     return Persona(
       idPersona: id,
       codigoSolapin: codigoSolapin,
       solapin: solapin,
       nombreCompleto: nombreCompleto,
+      area: area,
       categoriaResidente: categoriaResidente,
     );
   }

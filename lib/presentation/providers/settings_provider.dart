@@ -1,205 +1,120 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
 import '../../domain/entities/evento.dart';
+import '../../domain/entities/filtro_data.dart';
+import '../../domain/entities/scan_record.dart';
+
+// El modelo del filtro vive en domain; se re-exporta para no romper a los
+// consumidores que hoy lo importan desde acá.
+export '../../domain/entities/filtro_data.dart';
 
 enum ScanFeedback { none, sound, vibration }
 
-enum TipoRangoFecha { unico, predefinido, personalizado }
-
-enum RangoPredefinido { hoy, ayer, ultimos7, ultimos30, estaSemana, esteMes }
-
-enum OrdenScaneados { ascendente, descendente }
-
-// Sentinel que permite distinguir "no pasar este argumento" de "pasar null".
-class _Sentinel {
-  const _Sentinel();
+/// Migración del filtro viejo (un solo evento por índice) a lista de nombres.
+List<String> _migrarEvento(int? index) {
+  if (index == null || index < 0 || index >= Evento.values.length) {
+    return const [];
+  }
+  return [Evento.values[index].name];
 }
 
-const _sentinel = _Sentinel();
+/// Migración del filtro viejo (una sola puerta) a lista.
+List<String> _migrarPuerta(String? puerta) {
+  if (puerta == null || puerta.isEmpty) return const [];
+  return [puerta];
+}
 
-class FiltroData {
-  final DateTime fecha;
-  final TipoRangoFecha tipoRango;
-  final RangoPredefinido predefinido;
-  final DateTime? fechaInicio;
-  final DateTime? fechaFin;
-  final Evento? evento;
-  final String? puerta;
-
-  FiltroData({
-    required this.fecha,
-    this.tipoRango = TipoRangoFecha.unico,
-    this.predefinido = RangoPredefinido.hoy,
-    this.fechaInicio,
-    this.fechaFin,
-    this.evento,
-    this.puerta,
-  });
-
-  // El patrón sentinel permite poner evento/fechaInicio/fechaFin/puerta a null.
-  // Usar `filtro.copyWith(evento: null)` ahora SÍ anula el campo.
-  FiltroData copyWith({
-    DateTime? fecha,
-    TipoRangoFecha? tipoRango,
-    RangoPredefinido? predefinido,
-    Object? fechaInicio = _sentinel,
-    Object? fechaFin = _sentinel,
-    Object? evento = _sentinel,
-    Object? puerta = _sentinel,
-  }) {
-    return FiltroData(
-      fecha: fecha ?? this.fecha,
-      tipoRango: tipoRango ?? this.tipoRango,
-      predefinido: predefinido ?? this.predefinido,
-      fechaInicio: identical(fechaInicio, _sentinel)
-          ? this.fechaInicio
-          : fechaInicio as DateTime?,
-      fechaFin: identical(fechaFin, _sentinel)
-          ? this.fechaFin
-          : fechaFin as DateTime?,
-      evento: identical(evento, _sentinel) ? this.evento : evento as Evento?,
-      puerta: identical(puerta, _sentinel) ? this.puerta : puerta as String?,
-    );
+Evento? _eventoPorNombre(String name) {
+  for (final evento in Evento.values) {
+    if (evento.name == name) return evento;
   }
+  return null;
+}
 
-  String? get eventoNombre => evento?.displayName;
-
-  bool get esDoble => evento?.isDoble ?? false;
-
-  TipoRangoFecha get tipoRangoEffective => tipoRango;
-
-  RangoPredefinido get predefinidoEffective => predefinido;
-
-  bool fechaEnRango(DateTime fechaItem) {
-    switch (tipoRangoEffective) {
-      case TipoRangoFecha.unico:
-        return fechaItem.year == fecha.year &&
-            fechaItem.month == fecha.month &&
-            fechaItem.day == fecha.day;
-      case TipoRangoFecha.predefinido:
-        return _fechaEnPredefinido(fechaItem);
-      case TipoRangoFecha.personalizado:
-        if (fechaInicio == null || fechaFin == null) return false;
-        return !fechaItem.isBefore(fechaInicio!) && !fechaItem.isAfter(fechaFin!);
-    }
+TipoDenegado? _denegadoPorNombre(String name) {
+  for (final tipo in TipoDenegado.values) {
+    if (tipo.name == name) return tipo;
   }
-
-  bool _fechaEnPredefinido(DateTime fechaItem) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    switch (predefinidoEffective) {
-      case RangoPredefinido.hoy:
-        return fechaItem.year == today.year &&
-            fechaItem.month == today.month &&
-            fechaItem.day == today.day;
-      case RangoPredefinido.ayer:
-        final yesterday = today.subtract(const Duration(days: 1));
-        return fechaItem.year == yesterday.year &&
-            fechaItem.month == yesterday.month &&
-            fechaItem.day == yesterday.day;
-      case RangoPredefinido.ultimos7:
-        return !fechaItem.isBefore(today.subtract(const Duration(days: 7)));
-      case RangoPredefinido.ultimos30:
-        return !fechaItem.isBefore(today.subtract(const Duration(days: 30)));
-      case RangoPredefinido.estaSemana:
-        final inicioSemana = today.subtract(Duration(days: today.weekday - 1));
-        return !fechaItem.isBefore(inicioSemana);
-      case RangoPredefinido.esteMes:
-        final inicioMes = DateTime(today.year, today.month, 1);
-        return !fechaItem.isBefore(inicioMes);
-    }
-  }
-
-  String get fechaDisplayText {
-    switch (tipoRangoEffective) {
-      case TipoRangoFecha.unico:
-        return '${fecha.day}/${fecha.month}/${fecha.year}';
-      case TipoRangoFecha.predefinido:
-        return _getPredefinidoText();
-      case TipoRangoFecha.personalizado:
-        if (fechaInicio == null || fechaFin == null) return '';
-        return '${fechaInicio!.day}/${fechaInicio!.month} - ${fechaFin!.day}/${fechaFin!.month}';
-    }
-  }
-
-  String _getPredefinidoText() {
-    switch (predefinidoEffective) {
-      case RangoPredefinido.hoy:
-        return 'Hoy';
-      case RangoPredefinido.ayer:
-        return 'Ayer';
-      case RangoPredefinido.ultimos7:
-        return 'Últimos 7 días';
-      case RangoPredefinido.ultimos30:
-        return 'Últimos 30 días';
-      case RangoPredefinido.estaSemana:
-        return 'Esta semana';
-      case RangoPredefinido.esteMes:
-        return 'Este mes';
-    }
-  }
+  return null;
 }
 
 class SettingsProvider extends ChangeNotifier {
-  static const _keyDarkTheme = 'is_dark_theme';
+  /// Rutas de los audios (bajo `assets/`). Hay un test que verifica que los
+  /// archivos existen: un sonido renombrado o borrado dejaba el aviso en
+  /// silencio (solo el beep del sistema) hasta descubrirlo en el comedor.
+  static const String scanSoundAsset = 'sounds/scan_sound.mp3';
+  static const String errorSoundAsset = 'sounds/error_sound.mp3';
+
   static const _keyScanFeedback = 'scan_feedback';
-  static const _keyOrdenScaneados = 'orden_scaneados';
   static const _keyFiltroTipoRango = 'filtro_tipo_rango';
   static const _keyFiltroPredefinido = 'filtro_predefinido';
   static const _keyFiltroFecha = 'filtro_fecha';
   static const _keyFiltroFechaInicio = 'filtro_fecha_inicio';
   static const _keyFiltroFechaFin = 'filtro_fecha_fin';
+  static const _keyFiltroEventos = 'filtro_eventos';
+  static const _keyFiltroPuertas = 'filtro_puertas';
+  static const _keyFiltroDenegados = 'filtro_denegados';
+  // Claves viejas (un solo valor): solo se leen para migrar filtros guardados.
   static const _keyFiltroEvento = 'filtro_evento';
   static const _keyFiltroPuerta = 'filtro_puerta';
 
-  bool _isDarkTheme = false;
-  ScanFeedback _scanFeedback = ScanFeedback.none;
+  // Por defecto suena: el escaneo exitoso se confirma sin que el operador
+  // tenga que configurar nada.
+  ScanFeedback _scanFeedback = ScanFeedback.sound;
   FiltroData _filtro = FiltroData(fecha: DateTime.now());
-  OrdenScaneados _ordenScaneados = OrdenScaneados.descendente;
-  final AudioPlayer _audioPlayer = AudioPlayer();
+  // Se crea recién cuando hace falta (feedback = sonido): así los tests que
+  // solo tocan estado no llaman al canal de plataforma de audioplayers.
+  AudioPlayer? _audioPlayer;
 
-  bool get isDarkTheme => _isDarkTheme;
   ScanFeedback get scanFeedback => _scanFeedback;
   FiltroData get filtro => _filtro;
-  OrdenScaneados get ordenScaneados => _ordenScaneados;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _isDarkTheme = prefs.getBool(_keyDarkTheme) ?? false;
-    final feedbackIndex = prefs.getInt(_keyScanFeedback) ?? 0;
+    final feedbackIndex =
+        prefs.getInt(_keyScanFeedback) ?? ScanFeedback.sound.index;
     _scanFeedback = ScanFeedback.values[feedbackIndex.clamp(0, 2)];
-    final ordenIndex = prefs.getInt(_keyOrdenScaneados) ?? 1;
-    _ordenScaneados = OrdenScaneados.values[ordenIndex.clamp(0, 1)];
 
     // Cargar filtro guardado
     final tipoRangoIndex = prefs.getInt(_keyFiltroTipoRango) ?? 0;
+    final tipoRango = TipoRangoFecha.values[tipoRangoIndex.clamp(0, 2)];
     final predefinidoIndex = prefs.getInt(_keyFiltroPredefinido) ?? 0;
     final fechaMillis = prefs.getInt(_keyFiltroFecha);
     final fechaInicioMillis = prefs.getInt(_keyFiltroFechaInicio);
     final fechaFinMillis = prefs.getInt(_keyFiltroFechaFin);
-    final eventoIndex = prefs.getInt(_keyFiltroEvento);
-    final puerta = prefs.getString(_keyFiltroPuerta);
+    final eventosGuardados = prefs.getStringList(_keyFiltroEventos) ??
+        _migrarEvento(prefs.getInt(_keyFiltroEvento));
+    final puertasGuardadas = prefs.getStringList(_keyFiltroPuertas) ??
+        _migrarPuerta(prefs.getString(_keyFiltroPuerta));
+    final denegadosGuardados =
+        prefs.getStringList(_keyFiltroDenegados) ?? const [];
 
+    // "Única" es rodante: arranca siempre en HOY, ignorando la fecha guardada
+    // (evita que la lista quede pegada al día en que se usó el filtro por
+    // última vez). Los `0` guardados por versiones viejas equivalen a null.
     _filtro = FiltroData(
-      fecha: fechaMillis != null ? DateTime.fromMillisecondsSinceEpoch(fechaMillis) : DateTime.now(),
-      tipoRango: TipoRangoFecha.values[tipoRangoIndex.clamp(0, 2)],
+      fecha: tipoRango == TipoRangoFecha.unico || fechaMillis == null
+          ? DateTime.now()
+          : DateTime.fromMillisecondsSinceEpoch(fechaMillis),
+      tipoRango: tipoRango,
       predefinido: RangoPredefinido.values[predefinidoIndex.clamp(0, 5)],
-      fechaInicio: fechaInicioMillis != null ? DateTime.fromMillisecondsSinceEpoch(fechaInicioMillis) : null,
-      fechaFin: fechaFinMillis != null ? DateTime.fromMillisecondsSinceEpoch(fechaFinMillis) : null,
-      evento: eventoIndex != null ? Evento.values[eventoIndex.clamp(0, Evento.values.length - 1)] : null,
-      puerta: puerta,
+      fechaInicio: fechaInicioMillis == null || fechaInicioMillis == 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(fechaInicioMillis),
+      fechaFin: fechaFinMillis == null || fechaFinMillis == 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(fechaFinMillis),
+      eventos: eventosGuardados.map(_eventoPorNombre).whereType<Evento>().toList(),
+      puertas: puertasGuardadas,
+      tiposDenegados: denegadosGuardados
+          .map(_denegadoPorNombre)
+          .whereType<TipoDenegado>()
+          .toList(),
     );
 
-    notifyListeners();
-  }
-
-  Future<void> setDarkTheme(bool value) async {
-    _isDarkTheme = value;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyDarkTheme, value);
     notifyListeners();
   }
 
@@ -210,30 +125,38 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setFiltro(FiltroData filtro) async {
+  Future<void> setFiltro(FiltroData filtro) async {
     _filtro = filtro;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyFiltroTipoRango, filtro.tipoRango.index);
     await prefs.setInt(_keyFiltroPredefinido, filtro.predefinido.index);
     await prefs.setInt(_keyFiltroFecha, filtro.fecha.millisecondsSinceEpoch);
-    await prefs.setInt(_keyFiltroFechaInicio, filtro.fechaInicio?.millisecondsSinceEpoch ?? 0);
-    await prefs.setInt(_keyFiltroFechaFin, filtro.fechaFin?.millisecondsSinceEpoch ?? 0);
-    await prefs.setInt(_keyFiltroEvento, filtro.evento?.index ?? -1);
-    await prefs.setString(_keyFiltroPuerta, filtro.puerta ?? '');
-    notifyListeners();
-  }
-
-  Future<void> setOrdenScaneados(OrdenScaneados value) async {
-    _ordenScaneados = value;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyOrdenScaneados, value.index);
+    // null = clave borrada: guardar 0 lo haría pasar por una fecha epoch real.
+    if (filtro.fechaInicio == null) {
+      await prefs.remove(_keyFiltroFechaInicio);
+    } else {
+      await prefs.setInt(_keyFiltroFechaInicio, filtro.fechaInicio!.millisecondsSinceEpoch);
+    }
+    if (filtro.fechaFin == null) {
+      await prefs.remove(_keyFiltroFechaFin);
+    } else {
+      await prefs.setInt(_keyFiltroFechaFin, filtro.fechaFin!.millisecondsSinceEpoch);
+    }
+    await prefs.setStringList(_keyFiltroEventos, filtro.eventos.map((e) => e.name).toList());
+    await prefs.setStringList(_keyFiltroPuertas, filtro.puertas);
+    await prefs.setStringList(
+        _keyFiltroDenegados, filtro.tiposDenegados.map((t) => t.name).toList());
+    // Claves del formato viejo: ya migradas, no dejarlas crecer.
+    await prefs.remove(_keyFiltroEvento);
+    await prefs.remove(_keyFiltroPuerta);
     notifyListeners();
   }
 
   Future<void> triggerScanFeedback() async {
     switch (_scanFeedback) {
       case ScanFeedback.sound:
-        await _audioPlayer.play(AssetSource('sounds/scan_sound.mp3'));
+        final player = _audioPlayer ??= AudioPlayer();
+        await player.play(AssetSource(scanSoundAsset));
         break;
       case ScanFeedback.vibration:
         final hasVibrator = await Vibration.hasVibrator();
@@ -246,9 +169,34 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
+  /// Aviso fuerte e incondicional para accesos denegados o usuarios
+  /// inactivos: sonido de error propio + vibración doble, sin depender del
+  /// ajuste de feedback del operador.
+  Future<void> playErrorFeedback() async {
+    try {
+      final player = _audioPlayer ??= AudioPlayer();
+      await player.play(AssetSource(errorSoundAsset));
+    } catch (_) {
+      // Tests o fallo del audio propio: queda el beep del sistema como red.
+      try {
+        await SystemSound.play(SystemSoundType.alert);
+      } catch (_) {
+        // Sin canal de plataforma (tests): la vibración sigue.
+      }
+    }
+    try {
+      final hasVibrator = await Vibration.hasVibrator();
+      if (hasVibrator) {
+        await Vibration.vibrate(pattern: [0, 400, 150, 400]);
+      }
+    } catch (_) {
+      // Equipo sin vibrador o canal no disponible: el sonido ya avisó.
+    }
+  }
+
   @override
   void dispose() {
-    _audioPlayer.dispose();
+    _audioPlayer?.dispose();
     super.dispose();
   }
 }

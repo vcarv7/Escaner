@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/evento.dart';
 import '../../providers/evento_provider.dart';
 
@@ -20,85 +21,141 @@ class EventoSelectorDialog extends StatefulWidget {
 
 class _EventoSelectorDialogState extends State<EventoSelectorDialog> {
   Evento? _eventoSeleccionado;
-  bool _esDoble = false;
 
   @override
   Widget build(BuildContext context) {
-    final eventosFiltrados = Evento.values.where((e) => e.esDoble == _esDoble).toList();
+    final sencillos = Evento.values.where((e) => !e.esDoble).toList();
+    final dobles = Evento.values.where((e) => e.esDoble).toList();
 
     return AlertDialog(
-      titlePadding: const EdgeInsets.only(top: 12, left: 20, right: 16),
+      titlePadding: const EdgeInsets.only(top: 16, left: 24, right: 12),
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text('Evento', style: TextStyle(fontSize: 18)),
+          const Text(
+            'Evento',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
           IconButton(
-            icon: const Icon(Icons.close, size: 20),
+            icon: const Icon(Icons.close, size: 22),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
       ),
+      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
       content: SizedBox(
         width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Doble', style: TextStyle(fontSize: 14)),
-                Switch(
-                  value: _esDoble,
-                  onChanged: (value) {
-                    setState(() {
-                      _esDoble = value;
-                      _eventoSeleccionado = null;
-                    });
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            ...eventosFiltrados.map((evento) {
-              final isSelected = _eventoSeleccionado == evento;
-              return SizedBox(
-                height: 44,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  leading: Icon(
-                    isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                    color: isSelected ? Theme.of(context).colorScheme.primary : null,
-                    size: 22,
-                  ),
-                  title: Text(
-                    evento.displayName,
-                    style: const TextStyle(fontSize: 15),
-                  ),
-                  onTap: () => setState(() => _eventoSeleccionado = evento),
-                ),
-              );
-            }),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildGrupo(numero: '1', titulo: 'Sencillo', eventos: sencillos),
+              const SizedBox(height: 20),
+              _buildGrupo(numero: '2', titulo: 'Doble', eventos: dobles),
+            ],
+          ),
         ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar', style: TextStyle(fontSize: 14)),
+          child: const Text('Cancelar', style: TextStyle(fontSize: 15)),
         ),
-        ElevatedButton(
-          onPressed: _eventoSeleccionado != null
-              ? () {
-                  context.read<EventoProvider>().seleccionarEvento(_eventoSeleccionado!);
-                  Navigator.of(context).pop(_eventoSeleccionado);
-                }
-              : null,
-          style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          ),
-          child: const Text('OK', style: TextStyle(fontSize: 14)),
+        FilledButton(
+          onPressed: _eventoSeleccionado != null ? _confirmar : null,
+          child: const Text('Aceptar', style: TextStyle(fontSize: 15)),
         ),
       ],
+    );
+  }
+
+  void _confirmar() {
+    context.read<EventoProvider>().seleccionarEvento(_eventoSeleccionado!);
+    Navigator.of(context).pop(_eventoSeleccionado);
+  }
+
+  Widget _buildGrupo({
+    required String numero,
+    required String titulo,
+    required List<Evento> eventos,
+  }) {
+    final children = <Widget>[
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.primarySoft,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: const BoxDecoration(
+                color: AppTheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Text(
+                  numero,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              titulo,
+              style: const TextStyle(
+                color: AppTheme.primary,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+
+    for (var i = 0; i < eventos.length; i++) {
+      children.add(_buildOpcion(eventos[i]));
+      if (i < eventos.length - 1) {
+        children.add(const Divider(height: 1));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+  }
+
+  Widget _buildOpcion(Evento evento) {
+    final seleccionado = _eventoSeleccionado == evento;
+    return InkWell(
+      onTap: () => setState(() => _eventoSeleccionado = evento),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              seleccionado
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              size: 26,
+              color: seleccionado ? AppTheme.primary : AppTheme.textDescription,
+            ),
+            const SizedBox(width: 12),
+            Text(evento.displayName, style: const TextStyle(fontSize: 16)),
+          ],
+        ),
+      ),
     );
   }
 }

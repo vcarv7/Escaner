@@ -9,7 +9,7 @@ Future<void> main() async {
   // runZonedGuarded envuelve TODO, incluido ensureInitialized: el await de
   // initPlatformTls() crea una zona nueva y Flutter exige que el binding y
   // runApp se inicialicen en la misma.
-  runZonedGuarded(() async {
+  await runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
 
     initAppLogger();

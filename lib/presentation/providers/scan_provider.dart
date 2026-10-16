@@ -3,14 +3,31 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/services/storage_service.dart';
 import '../../data/services/auto_delete_service.dart';
+import '../../data/services/excel_import_service.dart';
+import '../../data/services/import_merge_service.dart';
 import '../../domain/entities/scan_record.dart';
 import '../../domain/entities/evento.dart';
+import '../../domain/entities/persona.dart';
 import '../../core/utils/validation_utils.dart';
 import '../providers/persona_provider.dart';
 
+/// Resultado de un intento de escaneo.
+enum ScanOutcome {
+  /// Quedó registrado: la persona está en el catálogo.
+  registrado,
+
+  /// Duplicado del mismo evento el mismo día: el intento queda `denied`.
+  duplicado,
+
+  /// Solapín fuera del catálogo: no se registra nada, solo se avisa.
+  inactivo,
+
+  /// Código con formato inválido: no se registra nada.
+  invalido,
+}
+
 class ScanProvider extends ChangeNotifier {
   List<ScanRecord> _records = [];
-  List<ScanRecord> _trashRecords = [];
   bool _isLoading = true;
   bool _initialized = false;
 
@@ -19,7 +36,6 @@ class ScanProvider extends ChangeNotifier {
       StreamController<AutoDeleteNotification>.broadcast();
 
   List<ScanRecord> get records => List.unmodifiable(_records);
-  List<ScanRecord> get trashRecords => List.unmodifiable(_trashRecords);
   bool get isLoading => _isLoading;
 
   Stream<AutoDeleteNotification> get autoDeleteNotifications =>
@@ -28,7 +44,6 @@ class ScanProvider extends ChangeNotifier {
   @override
   void dispose() {
     _autoDeleteTimer?.cancel();
-    AutoDeleteService.detener();
     _notifController.close();
     super.dispose();
   }
@@ -37,9 +52,7 @@ class ScanProvider extends ChangeNotifier {
     if (_initialized) return;
     _initialized = true;
     _records = await StorageService.loadRecords();
-    _trashRecords = await StorageService.loadTrash();
     _isLoading = false;
-    AutoDeleteService.iniciar();
     _applyAutoDelete();
     _autoDeleteTimer =
         Timer.periodic(const Duration(hours: 1), (_) => _applyAutoDelete());
@@ -47,24 +60,27 @@ class ScanProvider extends ChangeNotifier {
   }
 
   void _applyAutoDelete() {
-    final notif = AutoDeleteService.revisarScanRecords(_records, _trashRecords);
-    if (notif.itemsMovidosAPapelera > 0 || notif.itemsEliminados > 0) {
+    final notif = AutoDeleteService.revisarScanRecords(_records);
+    if (notif.itemsEliminados > 0 || notif.eventosPodados > 0) {
       _records = notif.recordsRestantes;
-      _trashRecords = notif.trashActualizada;
       _saveRecords();
-      _saveTrash();
       _notifController.add(notif);
       notifyListeners();
     }
   }
 
-  bool processScan(String code, Evento evento, String? puerta, PersonaProvider personaProvider,
+  ScanOutcome processScan(String code, Evento evento, String? puerta, PersonaProvider personaProvider,
       {DateTime? timestamp}) {
     final codeNormalized = code.toUpperCase();
-    if (!_isValidCode(codeNormalized)) return false;
+    if (!_isValidCode(codeNormalized)) return ScanOutcome.invalido;
 
     final persona = personaProvider.findPersona(codeNormalized);
-    final nuevoStatus = persona != null ? ScanStatus.reserved : ScanStatus.inactive;
+    if (persona == null) {
+      // Solapín fuera del catálogo (el sync baja solo activos): no se registra
+      // nada ni se toca el historial; la UI solo avisa "Usuario Inactivo".
+      return ScanOutcome.inactivo;
+    }
+
     // [timestamp] es un hook de test para simular otro día; en producción es ahora.
     final now = timestamp ?? DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
@@ -74,7 +90,10 @@ class ScanProvider extends ChangeNotifier {
     final existingIndex = _records.indexWhere(
       (r) => r.code.toUpperCase() == codeNormalized &&
              r.eventos.any((e) => e.evento == evento &&
-                 e.timestamp.isAfter(todayStart) && e.timestamp.isBefore(todayEnd))
+                 // Barrera inicial cerrada: un escaneo a las 00:00:00.000
+                 // exactas también cuenta para el dedup del día.
+                 !e.timestamp.isBefore(todayStart) &&
+                 e.timestamp.isBefore(todayEnd))
     );
 
     if (existingIndex != -1) {
@@ -93,7 +112,7 @@ class ScanProvider extends ChangeNotifier {
       );
       _saveRecords();
       notifyListeners();
-      return false;
+      return ScanOutcome.duplicado;
     }
 
     // Buscar si el código ya existe (para agregar evento a record existente)
@@ -104,82 +123,70 @@ class ScanProvider extends ChangeNotifier {
     if (sameCodeIndex != -1) {
       final existing = _records[sameCodeIndex];
       _records[sameCodeIndex] = existing.copyWith(
-        status: nuevoStatus,
+        status: ScanStatus.reserved,
         eventos: [...existing.eventos, EventoScan(
           evento: evento,
           timestamp: now,
           puerta: puerta,
-          status: nuevoStatus,
+          status: ScanStatus.reserved,
         )],
       );
       _saveRecords();
       notifyListeners();
-      return true;
+      return ScanOutcome.registrado;
     }
 
-    // CASO C: Código nuevo - determinar status
+    // CASO C: Código nuevo. La persona existe: los desconocidos se cortaron
+    // arriba, así que el registro siempre nace reserved.
     _records.add(ScanRecord(
       id: const Uuid().v4(),
       code: codeNormalized,
       type: ValidationUtils.detectType(codeNormalized),
       scannedAt: now,
-      personaId: persona?.idPersona,
-      personaSolapine: persona?.solapin,
-      personaNombre: persona?.nombreCompleto,
-      categoriaResidente: persona?.categoriaResidente ?? 1,
-      eventos: [EventoScan(evento: evento, timestamp: now, puerta: puerta, status: nuevoStatus)],
-      status: nuevoStatus,
-      isDuplicate: false,
+      personaId: persona.idPersona,
+      personaSolapine: persona.solapin,
+      personaNombre: persona.nombreCompleto,
+      personaArea: persona.area,
+      categoriaResidente: persona.categoriaResidente,
+      eventos: [EventoScan(evento: evento, timestamp: now, puerta: puerta, status: ScanStatus.reserved)],
+      status: ScanStatus.reserved,
     ));
     _saveRecords();
     notifyListeners();
-    return true;
+    return ScanOutcome.registrado;
+  }
+
+  /// Unifica una lista de accesos importada (Excel de otro operador) con los
+  /// escaneos locales. Devuelve el resumen para la UI y persiste si hubo
+  /// cambios.
+  ImportResumen applyImport(
+    List<FilaImportada> filas,
+    Persona? Function(String codigo) resolverPersona,
+  ) {
+    final resultado =
+        ImportMergeService.merge(_records, filas, resolverPersona);
+    _records = resultado.records;
+    if (resultado.resumen.huboCambios) {
+      _saveRecords();
+    }
+    notifyListeners();
+    return resultado.resumen;
   }
 
   bool _isValidCode(String code) => ValidationUtils.isValidCode(code);
 
-  void deleteRecord(ScanRecord record) {
-    _records.removeWhere((r) => r.id == record.id);
-    _trashRecords.add(record);
-    _saveRecords();
-    _saveTrash();
-    notifyListeners();
+  /// Cola de escritura: encadena los guardados para que dos escaneos seguidos
+  /// no compitan por el mismo JSON (antes ganaba la última en terminar, no la
+  /// última lógica, y podía persistirse un estado viejo).
+  Future<void> _saveChain = Future<void>.value();
+
+  void _encolarSave(Future<void> Function() escribir) {
+    _saveChain = _saveChain.then((_) => escribir()).catchError((_) {});
   }
 
-  void restoreRecord(ScanRecord record) {
-    _trashRecords.removeWhere((r) => r.id == record.id);
-    final existingIdx = _records.indexWhere((r) => r.id == record.id);
-    if (existingIdx != -1) {
-      _records[existingIdx] = record;
-    } else {
-      _records.add(record);
-    }
-    _saveRecords();
-    _saveTrash();
-    notifyListeners();
+  void _saveRecords() {
+    _encolarSave(() async {
+      await StorageService.saveRecords(_records);
+    });
   }
-
-  void clearTrash() {
-    _trashRecords.clear();
-    StorageService.clearTrash();
-    notifyListeners();
-  }
-
-  void restoreAll() {
-    for (final record in List.from(_trashRecords)) {
-      _trashRecords.removeWhere((r) => r.id == record.id);
-      final existingIdx = _records.indexWhere((r) => r.id == record.id);
-      if (existingIdx != -1) {
-        _records[existingIdx] = record;
-      } else {
-        _records.add(record);
-      }
-    }
-    _saveRecords();
-    _saveTrash();
-    notifyListeners();
-  }
-
-  Future<void> _saveRecords() => StorageService.saveRecords(_records);
-  Future<void> _saveTrash() => StorageService.saveTrash(_trashRecords);
 }
