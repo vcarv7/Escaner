@@ -133,6 +133,17 @@ class ScanRecord {
         e.timestamp.day == dia.day);
   }
 
+  /// true si el registro tuvo actividad (su [ultimoEscaneo], o [scannedAt] si
+  /// no tiene eventos) en el día de [dia]. El feed del escáner muestra solo
+  /// los escaneos de HOY: al cambiar el día arranca vacío y los anteriores
+  /// quedan en Reporte.
+  bool tieneActividadEnDia(DateTime dia) {
+    final ultimo = ultimoEscaneo;
+    return ultimo.year == dia.year &&
+        ultimo.month == dia.month &&
+        ultimo.day == dia.day;
+  }
+
   /// Último intento cuyo evento esté en [filtro]. Con [filtro] vacío devuelve
   /// el último intento del registro; sin coincidencias, null.
   EventoScan? ultimoIntentoPara(List<Evento> filtro) {

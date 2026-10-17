@@ -142,6 +142,21 @@ void main() {
     expect(find.text('4 Solapines'), findsNothing);
   });
 
+  testWidgets('el feed solo muestra los escaneos de HOY', (tester) async {
+    final ayer = DateTime.now().subtract(const Duration(days: 1));
+    scanProvider.processScan('ABC005', Evento.desayuno, '111', personaProvider,
+        timestamp: ayer);
+
+    await montar(tester, filtro: null, limite: 3);
+    expect(find.byType(ScanRecordCard), findsNWidgets(3));
+    // El escaneo de ayer no entra al feed…
+    expect(find.text('Cinco'), findsNothing);
+
+    // …pero sigue disponible en Reporte con el filtro de ese día.
+    await montar(tester, filtro: FiltroData(fecha: ayer), limite: null);
+    expect(find.text('Cinco'), findsOneWidget);
+  });
+
   testWidgets('en Reporte (limite null) se ven todos los resultados',
       (tester) async {
     await montar(

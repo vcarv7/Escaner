@@ -291,6 +291,30 @@ void main() {
       );
     });
 
+    test('tieneActividadEnDia usa el último intento del registro', () {
+      final record = conEventos([
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8)),
+        intento(Evento.almuerzo, DateTime(2026, 10, 9, 12)),
+      ]);
+
+      expect(record.tieneActividadEnDia(DateTime(2026, 10, 9)), isTrue);
+      expect(record.tieneActividadEnDia(DateTime(2026, 10, 8)), isFalse);
+    });
+
+    test('tieneActividadEnDia cae a scannedAt sin eventos', () {
+      final record = ScanRecord(
+        id: 'id-1',
+        code: 'ABC123',
+        type: ScanType.solapine,
+        scannedAt: DateTime(2026, 10, 9, 8),
+        eventos: const [],
+        status: ScanStatus.reserved,
+      );
+
+      expect(record.tieneActividadEnDia(DateTime(2026, 10, 9)), isTrue);
+      expect(record.tieneActividadEnDia(DateTime(2026, 10, 10)), isFalse);
+    });
+
     test('denegadosDelDia cuenta solo los intentos denegados', () {
       final record = conEventos([
         intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),

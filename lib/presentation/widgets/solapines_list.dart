@@ -49,13 +49,17 @@ class SolapinesList extends StatelessWidget {
         final List<ScanRecord> paraContar;
 
         if (filtroActual == null) {
-          // Feed del escáner: sin filtros, últimos por actividad global.
-          conjunto = provider.records;
+          // Feed del escáner: SOLO los escaneos de HOY —al cambiar el día
+          // arranca vacío—, últimos por actividad. Los días anteriores quedan
+          // en Reporte.
+          final hoy = DateTime.now();
+          conjunto = provider.records
+              .where((r) => r.tieneActividadEnDia(hoy))
+              .toList();
           ordenados = List<ScanRecord>.from(conjunto)
             ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
           // Contador del feed: solapines de HOY del evento seleccionado. Un
           // duplicado no infla el número: cuenta personas, no intentos.
-          final hoy = DateTime.now();
           paraContar = eventoActual == null
               ? const <ScanRecord>[]
               : conjunto

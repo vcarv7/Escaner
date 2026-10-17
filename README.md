@@ -208,6 +208,8 @@ en el selector.
   papelera; a los **30 días** se elimina definitivamente. El operador recibe un
   aviso con lo movido y lo eliminado.
 - La papelera permite restaurar uno por uno, restaurar todo o vaciarla.
+- El feed del escáner (home) muestra solo los escaneos de **HOY** (máximo 3):
+  al cambiar el día arranca vacío. Los días anteriores quedan en Reporte.
 - **Filtros**: fecha única, rango predefinido (hoy, ayer, últimos 7, últimos 30,
   esta semana, este mes) o rango personalizado; más filtro por evento y por
   puerta. Orden ascendente o descendente.
