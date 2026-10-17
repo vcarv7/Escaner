@@ -49,22 +49,22 @@ class SolapinesList extends StatelessWidget {
         final List<ScanRecord> paraContar;
 
         if (filtroActual == null) {
-          // Feed del escáner: SOLO los escaneos de HOY —al cambiar el día
-          // arranca vacío—, últimos por actividad. Los días anteriores quedan
-          // en Reporte.
+          // Feed del escáner: SOLO los escaneos de HOY del evento seleccionado
+          // —al cambiar el día o el evento arranca vacío—, últimos por
+          // actividad. Sin evento, los de hoy de cualquier evento (el escáner
+          // está bloqueado igual). Lo demás queda en Reporte.
           final hoy = DateTime.now();
+          final evento = eventoActual;
           conjunto = provider.records
-              .where((r) => r.tieneActividadEnDia(hoy))
+              .where((r) =>
+                  r.tieneActividadEnDia(hoy) &&
+                  (evento == null || r.tieneEventoEnDia(evento, hoy)))
               .toList();
           ordenados = List<ScanRecord>.from(conjunto)
             ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
-          // Contador del feed: solapines de HOY del evento seleccionado. Un
-          // duplicado no infla el número: cuenta personas, no intentos.
-          paraContar = eventoActual == null
-              ? const <ScanRecord>[]
-              : conjunto
-                  .where((r) => r.tieneEventoEnDia(eventoActual!, hoy))
-                  .toList();
+          // Contador del feed: el mismo conjunto listado. Un duplicado no
+          // infla el número: cuenta personas, no intentos.
+          paraContar = evento == null ? const <ScanRecord>[] : conjunto;
         } else {
           conjunto =
               FilterService.aplicarFiltros(provider.records, filtroActual);
@@ -231,6 +231,7 @@ class SolapinesList extends StatelessWidget {
     }
 
     final horizontalPadding = MediaQuery.of(context).size.width > 400 ? 16.0 : 8.0;
+    final evento = eventoActual;
 
     return ListView.builder(
       itemCount: records.length,
@@ -239,11 +240,13 @@ class SolapinesList extends StatelessWidget {
         final record = records[index];
         return ScanRecordCard(
           record: record,
-          eventosFiltrados: filtro?.eventos ?? const [],
-          // El intento que matchea el filtro completo manda la vista de la
-          // tarjeta: fila, badge, fecha y denegados de ese día.
+          eventosFiltrados: filtro?.eventos ??
+              (evento == null ? const [] : [evento]),
+          // El intento de referencia manda la vista de la tarjeta: fila,
+          // badge, fecha y denegados de ese día. En Reporte es el que matchea
+          // el filtro completo; en el feed, el del evento seleccionado.
           referencia: filtro == null
-              ? null
+              ? (evento == null ? null : record.ultimoIntentoPara([evento]))
               : FilterService.ultimoIntentoCoincidente(record, filtro),
         );
       },

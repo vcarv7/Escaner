@@ -157,6 +157,23 @@ void main() {
     expect(find.text('Cinco'), findsOneWidget);
   });
 
+  testWidgets('el feed se filtra por el evento seleccionado', (tester) async {
+    // Los 4 sembrados son desayuno de HOY.
+    await montar(tester, filtro: null, limite: 3, eventoActual: Evento.desayuno);
+    expect(find.byType(ScanRecordCard), findsNWidgets(3));
+
+    // Cambiar de evento arranca vacío hasta que se escanee de ese evento.
+    await montar(
+        tester, filtro: null, limite: 3, eventoActual: Evento.desayunoDoble);
+    expect(find.byType(ScanRecordCard), findsNothing);
+    expect(find.text('Sin resultados'), findsOneWidget);
+
+    scanProvider.processScan('ABC005', Evento.almuerzo, '111', personaProvider);
+    await montar(tester, filtro: null, limite: 3, eventoActual: Evento.almuerzo);
+    expect(find.byType(ScanRecordCard), findsOneWidget);
+    expect(find.text('Cinco'), findsOneWidget);
+  });
+
   testWidgets('en Reporte (limite null) se ven todos los resultados',
       (tester) async {
     await montar(
