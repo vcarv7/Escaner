@@ -15,7 +15,11 @@ import '../scan_item/scan_item_constants.dart';
 /// puerta → validación → registro → aviso. Compartido por la cámara y la
 /// entrada manual: antes esto estaba duplicado en dos métodos casi idénticos
 /// que solo divergían en el origen del código.
-Future<void> registrarScan(BuildContext context, String code) async {
+///
+/// [manual] (botón Agregar Solapín) permite registrar códigos fuera del
+/// catálogo: nacen con el solapín como única información.
+Future<void> registrarScan(BuildContext context, String code,
+    {bool manual = false}) async {
   // Un barcode puede traer espacios o saltos de línea: normalizar UNA vez
   // acá para que validación, registro y feedback usen el mismo valor.
   final codigo = code.trim().toUpperCase();
@@ -62,6 +66,7 @@ Future<void> registrarScan(BuildContext context, String code) async {
     eventoProvider.eventoActual!,
     puerta,
     personaProvider,
+    permitirDesconocido: manual,
   );
 
   _showScanFeedback(context, codigo, outcome, provider);
@@ -92,6 +97,11 @@ void _showScanFeedback(
 
   if (outcome == ScanOutcome.registrado) {
     context.read<SettingsProvider>().triggerScanFeedback();
+    if (item.sinPersona) {
+      // Ingreso manual fuera del catálogo: el solapín es lo único que hay.
+      OverlayMessage.success(context, item.code);
+      return;
+    }
     final categoria = item.categoriaResidente == 1 ? 'Interno' : 'Externo';
     final nombre = (item.personaNombre ?? '').trim();
     // Con nombre vacío en el catálogo, mostrar el código.

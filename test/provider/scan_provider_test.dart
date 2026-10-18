@@ -201,6 +201,49 @@ void main() {
     });
   });
 
+  group('processScan - ingreso manual (permitirDesconocido)', () {
+    test('un código fuera del catálogo se registra con solo el solapín', () {
+      final outcome = scanProvider.processScan(
+        'T99999',
+        Evento.desayuno,
+        '121',
+        personaProvider,
+        permitirDesconocido: true,
+      );
+
+      expect(outcome, ScanOutcome.registrado);
+      final record = scanProvider.records.single;
+      expect(record.code, 'T99999');
+      expect(record.sinPersona, isTrue);
+      expect(record.personaSolapine, 'T99999');
+      expect(record.personaNombre, isNull);
+      expect(record.status, ScanStatus.reserved);
+    });
+
+    test('por cámara (sin el flag) el desconocido sigue siendo inactivo', () {
+      final outcome = scanProvider.processScan(
+          'T99999', Evento.desayuno, '121', personaProvider);
+
+      expect(outcome, ScanOutcome.inactivo);
+      expect(scanProvider.records, isEmpty);
+    });
+
+    test('el duplicado del mismo evento y día queda denegado', () {
+      scanProvider.processScan(
+          'T99999', Evento.desayuno, '121', personaProvider,
+          permitirDesconocido: true);
+      final outcome = scanProvider.processScan(
+          'T99999', Evento.desayuno, '121', personaProvider,
+          permitirDesconocido: true);
+
+      expect(outcome, ScanOutcome.duplicado);
+      final record = scanProvider.records.single;
+      expect(record.status, ScanStatus.denied);
+      expect(record.eventos, hasLength(2));
+      expect(record.eventos.last.status, ScanStatus.denied);
+    });
+  });
+
   group('applyImport', () {
     test('unifica por solapín y deja el duplicado como denegado', () {
       scanProvider.processScan('ABC001', Evento.desayuno, '132', personaProvider,

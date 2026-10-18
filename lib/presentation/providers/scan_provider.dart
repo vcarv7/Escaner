@@ -69,13 +69,16 @@ class ScanProvider extends ChangeNotifier {
     }
   }
 
+  /// [permitirDesconocido] lo usa el ingreso manual: un código fuera del
+  /// catálogo se registra igual (nace con solo el solapín); por cámara queda
+  /// el aviso "Usuario Inactivo" sin registrar nada.
   ScanOutcome processScan(String code, Evento evento, String? puerta, PersonaProvider personaProvider,
-      {DateTime? timestamp}) {
+      {DateTime? timestamp, bool permitirDesconocido = false}) {
     final codeNormalized = code.toUpperCase();
     if (!_isValidCode(codeNormalized)) return ScanOutcome.invalido;
 
     final persona = personaProvider.findPersona(codeNormalized);
-    if (persona == null) {
+    if (persona == null && !permitirDesconocido) {
       // Solapín fuera del catálogo (el sync baja solo activos): no se registra
       // nada ni se toca el historial; la UI solo avisa "Usuario Inactivo".
       return ScanOutcome.inactivo;
@@ -136,18 +139,18 @@ class ScanProvider extends ChangeNotifier {
       return ScanOutcome.registrado;
     }
 
-    // CASO C: Código nuevo. La persona existe: los desconocidos se cortaron
-    // arriba, así que el registro siempre nace reserved.
+    // CASO C: Código nuevo. La persona puede faltar si vino del ingreso manual
+    // (`permitirDesconocido`): en ese caso el solapín es la única información.
     _records.add(ScanRecord(
       id: const Uuid().v4(),
       code: codeNormalized,
       type: ValidationUtils.detectType(codeNormalized),
       scannedAt: now,
-      personaId: persona.idPersona,
-      personaSolapine: persona.solapin,
-      personaNombre: persona.nombreCompleto,
-      personaArea: persona.area,
-      categoriaResidente: persona.categoriaResidente,
+      personaId: persona?.idPersona,
+      personaSolapine: persona?.solapin ?? codeNormalized,
+      personaNombre: persona?.nombreCompleto,
+      personaArea: persona?.area,
+      categoriaResidente: persona?.categoriaResidente ?? 1,
       eventos: [EventoScan(evento: evento, timestamp: now, puerta: puerta, status: ScanStatus.reserved)],
       status: ScanStatus.reserved,
     ));

@@ -92,6 +92,10 @@ class ScanCardIdentity extends StatelessWidget {
   }
 
   Widget _buildCategoria() {
+    // Ingreso manual fuera del catálogo: sin persona no hay categoría que
+    // mostrar; la tarjeta queda solo con el solapín.
+    if (record.sinPersona) return const SizedBox.shrink();
+
     final isInterno = record.categoriaResidente == 1;
     final color = isInterno ? Colors.blue : Colors.orange;
     final bgColor = isInterno ? Colors.blue.shade50 : Colors.orange.shade50;

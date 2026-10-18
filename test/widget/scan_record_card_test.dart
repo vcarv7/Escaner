@@ -399,4 +399,33 @@ void main() {
 
     expect(find.text('Acceso múltiple y cruzado ×2'), findsOneWidget);
   });
+
+  testWidgets('un registro manual sin persona muestra solo el solapín',
+      (tester) async {
+    final record = ScanRecord(
+      id: '13',
+      code: 'T99999',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 10, 18, 8),
+      personaSolapine: 'T99999',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 18, 8),
+          puerta: '121',
+        ),
+      ],
+      status: ScanStatus.reserved,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+    );
+
+    expect(find.text('Solapín: T99999'), findsOneWidget);
+    expect(find.text('Reservado'), findsOneWidget);
+    // Sin persona no hay categoría que mostrar.
+    expect(find.text('Interno'), findsNothing);
+    expect(find.text('Externo'), findsNothing);
+  });
 }

@@ -97,6 +97,11 @@ class ScanRecord {
         .reduce((a, b) => a.isAfter(b) ? a : b);
   }
 
+  /// true si el registro no tiene datos de persona: ingreso manual de un
+  /// código fuera del catálogo. La tarjeta y el export muestran solo el
+  /// solapín.
+  bool get sinPersona => personaId == null && personaNombre == null;
+
   /// Cantidad de intentos del mismo evento en el mismo día calendario que
   /// [intento]: "cuántas veces pasó".
   int vecesEnDiaDe(EventoScan intento) {

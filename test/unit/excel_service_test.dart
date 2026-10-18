@@ -238,5 +238,27 @@ void main() {
       expect(rows, hasLength(1));
       expect(rows.single[9], 'Denegado');
     });
+
+    test('sin datos de persona deja el nombre y el área vacíos', () {
+      final r = record(
+        code: 'T99999',
+        solapin: 'T99999', // ingreso manual: el solapín es lo único que hay
+        scannedAt: DateTime(2026, 10, 18, 8, 0, 5),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 18, 8, 0, 5),
+            puerta: '121',
+          ),
+        ],
+      );
+
+      final rows = ExcelService.buildRows([r]);
+
+      expect(rows.single[0], isEmpty); // Nombre
+      expect(rows.single[1], 'T99999'); // Credencial
+      expect(rows.single[2], isEmpty); // Área
+      expect(rows.single[9], 'Acceso');
+    });
   });
 }

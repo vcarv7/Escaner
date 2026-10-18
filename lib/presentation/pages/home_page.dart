@@ -88,7 +88,8 @@ class _HomePageState extends State<HomePage> {
   void _onItemScanned(String code) => registrarScan(context, code);
 
   void _showAddManualDialog() =>
-      AddManualDialog.show(context, (code) => registrarScan(context, code));
+      AddManualDialog.show(
+          context, (code) => registrarScan(context, code, manual: true));
 
   /// Iconos del AppBar de Reporte: fecha, evento y puerta abren sus diálogos
   /// de filtro (aplican en vivo). Quitar filtros se hace desde los chips de

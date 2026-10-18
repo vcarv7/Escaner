@@ -199,6 +199,14 @@ Fuera de esas franjas el operador debe elegirlo a mano.
 16 puertas en 3 comedores (`domain/entities/puerta.dart`), agrupadas por comedor
 en el selector.
 
+### Ingreso manual
+
+El botón **+** registra un código fuera del catálogo (el sync baja solo
+activos): el registro nace con el **solapín como única información** — la
+tarjeta muestra solo eso, sin categoría, y el export deja `Nombre` y `Área`
+vacíos. Por cámara, un código desconocido sigue avisando "Usuario Inactivo"
+sin registrarse.
+
 ## Datos locales y ciclo de vida
 
 - **Almacenamiento cifrado** vía `flutter_secure_storage`: `encryptedSharedPreferences`
