@@ -8,6 +8,7 @@ import '../providers/settings_provider.dart';
 import 'scan_item/scan_item_constants.dart';
 import 'scan_item/scan_record_card.dart';
 import 'common/empty_state.dart';
+import 'plan/plan_strip.dart';
 
 /// Lista de escaneos.
 ///
@@ -62,9 +63,9 @@ class SolapinesList extends StatelessWidget {
               .toList();
           ordenados = List<ScanRecord>.from(conjunto)
             ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
-          // Contador del feed: el mismo conjunto listado. Un duplicado no
-          // infla el número: cuenta personas, no intentos.
-          paraContar = evento == null ? const <ScanRecord>[] : conjunto;
+          // El contador del feed salió: la franja del plan usa
+          // `pasesValidosLocales` y Reporte cuenta el conjunto filtrado.
+          paraContar = const <ScanRecord>[];
         } else {
           conjunto =
               FilterService.aplicarFiltros(provider.records, filtroActual);
@@ -87,7 +88,12 @@ class SolapinesList extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHeader(context, solapineCount, tarjetaCount),
+            // El feed del escáner gestiona el plan de comidas; Reporte
+            // conserva el contador del conjunto filtrado.
+            if (filtroActual == null)
+              _buildPlanStrip(provider)
+            else
+              _buildHeader(context, solapineCount, tarjetaCount),
             if (filtroActual != null) _buildFiltroChips(context, filtroActual),
             Expanded(child: _buildList(context, visibles, filtroActual)),
           ],
@@ -96,9 +102,20 @@ class SolapinesList extends StatelessWidget {
     );
   }
 
-  /// Contador del conjunto listado: en Reporte, el filtro completo; en el
-  /// feed, los solapines de HOY del evento seleccionado. Se oculta cuando no
-  /// hay nada: el único mensaje de vacío es el EmptyState.
+  /// Franja del plan del feed: sin evento no muestra nada; el consumo sale de
+  /// los pases válidos locales del evento/día.
+  Widget _buildPlanStrip(ScanProvider provider) {
+    final evento = eventoActual;
+    if (evento == null) return const SizedBox.shrink();
+    return PlanStrip(
+      evento: evento,
+      consumidas: provider.pasesValidosLocales(evento, DateTime.now()),
+    );
+  }
+
+  /// Contador del conjunto listado (solo Reporte): refleja el filtro
+  /// completo. Se oculta cuando no hay nada: el único mensaje de vacío es el
+  /// EmptyState.
   Widget _buildHeader(
     BuildContext context,
     int solapineCount,

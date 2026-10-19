@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:provider/provider.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/domain/entities/persona.dart';
 import 'package:escaner_1/presentation/providers/persona_provider.dart';
+import 'package:escaner_1/presentation/providers/plan_provider.dart';
 import 'package:escaner_1/presentation/providers/scan_provider.dart';
 import 'package:escaner_1/presentation/providers/settings_provider.dart';
 import 'package:escaner_1/presentation/widgets/scan_item/scan_record_card.dart';
@@ -14,6 +16,7 @@ import '../provider/persona_provider_test.mocks.dart';
 void main() {
   late PersonaProvider personaProvider;
   late ScanProvider scanProvider;
+  late PlanProvider planProvider;
 
   setUp(() async {
     final mockRepository = MockPersonaRepository();
@@ -65,6 +68,7 @@ void main() {
     await personaProvider.loadFromCache();
 
     scanProvider = ScanProvider();
+    planProvider = PlanProvider();
     for (var i = 1; i <= 4; i++) {
       scanProvider.processScan(
         'ABC00$i',
@@ -78,6 +82,7 @@ void main() {
   tearDown(() {
     personaProvider.dispose();
     scanProvider.dispose();
+    planProvider.dispose();
   });
 
   Future<void> montar(
@@ -90,13 +95,16 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SolapinesList(
-            provider: scanProvider,
-            filtro: filtro,
-            limite: limite,
-            eventoActual: eventoActual,
+      ChangeNotifierProvider<PlanProvider>.value(
+        value: planProvider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SolapinesList(
+              provider: scanProvider,
+              filtro: filtro,
+              limite: limite,
+              eventoActual: eventoActual,
+            ),
           ),
         ),
       ),
@@ -111,35 +119,21 @@ void main() {
     expect(find.byType(ScanRecordCard), findsNWidgets(3));
   });
 
-  testWidgets('el feed cuenta solo los solapines de hoy del evento actual',
+  testWidgets('el feed del escáner cambia el contador por la franja del plan',
       (tester) async {
-    // Un desayuno de AYER y un almuerzo de HOY no deben sumar al contador.
-    final ayer = DateTime.now().subtract(const Duration(days: 1));
-    scanProvider.processScan('ABC005', Evento.desayuno, '111', personaProvider,
-        timestamp: ayer);
-    scanProvider.processScan('ABC006', Evento.almuerzo, '111', personaProvider);
-
-    // Desayuno de hoy: los 4 sembrados (el de ayer no cuenta).
     await montar(
       tester,
       filtro: null,
       limite: 3,
       eventoActual: Evento.desayuno,
     );
-    expect(find.text('4 Solapines'), findsOneWidget);
-
-    // Cambiar a Almuerzo: arranca con el único almuerzo de hoy.
-    await montar(
-      tester,
-      filtro: null,
-      limite: 3,
-      eventoActual: Evento.almuerzo,
-    );
-    expect(find.text('1 Solapín'), findsOneWidget);
-
-    // Sin evento seleccionado no hay contador.
-    await montar(tester, filtro: null, limite: 3);
+    expect(find.byKey(const ValueKey('plan_crear')), findsOneWidget);
+    // El contador viejo ya no existe en el feed.
     expect(find.text('4 Solapines'), findsNothing);
+
+    // Sin evento seleccionado la franja no aparece.
+    await montar(tester, filtro: null, limite: 3);
+    expect(find.byKey(const ValueKey('plan_crear')), findsNothing);
   });
 
   testWidgets('el feed solo muestra los escaneos de HOY', (tester) async {
