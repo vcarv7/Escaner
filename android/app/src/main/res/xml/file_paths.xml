@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rutas expuestas por el FileProvider para el instalador del actualizador.
+     La APK se descarga en <cacheDir>/updates/ (AppUpdateService). -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

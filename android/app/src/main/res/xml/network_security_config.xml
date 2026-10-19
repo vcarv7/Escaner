@@ -11,7 +11,10 @@
   avalar alimentacion-preview.din.uci.cu y 10.11.2.55, nunca otro sitio.
 -->
 <network-security-config>
-    <base-config>
+    <!-- cleartextTrafficPermitted: TEMPORAL para la fase de prueba: permite
+         descargar la APK del actualizador por HTTP desde la PC del CI en la
+         red interna. Quitar cuando el servidor sirva por HTTPS. -->
+    <base-config cleartextTrafficPermitted="true">
         <certificates src="system" />
         <certificates src="@raw/ca_corporativa" />
     </base-config>

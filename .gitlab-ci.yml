@@ -18,7 +18,25 @@ build_apk:
       New-Item -ItemType Directory -Force -Path $ksDir | Out-Null
       [IO.File]::WriteAllBytes("$ksDir\siga-escaner-release.keystore", [Convert]::FromBase64String($env:KEYSTORE_B64))
       [IO.File]::WriteAllBytes((Join-Path $env:CI_PROJECT_DIR "android\key.properties"), [Convert]::FromBase64String($env:KEY_PROPERTIES_B64))
-    - '& $flutter build apk --release --no-pub --build-number=$env:CI_PIPELINE_IID'
+    # +100: los builds del CI arrancan por encima de cualquier versionCode previo.
+    - $buildCode = [int]$env:CI_PIPELINE_IID + 100
+    - '& $flutter build apk --release --no-pub --build-number=$buildCode'
+    - |
+      # Publica en el "servidor" local del actualizador (fase de prueba: esta PC).
+      $outDir = "C:\GitLab-Runner\apk"
+      New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+      Copy-Item "$env:CI_PROJECT_DIR\build\app\outputs\flutter-apk\app-release.apk" (Join-Path $outDir "app-release.apk") -Force
+      $versionLine = (Select-String -Path "$env:CI_PROJECT_DIR\pubspec.yaml" -Pattern '^version:\s*(.+)').Matches[0].Groups[1].Value
+      $vname = ($versionLine -split '\+')[0]
+      $notes = (& git -C $env:CI_PROJECT_DIR log -1 --pretty=%s)
+      $manifest = @{
+        versionCode = $buildCode
+        versionName = $vname
+        file        = "app-release.apk"
+        notes       = $notes
+      } | ConvertTo-Json
+      [IO.File]::WriteAllText((Join-Path $outDir "latest.json"), $manifest)
+      Write-Output "Publicado en $outDir : app-release.apk + latest.json (code $buildCode, $vname)"
   artifacts:
     name: "siga-apk-$CI_PIPELINE_IID"
     paths:

@@ -3,6 +3,7 @@ import '../widgets/settings/about_card.dart';
 import '../widgets/settings/account_card.dart';
 import '../widgets/settings/feedback_card.dart';
 import '../widgets/settings/sync_card.dart';
+import '../widgets/settings/update_card.dart';
 
 /// Ajustes: sincronización, feedback de escaneo, cuenta y acerca de.
 ///
@@ -30,6 +31,10 @@ class SettingsPage extends StatelessWidget {
             _buildSectionTitle('CUENTA', colorScheme),
             const SizedBox(height: 8),
             const AccountCard(),
+            const SizedBox(height: 24),
+            _buildSectionTitle('ACTUALIZACIÓN', colorScheme),
+            const SizedBox(height: 8),
+            const UpdateCard(),
             const SizedBox(height: 24),
             _buildSectionTitle('ACERCA DE', colorScheme),
             const SizedBox(height: 8),
