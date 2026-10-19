@@ -173,11 +173,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('No se pudo conectar con el servidor'),
+      find.text('No se pudo conectar con el servidor'),
       findsOneWidget,
     );
     expect(
       find.byKey(const ValueKey('settings_update_check_button')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('respuesta inesperada del servidor se avisa sin tecnicismos',
+      (tester) async {
+    service.checkError =
+        const FormatException('El servidor respondió algo inesperado.');
+    await montar(tester);
+
+    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('El servidor respondió algo inesperado.'),
       findsOneWidget,
     );
   });

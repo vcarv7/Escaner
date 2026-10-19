@@ -89,7 +89,7 @@ class AppUpdateService {
     final data = response.data;
     if (data is! Map<String, dynamic>) {
       throw const FormatException(
-        'El servidor de actualizaciones respondió algo inesperado.',
+        'El servidor respondió algo inesperado.',
       );
     }
     final manifest = UpdateManifest.fromJson(data);

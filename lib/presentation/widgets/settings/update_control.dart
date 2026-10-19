@@ -127,8 +127,7 @@ class _UpdateControlState extends State<UpdateControl> {
 
   String _friendlyError(Object e) {
     if (e is DioException) {
-      return 'No se pudo conectar con el servidor de actualizaciones. '
-          'Verifica que la PC esté encendida.';
+      return 'No se pudo conectar con el servidor';
     }
     if (e is FormatException) {
       return e.message;
