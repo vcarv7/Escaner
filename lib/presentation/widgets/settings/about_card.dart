@@ -51,7 +51,7 @@ class _AboutCardState extends State<AboutCard> {
 
     final version = _versionCode == null
         ? AppConstants.appVersion
-        : '${AppConstants.appVersion} · código $_versionCode';
+        : '${AppConstants.appVersion} ($_versionCode)';
 
     return SettingsCard(
       child: Column(

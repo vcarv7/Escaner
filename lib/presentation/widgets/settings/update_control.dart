@@ -202,8 +202,8 @@ class _UpdateControlState extends State<UpdateControl> {
         return [
           // Solo el número de la nueva versión: sin notas ni commit messages.
           Text(
-            'Nueva versión: ${check.manifest.versionName} · '
-            'código ${check.manifest.versionCode}',
+            'Nueva versión: ${check.manifest.versionName} '
+            '(${check.manifest.versionCode})',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,

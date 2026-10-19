@@ -126,7 +126,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
     await tester.pumpAndSettle();
-    expect(find.text('Nueva versión: 0.9.1 · código 3'), findsOneWidget);
+    expect(find.text('Nueva versión: 0.9.1 (3)'), findsOneWidget);
     // Sin notas ni commit messages en el aviso.
     expect(find.text('Correcciones'), findsNothing);
 
@@ -213,7 +213,7 @@ void main() {
 
     expect(find.text('Versión'), findsOneWidget);
     expect(
-      find.text('${AppConstants.appVersion} · código 2'),
+      find.text('${AppConstants.appVersion} (2)'),
       findsOneWidget,
     );
     expect(find.text('Buscar actualización'), findsOneWidget);
