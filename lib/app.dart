@@ -9,6 +9,7 @@ import 'presentation/providers/evento_provider.dart';
 import 'presentation/providers/auth_provider.dart';
 import 'presentation/providers/persona_provider.dart';
 import 'presentation/providers/puerta_provider.dart';
+import 'presentation/providers/plan_provider.dart';
 import 'presentation/pages/home_page.dart';
 
 class App extends StatelessWidget {
@@ -24,6 +25,7 @@ class App extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => PersonaProvider()..init()),
         ChangeNotifierProvider(create: (_) => PuertaProvider()),
+        ChangeNotifierProvider(create: (_) => PlanProvider()..init()),
       ],
       child: MaterialApp(
         title: 'SIGA',
