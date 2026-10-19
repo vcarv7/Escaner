@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_constants.dart';
 import 'settings_card.dart';
+import 'update_control.dart';
 
-/// Tarjeta ACERCA DE: versión y marca institucional.
+/// Tarjeta ACERCA DE: versión, actualización de la app y marca institucional.
 class AboutCard extends StatelessWidget {
   const AboutCard({super.key});
 
@@ -33,6 +34,8 @@ class AboutCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          const UpdateControl(),
           const SizedBox(height: 16),
           const SettingsDivider(),
           const SizedBox(height: 12),

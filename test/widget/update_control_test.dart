@@ -1,0 +1,208 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:escaner_1/core/constants/app_constants.dart';
+import 'package:escaner_1/data/services/app_update_service.dart';
+import 'package:escaner_1/presentation/widgets/settings/about_card.dart';
+import 'package:escaner_1/presentation/widgets/settings/update_control.dart';
+
+/// Servicio falso: sin red ni canal nativo.
+class FakeAppUpdateService extends AppUpdateService {
+  UpdateCheck? checkResult;
+  Object? checkError;
+  Object? downloadError;
+
+  /// Deja la descarga colgada hasta que la UI cancele.
+  bool gateDownload = false;
+
+  final List<CancelToken?> cancelTokens = [];
+  int installCalls = 0;
+
+  @override
+  Future<UpdateCheck> check() async {
+    if (checkError != null) throw checkError!;
+    return checkResult!;
+  }
+
+  @override
+  Future<String> downloadApk(
+    String url, {
+    void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) async {
+    cancelTokens.add(cancelToken);
+    onProgress?.call(50, 100);
+    if (downloadError != null) throw downloadError!;
+    if (gateDownload) {
+      final completer = Completer<void>();
+      unawaited(cancelToken?.whenCancel.then((_) => completer.complete()));
+      await completer.future;
+      throw DioException(
+        requestOptions: RequestOptions(path: url),
+        type: DioExceptionType.cancel,
+      );
+    }
+    return '/tmp/siga-update.apk';
+  }
+
+  @override
+  Future<void> installApk(String path) async {
+    installCalls++;
+  }
+}
+
+UpdateCheck _check({bool available = true}) => UpdateCheck(
+      manifest: const UpdateManifest(
+        versionCode: 3,
+        versionName: '0.9.1',
+        file: 'siga-release.apk',
+        notes: 'Correcciones',
+      ),
+      installed: const InstalledVersion(versionCode: 2, versionName: '0.9.0'),
+      available: available,
+      apkUrl: 'http://servidor/siga-release.apk',
+    );
+
+void main() {
+  late FakeAppUpdateService service;
+
+  setUp(() {
+    service = FakeAppUpdateService();
+  });
+
+  Future<void> montar(WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(600, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: UpdateControl(service: service),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('arranca con el botón de buscar actualización', (tester) async {
+    await montar(tester);
+
+    expect(find.text('Buscar actualización'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings_update_cancel_button')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('al día avisa que no hay nada nuevo', (tester) async {
+    service.checkResult = _check(available: false);
+    await montar(tester);
+
+    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ya tienes la última versión.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings_update_check_button')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('disponible: la descarga muestra progreso y cancelar',
+      (tester) async {
+    service.checkResult = _check();
+    service.gateDownload = true;
+    await montar(tester);
+
+    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nueva versión disponible'), findsOneWidget);
+
+    await tester.tap(
+        find.byKey(const ValueKey('settings_update_download_button')));
+    await tester.pump();
+    await tester.pump();
+
+    // El botón desaparece: queda el progreso con cancelar.
+    expect(
+      find.byKey(const ValueKey('settings_update_download_button')),
+      findsNothing,
+    );
+    expect(find.text('Descargando… 50%'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings_update_cancel_button')),
+      findsOneWidget,
+    );
+
+    // Cancelar vuelve a ofrecer la actualización.
+    await tester
+        .tap(find.byKey(const ValueKey('settings_update_cancel_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Descarga cancelada.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings_update_download_button')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('error de conexión avisa y deja reintentar', (tester) async {
+    service.checkError = DioException(
+      requestOptions: RequestOptions(path: '/latest.json'),
+      type: DioExceptionType.connectionError,
+    );
+    await montar(tester);
+
+    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('No se pudo conectar con el servidor'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settings_update_check_button')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('descarga lista muestra Instalar y llama al instalador',
+      (tester) async {
+    service.checkResult = _check();
+    await montar(tester);
+
+    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+        find.byKey(const ValueKey('settings_update_download_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('APK descargada'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings_update_install_button')),
+      findsOneWidget,
+    );
+    expect(service.installCalls, 1);
+  });
+
+  testWidgets('Acerca de muestra la versión y el control de actualización',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: AboutCard()),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Versión'), findsOneWidget);
+    expect(find.text(AppConstants.appVersion), findsOneWidget);
+    expect(find.text('Buscar actualización'), findsOneWidget);
+    expect(find.text(AppConstants.universidad), findsOneWidget);
+  });
+}
