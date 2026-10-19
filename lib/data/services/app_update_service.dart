@@ -103,9 +103,13 @@ class AppUpdateService {
   }
 
   /// Descarga la APK a `<cacheDir>/updates/` (cubierta por el FileProvider).
+  ///
+  /// [cancelToken] permite abortar desde la UI; Dio borra el archivo parcial
+  /// al cancelar (deleteOnError por defecto).
   Future<String> downloadApk(
     String url, {
     void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     final dir = await getTemporaryDirectory();
     final updatesDir = Directory('${dir.path}/updates');
@@ -119,7 +123,12 @@ class AppUpdateService {
         receiveTimeout: const Duration(minutes: 10),
       ),
     );
-    await dio.download(url, path, onReceiveProgress: onProgress);
+    await dio.download(
+      url,
+      path,
+      onReceiveProgress: onProgress,
+      cancelToken: cancelToken,
+    );
     return path;
   }
 
