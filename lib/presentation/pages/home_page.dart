@@ -8,6 +8,7 @@ import '../providers/evento_provider.dart';
 import '../providers/persona_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/puerta_provider.dart';
+import '../providers/plan_provider.dart';
 import '../widgets/scanner/scanner_widget.dart';
 import '../widgets/scanner/scan_flow.dart';
 import '../widgets/solapines_list.dart';
@@ -194,13 +195,30 @@ class _HomePageState extends State<HomePage> {
             final personaProvider = context.watch<PersonaProvider>();
             final eventoProvider = context.watch<EventoProvider>();
             final puertaProvider = context.watch<PuertaProvider>();
+            final planProvider = context.watch<PlanProvider>();
+
+            // El plan de comidas también bloquea: sin plan, o con el plan
+            // agotado, el evento no admite escaneos hasta ajustarlo.
+            final hoy = DateTime.now();
+            final eventoActual = eventoProvider.eventoActual;
+            final planMensaje = mensajeBloqueoPlan(
+              eventoActual,
+              eventoActual == null
+                  ? null
+                  : planProvider.restantes(
+                      eventoActual,
+                      hoy,
+                      provider.pasesValidosLocales(eventoActual, hoy),
+                    ),
+            );
 
             // Cámara e ingreso manual comparten el bloqueo: sin catálogo,
-            // evento o puerta, `_registrarScan` descartaría el código.
+            // evento, plan o puerta, `_registrarScan` descartaría el código.
             final mensajeBloqueo = mensajeBloqueoEscaneo(
               catalogoListo: personaProvider.puedeEscanear,
               eventoListo: eventoProvider.tieneEventoSeleccionado,
               puertaLista: puertaProvider.tienePuertaSeleccionada,
+              planMensaje: planMensaje,
             );
 
             return Scaffold(

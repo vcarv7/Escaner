@@ -295,4 +295,42 @@ void main() {
       expect(record.personaId, isNull);
     });
   });
+
+  group('pasesValidosLocales - lo que consume el plan', () {
+    test('cuenta un pase válido local por persona, evento y día', () {
+      scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
+
+      expect(scanProvider.pasesValidosLocales(Evento.desayuno, hoy), 1);
+      expect(scanProvider.pasesValidosLocales(Evento.almuerzo, hoy), 0);
+      expect(
+        scanProvider.pasesValidosLocales(
+            Evento.desayuno, hoy.subtract(const Duration(days: 1))),
+        0,
+      );
+    });
+
+    test('el duplicado denegado no suma y los importados tampoco', () {
+      scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
+      scanProvider.processScan('ABC001', Evento.desayuno, '2', personaProvider);
+      expect(scanProvider.pasesValidosLocales(Evento.desayuno, hoy), 1);
+
+      // Importado de otro evento el mismo día: suma a Reporte, no al plan.
+      scanProvider.applyImport(
+        [
+          FilaImportada(
+            credencial: 'ABC001',
+            nombre: 'Juan Perez',
+            area: '',
+            evento: Evento.almuerzo,
+            timestamp: hoy,
+            puerta: '3',
+          ),
+        ],
+        personaProvider.findPersona,
+      );
+
+      expect(scanProvider.pasesValidosLocales(Evento.almuerzo, hoy), 0);
+      expect(scanProvider.pasesValidosLocales(Evento.desayuno, hoy), 1);
+    });
+  });
 }

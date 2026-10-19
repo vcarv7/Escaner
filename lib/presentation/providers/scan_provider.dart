@@ -176,6 +176,21 @@ class ScanProvider extends ChangeNotifier {
     return resultado.resumen;
   }
 
+  /// Pases válidos LOCALES del (evento, día): lo que consume el plan de
+  /// comidas. Un pase por persona: el duplicado denegado no suma y los
+  /// importados tampoco —cada puerta desquita su plan con sus escaneos.
+  int pasesValidosLocales(Evento evento, DateTime dia) {
+    return _records
+        .where((record) => record.eventos.any((e) =>
+            e.evento == evento &&
+            e.status == ScanStatus.reserved &&
+            e.origen == OrigenScan.local &&
+            e.timestamp.year == dia.year &&
+            e.timestamp.month == dia.month &&
+            e.timestamp.day == dia.day))
+        .length;
+  }
+
   bool _isValidCode(String code) => ValidationUtils.isValidCode(code);
 
   /// Cola de escritura: encadena los guardados para que dos escaneos seguidos

@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/scan_gate.dart';
 import '../../../core/utils/validation_utils.dart';
 import '../../providers/evento_provider.dart';
 import '../../providers/persona_provider.dart';
+import '../../providers/plan_provider.dart';
 import '../../providers/puerta_provider.dart';
 import '../../providers/scan_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -55,6 +57,25 @@ Future<void> registrarScan(BuildContext context, String code,
   final personaProvider = context.read<PersonaProvider>();
   final provider = context.read<ScanProvider>();
 
+  // Refuerzo del bloqueo por plan: la UI ya deshabilita la cámara y el FAB,
+  // pero un escaneo en vuelo o una llamada directa no deben colarse.
+  final planProvider = context.read<PlanProvider>();
+  final eventoActual = eventoProvider.eventoActual!;
+  final ahora = DateTime.now();
+  final planMensaje = mensajeBloqueoPlan(
+    eventoActual,
+    planProvider.restantes(
+      eventoActual,
+      ahora,
+      provider.pasesValidosLocales(eventoActual, ahora),
+    ),
+  );
+  if (planMensaje != null) {
+    if (!context.mounted) return;
+    OverlayMessage.warning(context, planMensaje);
+    return;
+  }
+
   if (!ValidationUtils.isValidCode(codigo)) {
     if (!context.mounted) return;
     OverlayMessage.error(context, AppConstants.solapinInvalidoMensaje);
@@ -63,7 +84,7 @@ Future<void> registrarScan(BuildContext context, String code,
 
   final outcome = provider.processScan(
     codigo,
-    eventoProvider.eventoActual!,
+    eventoActual,
     puerta,
     personaProvider,
     permitirDesconocido: manual,
