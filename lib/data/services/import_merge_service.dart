@@ -112,6 +112,7 @@ class ImportMergeService {
             status: yaHabiaEseDia || fila.status == ScanStatus.denied
                 ? ScanStatus.denied
                 : ScanStatus.reserved,
+            origen: OrigenScan.importado,
           ));
           if (yaHabiaEseDia || fila.status == ScanStatus.denied) {
             duplicados++;
@@ -225,6 +226,7 @@ class ImportMergeService {
         timestamp: e.timestamp,
         puerta: e.puerta,
         status: esperado,
+        origen: e.origen,
       );
     }
   }
@@ -237,7 +239,8 @@ class ImportMergeService {
       if (a[i].evento != b[i].evento ||
           a[i].timestamp != b[i].timestamp ||
           (a[i].puerta ?? '') != (b[i].puerta ?? '') ||
-          a[i].status != b[i].status) {
+          a[i].status != b[i].status ||
+          a[i].origen != b[i].origen) {
         return false;
       }
     }

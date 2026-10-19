@@ -433,6 +433,23 @@ void main() {
 
       expect(deserialized.puerta, isNull);
     });
+
+    test('el origen viaja en el JSON y por defecto es local', () {
+      final importado = EventoScan(
+        evento: Evento.almuerzo,
+        timestamp: DateTime(2026, 10, 9, 12),
+        origen: OrigenScan.importado,
+      );
+
+      expect(
+        EventoScan.fromJson(importado.toJson()).origen,
+        OrigenScan.importado,
+      );
+
+      // Dato viejo sin el campo: era un escaneo local.
+      final jsonViejo = importado.toJson()..remove('origen');
+      expect(EventoScan.fromJson(jsonViejo).origen, OrigenScan.local);
+    });
   });
 
   group('ScanRecord - tipos de denegado', () {

@@ -15,6 +15,10 @@ enum TipoDenegado {
   cruzado,
 }
 
+/// De dónde salió el intento: escaneado en este teléfono o llegado en una
+/// lista importada. El plan de comidas solo descuenta los locales.
+enum OrigenScan { local, importado }
+
 class EventoScan {
   final Evento evento;
   final DateTime timestamp;
@@ -25,11 +29,16 @@ class EventoScan {
   /// como `reserved`. Ya no se degrada el estado del registro entero.
   final ScanStatus status;
 
+  /// Origen del intento. Los registros viejos (sin el campo) se leen como
+  /// locales.
+  final OrigenScan origen;
+
   const EventoScan({
     required this.evento,
     required this.timestamp,
     this.puerta,
     this.status = ScanStatus.reserved,
+    this.origen = OrigenScan.local,
   });
 
   Map<String, dynamic> toJson() => {
@@ -37,6 +46,7 @@ class EventoScan {
     'timestamp': timestamp.toIso8601String(),
     'puerta': puerta,
     'status': status.name,
+    'origen': origen.name,
   };
 
   factory EventoScan.fromJson(Map<String, dynamic> json) => EventoScan(
@@ -48,6 +58,11 @@ class EventoScan {
     status: ScanStatus.values.firstWhere(
       (s) => s.name == json['status'],
       orElse: () => ScanStatus.reserved,
+    ),
+    // Registros guardados antes de tener `origen`: eran escaneos locales.
+    origen: OrigenScan.values.firstWhere(
+      (o) => o.name == json['origen'],
+      orElse: () => OrigenScan.local,
     ),
   );
 }

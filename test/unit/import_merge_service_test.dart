@@ -365,5 +365,25 @@ void main() {
       expect(result.resumen.multiples, 0);
       expect(result.resumen.cruzados, 0);
     });
+
+    test('los intentos importados quedan marcados como importados', () {
+      final local = record(
+        'T1',
+        [intento(Evento.desayuno, DateTime(2026, 10, 9, 8), puerta: '121')],
+      );
+
+      final result = ImportMergeService.merge(
+        [local],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 30),
+              puerta: '131'),
+        ],
+        sinResolver,
+      );
+
+      final eventos = result.records.single.eventos;
+      expect(eventos.first.origen, OrigenScan.local);
+      expect(eventos.last.origen, OrigenScan.importado);
+    });
   });
 }
