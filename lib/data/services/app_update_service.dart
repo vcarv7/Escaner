@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Manifiesto que el CI publica como `latest.json` junto a la APK.
 class UpdateManifest {
@@ -58,30 +57,15 @@ class UpdateCheck {
 /// Actualizador de la app para la fase de prueba.
 ///
 /// El "servidor" es una PC de la red interna que sirve `latest.json` + la APK
-/// (el pipeline del CI deja ahí cada build). La URL se guarda en preferencias
-/// y es editable en Ajustes: la IP de la PC cambia por DHCP y así no hace
-/// falta recompilar. Al migrar al servidor final, la URL apunta a su ruta
-/// `/app` y este servicio no cambia.
+/// (el pipeline del CI deja ahí cada build). La URL es fija en
+/// [serverBaseUrl]; el operador solo toca "Buscar actualización" en Ajustes
+/// (nada automático). Al migrar al servidor final solo cambia esa constante.
 class AppUpdateService {
-  static const String _prefsKey = 'update_base_url';
-
-  /// Valor por defecto para la fase de prueba (IP actual de la PC del CI).
-  static const String defaultBaseUrl = 'http://10.8.46.247:8090';
+  /// Servidor de actualizaciones. Fase de prueba: la PC del CI en la red
+  /// interna. Al migrar al servidor final solo cambia esta constante.
+  static const String serverBaseUrl = 'http://10.8.46.247:8090';
 
   static const MethodChannel _channel = MethodChannel('siga/updater');
-
-  Future<String> getBaseUrl() async {
-    final prefs = await SharedPreferences.getInstance();
-    final value = prefs.getString(_prefsKey);
-    return (value == null || value.trim().isEmpty)
-        ? defaultBaseUrl
-        : value.trim();
-  }
-
-  Future<void> setBaseUrl(String value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, value.trim());
-  }
 
   Future<InstalledVersion> installedVersion() async {
     final map =
@@ -94,7 +78,7 @@ class AppUpdateService {
 
   /// Consulta `latest.json` y compara con la versión instalada.
   Future<UpdateCheck> check() async {
-    final base = _normalize(await getBaseUrl());
+    final base = _normalize(serverBaseUrl);
     final dio = Dio(
       BaseOptions(
         connectTimeout: const Duration(seconds: 6),

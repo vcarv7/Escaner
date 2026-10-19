@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import '../../../data/services/app_update_service.dart';
 import 'settings_card.dart';
 
-/// Tarjeta ACTUALIZACIÓN: servidor, chequeo manual, descarga e instalación.
+/// Tarjeta ACTUALIZACIÓN: chequeo manual, descarga e instalación.
 ///
-/// Fase de prueba: el servidor es una PC de la red interna; la URL queda
-/// editable porque su IP cambia por DHCP. Nada es automático: la app solo
-/// consulta cuando el operador toca "Buscar actualización".
+/// El servidor es fijo (ver [AppUpdateService.serverBaseUrl]); nada es
+/// automático: la app solo consulta cuando el operador toca
+/// "Buscar actualización".
 class UpdateCard extends StatefulWidget {
   const UpdateCard({super.key});
 
@@ -20,8 +20,6 @@ enum _Phase { idle, checking, upToDate, available, downloading, ready, error }
 
 class _UpdateCardState extends State<UpdateCard> {
   final AppUpdateService _service = AppUpdateService();
-  final TextEditingController _urlController =
-      TextEditingController(text: AppUpdateService.defaultBaseUrl);
 
   _Phase _phase = _Phase.idle;
   String _message = '';
@@ -33,22 +31,12 @@ class _UpdateCardState extends State<UpdateCard> {
   @override
   void initState() {
     super.initState();
-    _loadInitial();
+    _loadInstalled();
   }
 
-  @override
-  void dispose() {
-    _urlController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadInitial() async {
-    // Todo el bloque es tolerante a fallos: en tests de widget no existen los
-    // plugins (SharedPreferences/canal nativo) y sin esto la página explota.
+  Future<void> _loadInstalled() async {
+    // Tolerante a fallos: en tests de widget no existe el canal nativo.
     try {
-      final baseUrl = await _service.getBaseUrl();
-      if (!mounted) return;
-      _urlController.text = baseUrl;
       final installed = await _service.installedVersion();
       if (!mounted) return;
       setState(() {
@@ -56,12 +44,11 @@ class _UpdateCardState extends State<UpdateCard> {
             'Versión instalada: ${installed.versionName} (${installed.versionCode})';
       });
     } catch (_) {
-      // Se mantiene la URL por defecto del campo.
+      // Se omite la etiqueta.
     }
   }
 
   Future<void> _check() async {
-    await _service.setBaseUrl(_urlController.text);
     setState(() {
       _phase = _Phase.checking;
       _message = '';
@@ -136,7 +123,7 @@ class _UpdateCardState extends State<UpdateCard> {
   String _friendlyError(Object e) {
     if (e is DioException) {
       return 'No se pudo conectar con el servidor de actualizaciones. '
-          'Verifica la URL y que la PC esté encendida.';
+          'Verifica que la PC esté encendida.';
     }
     if (e is FormatException) {
       return e.message;
@@ -158,21 +145,6 @@ class _UpdateCardState extends State<UpdateCard> {
               fontWeight: FontWeight.w500,
               color: colorScheme.onSurface,
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('settings_update_url_field'),
-            controller: _urlController,
-            decoration: InputDecoration(
-              labelText: 'Servidor de actualizaciones',
-              hintText: AppUpdateService.defaultBaseUrl,
-              prefixIcon: const Icon(Icons.dns_outlined),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              isDense: true,
-            ),
-            keyboardType: TextInputType.url,
           ),
           if (_installedLabel.isNotEmpty) ...[
             const SizedBox(height: 8),
