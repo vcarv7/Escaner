@@ -20,6 +20,12 @@ class FakeAppUpdateService extends AppUpdateService {
   final List<CancelToken?> cancelTokens = [];
   int installCalls = 0;
 
+  InstalledVersion installed =
+      const InstalledVersion(versionCode: 2, versionName: '0.9.0');
+
+  @override
+  Future<InstalledVersion> installedVersion() async => installed;
+
   @override
   Future<UpdateCheck> check() async {
     if (checkError != null) throw checkError!;
@@ -120,7 +126,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Nueva versión disponible'), findsOneWidget);
+    expect(find.text('Nueva versión: 0.9.1 · código 3'), findsOneWidget);
+    // Sin notas ni commit messages en el aviso.
+    expect(find.text('Correcciones'), findsNothing);
 
     await tester.tap(
         find.byKey(const ValueKey('settings_update_download_button')));
@@ -189,8 +197,32 @@ void main() {
     expect(service.installCalls, 1);
   });
 
-  testWidgets('Acerca de muestra la versión y el control de actualización',
+  testWidgets('Acerca de muestra la versión con el código instalado',
       (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AboutCard(service: service),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Versión'), findsOneWidget);
+    expect(
+      find.text('${AppConstants.appVersion} · código 2'),
+      findsOneWidget,
+    );
+    expect(find.text('Buscar actualización'), findsOneWidget);
+    expect(find.text(AppConstants.universidad), findsOneWidget);
+  });
+
+  testWidgets('sin canal nativo la versión queda solo con el nombre',
+      (tester) async {
+    // Servicio real: en tests el MethodChannel no existe y se omite el código.
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -202,7 +234,5 @@ void main() {
 
     expect(find.text('Versión'), findsOneWidget);
     expect(find.text(AppConstants.appVersion), findsOneWidget);
-    expect(find.text('Buscar actualización'), findsOneWidget);
-    expect(find.text(AppConstants.universidad), findsOneWidget);
   });
 }

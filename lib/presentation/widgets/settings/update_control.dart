@@ -200,27 +200,16 @@ class _UpdateControlState extends State<UpdateControl> {
       case _Phase.available:
         final check = _lastCheck!;
         return [
+          // Solo el número de la nueva versión: sin notas ni commit messages.
           Text(
-            'Nueva versión disponible: ${check.manifest.versionName} '
-            '(${check.manifest.versionCode})',
+            'Nueva versión: ${check.manifest.versionName} · '
+            'código ${check.manifest.versionCode}',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: colorScheme.onSurface,
             ),
           ),
-          if (check.manifest.notes.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              check.manifest.notes,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
-          ],
           if (_message.isNotEmpty) ...[
             const SizedBox(height: 8),
             _InfoRow(
