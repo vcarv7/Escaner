@@ -380,18 +380,18 @@ la versión de `pubspec.yaml`, y que los textos al operador no dicen "catálogo"
 La versión vive **solo** en `pubspec.yaml` con formato `x.y.z+build`:
 
 ```yaml
-version: 0.9.2+105
+version: 0.9.8+105
 ```
 
 - El sufijo `+N` es el **`versionCode` real de Android**: Flutter lo usa en la APK
   y el CI publica ese mismo par en `latest.json` (el actualizador lo compara con el
   instalado). **Debe subir en cada build publicado**; si no supera al publicado, el
   pipeline falla antes de publicar.
-- El nombre (`x.y.z`) sube por release. `AppConstants.appVersion` (`0.9.2`) **debe
+- El nombre (`x.y.z`) sube por release. `AppConstants.appVersion` (`0.9.8`) **debe
   coincidir con el nombre de la versión en `pubspec.yaml`**. El manifest y Gradle
   no pueden usar constantes Dart, así que el valor está duplicado a propósito y
   `app_branding_test.dart` verifica que no se desincronice.
-- Migración: el primer release con fuente única fue `0.9.2+105`, por encima de los
+- Migración: el primer release con fuente única fue `0.9.8+105`, por encima de los
   códigos 100+ que publicaba el esquema anterior del CI (IID+100).
 - `main` es la rama de entrega (el pipeline compila y publica desde ahí); DevAll se
   mantiene sincronizada para que el nombre coincida.
