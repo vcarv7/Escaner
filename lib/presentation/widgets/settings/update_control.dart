@@ -237,31 +237,53 @@ class _UpdateControlState extends State<UpdateControl> {
         ];
       case _Phase.downloading:
         final value = _progress;
+        final textStyle = TextStyle(
+          fontSize: 13,
+          color: colorScheme.onSurface.withValues(alpha: 0.6),
+        );
         return [
-          LinearProgressIndicator(
-            value: value,
-            borderRadius: BorderRadius.circular(4),
+          Semantics(
+            label: 'Progreso de actualización',
+            value: value == null
+                ? 'Descargando la actualización'
+                : 'Descargando la actualización, '
+                    '${(value * 100).toStringAsFixed(0)}%',
+            child: SizedBox(
+              height: 10,
+              child: LinearProgressIndicator(
+                key: const ValueKey('settings_update_progress_bar'),
+                value: value,
+              ),
+            ),
           ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  value == null
-                      ? 'Descargando…'
-                      : 'Descargando… ${(value * 100).toStringAsFixed(0)}%',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              value == null
+                  ? 'Descargando la actualización...'
+                  : 'Descargando la actualización… '
+                      '${(value * 100).toStringAsFixed(0)}%',
+              style: textStyle,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const ValueKey('settings_update_cancel_button'),
+              onPressed: _cancelDownload,
+              icon: const Icon(Icons.close_rounded),
+              label: const Text('Cancelar'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              TextButton(
-                key: const ValueKey('settings_update_cancel_button'),
-                onPressed: _cancelDownload,
-                child: const Text('Cancelar'),
-              ),
-            ],
+            ),
           ),
         ];
       case _Phase.ready:

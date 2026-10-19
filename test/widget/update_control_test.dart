@@ -140,7 +140,11 @@ void main() {
       find.byKey(const ValueKey('settings_update_download_button')),
       findsNothing,
     );
-    expect(find.text('Descargando… 50%'), findsOneWidget);
+    expect(find.text('Descargando la actualización… 50%'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings_update_progress_bar')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('settings_update_cancel_button')),
       findsOneWidget,
