@@ -40,8 +40,10 @@ class UpdateManifest {
           final file = value['file'];
           final code = value['versionCode'];
           if (file is String && file.isNotEmpty && code is num) {
-            files[entry.key as String] =
-                UpdateApk(file: file, versionCode: code.toInt());
+            files[entry.key as String] = UpdateApk(
+              file: file,
+              versionCode: code.toInt(),
+            );
           }
         }
       }
@@ -70,12 +72,19 @@ class InstalledVersion {
 class UpdateCheck {
   final UpdateManifest manifest;
   final InstalledVersion installed;
+
+  /// versionCode real de la APK elegida para la ABI del teléfono (incluye el
+  /// offset del split: v7a +1000, arm64 +2000, x64 +4000). Es el que Android
+  /// reportará al instalar, así que es el que se muestra en el aviso.
+  final int versionCode;
+
   final bool available;
   final String apkUrl;
 
   const UpdateCheck({
     required this.manifest,
     required this.installed,
+    required this.versionCode,
     required this.available,
     required this.apkUrl,
   });
@@ -106,8 +115,9 @@ class AppUpdateService {
   static const MethodChannel _channel = MethodChannel('siga/updater');
 
   Future<InstalledVersion> installedVersion() async {
-    final map =
-        await _channel.invokeMapMethod<String, dynamic>('getVersionInfo');
+    final map = await _channel.invokeMapMethod<String, dynamic>(
+      'getVersionInfo',
+    );
     return InstalledVersion(
       versionCode: (map?['versionCode'] as num?)?.toInt() ?? 0,
       versionName: map?['versionName'] as String? ?? '',
@@ -132,9 +142,7 @@ class AppUpdateService {
     final response = await dio.get<dynamic>('$base/latest.json');
     final data = response.data;
     if (data is! Map<String, dynamic>) {
-      throw const FormatException(
-        'El servidor respondió algo inesperado.',
-      );
+      throw const FormatException('El servidor respondió algo inesperado.');
     }
     final manifest = UpdateManifest.fromJson(data);
     final installed = await installedVersion();
@@ -150,6 +158,7 @@ class AppUpdateService {
       installed: installed,
       // Se compara el versionCode REAL de la APK para esta ABI (el build
       // split suma offsets: v7a +1000, arm64 +2000…), no el base del pubspec.
+      versionCode: apk.versionCode,
       available: apk.versionCode > installed.versionCode,
       apkUrl: '$base/${apk.file}',
     );

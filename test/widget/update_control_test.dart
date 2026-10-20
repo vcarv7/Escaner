@@ -20,8 +20,10 @@ class FakeAppUpdateService extends AppUpdateService {
   final List<CancelToken?> cancelTokens = [];
   int installCalls = 0;
 
-  InstalledVersion installed =
-      const InstalledVersion(versionCode: 2, versionName: '0.9.0');
+  InstalledVersion installed = const InstalledVersion(
+    versionCode: 2,
+    versionName: '0.9.0',
+  );
 
   @override
   Future<InstalledVersion> installedVersion() async => installed;
@@ -60,21 +62,19 @@ class FakeAppUpdateService extends AppUpdateService {
 }
 
 UpdateCheck _check({bool available = true}) => UpdateCheck(
-      manifest: const UpdateManifest(
-        versionCode: 3,
-        versionName: '0.9.1',
-        files: {
-          'armeabi-v7a': UpdateApk(
-            file: 'siga-armeabi-v7a.apk',
-            versionCode: 1103,
-          ),
-        },
-        notes: 'Correcciones',
-      ),
-      installed: const InstalledVersion(versionCode: 1102, versionName: '0.9.0'),
-      available: available,
-      apkUrl: 'http://servidor/siga-armeabi-v7a.apk',
-    );
+  manifest: const UpdateManifest(
+    versionCode: 3,
+    versionName: '0.9.1',
+    files: {
+      'armeabi-v7a': UpdateApk(file: 'siga-armeabi-v7a.apk', versionCode: 1103),
+    },
+    notes: 'Correcciones',
+  ),
+  installed: const InstalledVersion(versionCode: 1102, versionName: '0.9.0'),
+  versionCode: 1103,
+  available: available,
+  apkUrl: 'http://servidor/siga-armeabi-v7a.apk',
+);
 
 void main() {
   late FakeAppUpdateService service;
@@ -90,9 +90,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: UpdateControl(service: service),
-          ),
+          body: SingleChildScrollView(child: UpdateControl(service: service)),
         ),
       ),
     );
@@ -113,7 +111,9 @@ void main() {
     service.checkResult = _check(available: false);
     await montar(tester);
 
-    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_check_button')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Ya tienes la última versión.'), findsOneWidget);
@@ -123,20 +123,24 @@ void main() {
     );
   });
 
-  testWidgets('disponible: la descarga muestra progreso y cancelar',
-      (tester) async {
+  testWidgets('disponible: la descarga muestra progreso y cancelar', (
+    tester,
+  ) async {
     service.checkResult = _check();
     service.gateDownload = true;
     await montar(tester);
 
-    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_check_button')),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Nueva versión: 0.9.1 (3)'), findsOneWidget);
+    expect(find.text('Nueva versión: 0.9.1 (1103)'), findsOneWidget);
     // Sin notas ni commit messages en el aviso.
     expect(find.text('Correcciones'), findsNothing);
 
     await tester.tap(
-        find.byKey(const ValueKey('settings_update_download_button')));
+      find.byKey(const ValueKey('settings_update_download_button')),
+    );
     await tester.pump();
     await tester.pump();
 
@@ -156,8 +160,9 @@ void main() {
     );
 
     // Cancelar vuelve a ofrecer la actualización.
-    await tester
-        .tap(find.byKey(const ValueKey('settings_update_cancel_button')));
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_cancel_button')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Descarga cancelada.'), findsOneWidget);
@@ -174,42 +179,45 @@ void main() {
     );
     await montar(tester);
 
-    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_check_button')),
+    );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('No se pudo conectar con el servidor'),
-      findsOneWidget,
-    );
+    expect(find.text('No se pudo conectar con el servidor'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('settings_update_check_button')),
       findsOneWidget,
     );
   });
 
-  testWidgets('respuesta inesperada del servidor se avisa sin tecnicismos',
-      (tester) async {
-    service.checkError =
-        const FormatException('El servidor respondió algo inesperado.');
+  testWidgets('respuesta inesperada del servidor se avisa sin tecnicismos', (
+    tester,
+  ) async {
+    service.checkError = const FormatException(
+      'El servidor respondió algo inesperado.',
+    );
     await montar(tester);
 
-    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_check_button')),
+    );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('El servidor respondió algo inesperado.'),
-      findsOneWidget,
-    );
+    expect(find.text('El servidor respondió algo inesperado.'), findsOneWidget);
   });
 
-  testWidgets('sin APK para la arquitectura del teléfono se avisa',
-      (tester) async {
+  testWidgets('sin APK para la arquitectura del teléfono se avisa', (
+    tester,
+  ) async {
     service.checkError = const FormatException(
       'El servidor no tiene una versión para este teléfono.',
     );
     await montar(tester);
 
-    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_check_button')),
+    );
     await tester.pumpAndSettle();
 
     expect(
@@ -222,15 +230,19 @@ void main() {
     );
   });
 
-  testWidgets('descarga lista muestra Instalar y llama al instalador',
-      (tester) async {
+  testWidgets('descarga lista muestra Instalar y llama al instalador', (
+    tester,
+  ) async {
     service.checkResult = _check();
     await montar(tester);
 
-    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_check_button')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(
-        find.byKey(const ValueKey('settings_update_download_button')));
+      find.byKey(const ValueKey('settings_update_download_button')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.textContaining('APK descargada'), findsOneWidget);
@@ -241,14 +253,13 @@ void main() {
     expect(service.installCalls, 1);
   });
 
-  testWidgets('Acerca de muestra la versión con el código instalado',
-      (tester) async {
+  testWidgets('Acerca de muestra la versión con el código instalado', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: AboutCard(service: service),
-          ),
+          body: SingleChildScrollView(child: AboutCard(service: service)),
         ),
       ),
     );
@@ -256,22 +267,18 @@ void main() {
     await tester.pump();
 
     expect(find.text('Versión'), findsOneWidget);
-    expect(
-      find.text('${AppConstants.appVersion} (2)'),
-      findsOneWidget,
-    );
+    expect(find.text('${AppConstants.appVersion} (2)'), findsOneWidget);
     expect(find.text('Buscar actualización'), findsOneWidget);
     expect(find.text(AppConstants.universidad), findsOneWidget);
   });
 
-  testWidgets('sin canal nativo la versión queda solo con el nombre',
-      (tester) async {
+  testWidgets('sin canal nativo la versión queda solo con el nombre', (
+    tester,
+  ) async {
     // Servicio real: en tests el MethodChannel no existe y se omite el código.
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(child: AboutCard()),
-        ),
+        home: Scaffold(body: SingleChildScrollView(child: AboutCard())),
       ),
     );
     await tester.pump();

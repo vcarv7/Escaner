@@ -202,7 +202,7 @@ class _UpdateControlState extends State<UpdateControl> {
           // Solo el número de la nueva versión: sin notas ni commit messages.
           Text(
             'Nueva versión: ${check.manifest.versionName} '
-            '(${check.manifest.versionCode})',
+            '(${check.versionCode})',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -246,7 +246,7 @@ class _UpdateControlState extends State<UpdateControl> {
             value: value == null
                 ? 'Descargando la actualización'
                 : 'Descargando la actualización, '
-                    '${(value * 100).toStringAsFixed(0)}%',
+                      '${(value * 100).toStringAsFixed(0)}%',
             child: SizedBox(
               height: 10,
               child: LinearProgressIndicator(
@@ -262,7 +262,7 @@ class _UpdateControlState extends State<UpdateControl> {
               value == null
                   ? 'Descargando la actualización...'
                   : 'Descargando la actualización… '
-                      '${(value * 100).toStringAsFixed(0)}%',
+                        '${(value * 100).toStringAsFixed(0)}%',
               style: textStyle,
               overflow: TextOverflow.ellipsis,
             ),
