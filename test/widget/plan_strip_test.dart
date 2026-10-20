@@ -119,6 +119,21 @@ void main() {
     expect(find.byType(PlanDialog), findsOneWidget);
   });
 
+  testWidgets('Cont a la izquierda, Disp al centro y Total a la derecha',
+      (tester) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
+    await montar(tester, consumidas: 120);
+
+    final cont = tester.getRect(find.text('Cont 120'));
+    final disp = tester.getRect(find.text('Disp 380'));
+    final total = tester.getRect(find.text('Total 500'));
+
+    // Superficie de 600 con 16 de padding: extremos y centro exactos.
+    expect(cont.left, closeTo(16, 1));
+    expect(disp.center.dx, closeTo(300, 1));
+    expect(total.right, closeTo(584, 1));
+  });
+
   testWidgets('no acepta un plan menor que lo ya escaneado', (tester) async {
     await montar(tester, consumidas: 120);
 

@@ -90,7 +90,8 @@ class PlanStrip extends StatelessWidget {
                   ),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 48),
-                    child: Center(
+                    child: Align(
+                      alignment: Alignment.centerRight,
                       child: _Metrica(
                         label: 'Total',
                         valor: '$limite',
