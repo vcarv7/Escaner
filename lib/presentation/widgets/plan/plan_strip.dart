@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../../domain/entities/evento.dart';
 import '../../providers/plan_provider.dart';
@@ -6,20 +7,17 @@ import 'plan_dialog.dart';
 
 /// Franja del feed del escáner: estado del plan de comidas del evento.
 ///
-/// Sin plan muestra el botón "Crear plan"; con plan, tres métricas:
-/// `Cont` (escaneados) · `Disp` (disponibles) · `Total` (límite). Solo el
-/// Total es tocable y abre el diálogo para editar el plan.
+/// Sin plan muestra el botón "Crear plan"; con plan, tres métricas con ícono
+/// (`person-check`, `ticket`, `cart`) y su número. Solo el Total es tocable y
+/// abre el diálogo para editar el plan. Las palabras (`Cont`, `Disp`, `Total`)
+/// viven en la etiqueta de accesibilidad, no en la vista.
 class PlanStrip extends StatelessWidget {
   final Evento? evento;
 
   /// Pases válidos locales del evento/día: lo que descuenta el plan.
   final int consumidas;
 
-  const PlanStrip({
-    super.key,
-    required this.evento,
-    required this.consumidas,
-  });
+  const PlanStrip({super.key, required this.evento, required this.consumidas});
 
   @override
   Widget build(BuildContext context) {
@@ -28,16 +26,21 @@ class PlanStrip extends StatelessWidget {
 
     final planProvider = context.watch<PlanProvider>();
     final limite = planProvider.limiteDe(eventoActual, DateTime.now());
-    final restantes =
-        planProvider.restantes(eventoActual, DateTime.now(), consumidas);
+    final restantes = planProvider.restantes(
+      eventoActual,
+      DateTime.now(),
+      consumidas,
+    );
 
     final screenHeight = MediaQuery.of(context).size.height;
     final verticalPadding = screenHeight < 600 ? 4.0 : 8.0;
 
     if (limite == null) {
       return Padding(
-        padding:
-            EdgeInsets.symmetric(horizontal: 16, vertical: verticalPadding),
+        padding: EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: verticalPadding,
+        ),
         child: SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
@@ -47,7 +50,7 @@ class PlanStrip extends StatelessWidget {
               evento: eventoActual,
               consumidas: consumidas,
             ),
-            icon: const Icon(Icons.restaurant_menu, size: 20),
+            icon: const _Icono(nombre: 'cart', tamano: 20),
             label: const Text('Crear plan'),
           ),
         ),
@@ -56,23 +59,32 @@ class PlanStrip extends StatelessWidget {
 
     final agotado = restantes == 0;
     final colorScheme = Theme.of(context).colorScheme;
+    final colorDisp = agotado ? colorScheme.error : colorScheme.primary;
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: verticalPadding),
       child: Semantics(
-        label: 'Escaneados $consumidas, disponibles $restantes, '
+        label:
+            'Escaneados $consumidas, disponibles $restantes, '
             'total $limite',
         child: Row(
           children: [
             Expanded(
-              child: _Metrica(label: 'Cont', valor: '$consumidas'),
+              child: Align(
+                key: const ValueKey('plan_cont'),
+                alignment: Alignment.centerLeft,
+                child: _Metrica(icono: 'person-check', valor: '$consumidas'),
+              ),
             ),
             Expanded(
-              child: _Metrica(
-                label: 'Disp',
-                valor: '$restantes',
-                align: TextAlign.center,
-                color: agotado ? colorScheme.error : colorScheme.primary,
+              child: Align(
+                key: const ValueKey('plan_disp'),
+                alignment: Alignment.center,
+                child: _Metrica(
+                  icono: 'ticket',
+                  valor: '$restantes',
+                  color: colorDisp,
+                ),
               ),
             ),
             Expanded(
@@ -92,11 +104,7 @@ class PlanStrip extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 48),
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: _Metrica(
-                        label: 'Total',
-                        valor: '$limite',
-                        align: TextAlign.right,
-                      ),
+                      child: _Metrica(icono: 'cart', valor: '$limite'),
                     ),
                   ),
                 ),
@@ -109,46 +117,65 @@ class PlanStrip extends StatelessWidget {
   }
 }
 
-/// Etiqueta fina + número en negrita, en una sola línea ("Cont 4").
-class _Metrica extends StatelessWidget {
-  final String label;
-  final String valor;
-  final TextAlign align;
+/// Ícono de Akar Icons (MIT) servido desde `assets/images/icons/`.
+class _Icono extends StatelessWidget {
+  final String nombre;
+  final double tamano;
+
+  /// Si es null hereda el color del `IconTheme` (botones) o del texto.
   final Color? color;
 
-  const _Metrica({
-    required this.label,
-    required this.valor,
-    this.align = TextAlign.left,
-    this.color,
-  });
+  const _Icono({required this.nombre, this.tamano = 18, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorFinal =
+        color ??
+        IconTheme.of(context).color ??
+        Theme.of(context).colorScheme.onSurface;
+    return SvgPicture.asset(
+      'assets/images/icons/$nombre.svg',
+      width: tamano,
+      height: tamano,
+      colorFilter: ColorFilter.mode(colorFinal, BlendMode.srcIn),
+    );
+  }
+}
+
+/// Ícono + número en una sola línea, sin etiqueta visible.
+class _Metrica extends StatelessWidget {
+  final String icono;
+  final String valor;
+  final Color? color;
+
+  const _Metrica({required this.icono, required this.valor, this.color});
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$label ',
-            style: TextStyle(
-              fontSize: 13,
-              color: colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-          TextSpan(
-            text: valor,
+    final colorNumero = color ?? colorScheme.onSurface;
+    final colorIcono = color == null
+        ? colorScheme.onSurface.withValues(alpha: 0.6)
+        : colorNumero.withValues(alpha: 0.75);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Icono(nombre: icono, color: colorIcono),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            valor,
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: color ?? colorScheme.onSurface,
+              color: colorNumero,
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ],
-      ),
-      textAlign: align,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
   }
 }
