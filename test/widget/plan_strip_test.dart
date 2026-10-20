@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,18 +44,27 @@ void main() {
     await tester.pump();
   }
 
+  Finder valorDe(String clave, String valor) => find.descendant(
+    of: find.byKey(ValueKey(clave)),
+    matching: find.text(valor),
+  );
+
   testWidgets('sin evento no muestra nada', (tester) async {
     await montar(tester, evento: null);
 
     expect(find.byKey(const ValueKey('plan_crear')), findsNothing);
-    expect(find.byKey(const ValueKey('plan_restante')), findsNothing);
+    expect(find.byKey(const ValueKey('plan_cont')), findsNothing);
   });
 
-  testWidgets('sin plan ofrece Crear plan y lo guarda en un paso',
-      (tester) async {
+  testWidgets('sin plan ofrece Crear plan y lo guarda en un paso', (
+    tester,
+  ) async {
     await montar(tester);
 
     expect(find.byKey(const ValueKey('plan_crear')), findsOneWidget);
+    // El botón de crear plan lleva el carrito.
+    expect(find.byType(SvgPicture), findsOneWidget);
+
     await tester.tap(find.byKey(const ValueKey('plan_crear')));
     await tester.pumpAndSettle();
 
@@ -66,35 +76,96 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), 500);
-    expect(find.text('Quedan 500 de 500'), findsOneWidget);
+    expect(valorDe('plan_cont', '0'), findsOneWidget);
+    expect(valorDe('plan_disp', '500'), findsOneWidget);
+    expect(valorDe('plan_total', '500'), findsOneWidget);
 
     // Deja correr el aviso del overlay (3 s) antes de cerrar el test.
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('con plan muestra el restante y se edita tocando los números',
-      (tester) async {
+  testWidgets('con plan usa íconos en lugar de las palabras', (tester) async {
     await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
     await montar(tester, consumidas: 120);
 
-    expect(find.text('Quedan 380 de 500'), findsOneWidget);
+    expect(find.byType(SvgPicture), findsNWidgets(3));
+    expect(find.textContaining('Cont'), findsNothing);
+    expect(find.textContaining('Disp'), findsNothing);
+    expect(find.textContaining('Total'), findsNothing);
+  });
 
-    await tester.tap(find.byKey(const ValueKey('plan_restante')));
+  testWidgets('con plan muestra consumidas, disponibles y total y se edita '
+      'desde el Total', (tester) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
+    await montar(tester, consumidas: 120);
+
+    expect(valorDe('plan_cont', '120'), findsOneWidget);
+    expect(valorDe('plan_disp', '380'), findsOneWidget);
+    expect(valorDe('plan_total', '500'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('plan_total')));
     await tester.pumpAndSettle();
 
     // Precargado con el límite actual.
-    expect(find.text('500'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(PlanDialog), matching: find.text('500')),
+      findsOneWidget,
+    );
 
     await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '600');
     await tester.tap(find.byKey(const ValueKey('plan_guardar')));
     await tester.pumpAndSettle();
 
     expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), 600);
-    expect(find.text('Quedan 480 de 600'), findsOneWidget);
+    expect(valorDe('plan_disp', '480'), findsOneWidget);
+    expect(valorDe('plan_total', '600'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('solo el Total abre el editor (Cont y Disp no)', (tester) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
+    await montar(tester, consumidas: 120);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('plan_cont')),
+        matching: find.text('120'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanDialog), findsNothing);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('plan_disp')),
+        matching: find.text('380'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanDialog), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('plan_total')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanDialog), findsOneWidget);
+  });
+
+  testWidgets('Cont a la izquierda, Disp al centro y Total a la derecha', (
+    tester,
+  ) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
+    await montar(tester, consumidas: 120);
+
+    final cont = tester.getRect(find.byKey(const ValueKey('plan_cont')));
+    final disp = tester.getRect(find.byKey(const ValueKey('plan_disp')));
+    final total = tester.getRect(find.byKey(const ValueKey('plan_total')));
+
+    // Superficie de 600 con 16 de padding: extremos y centro exactos.
+    expect(cont.left, closeTo(16, 1));
+    expect(disp.center.dx, closeTo(300, 1));
+    expect(total.right, closeTo(584, 1));
   });
 
   testWidgets('no acepta un plan menor que lo ya escaneado', (tester) async {
