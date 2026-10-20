@@ -4,12 +4,11 @@ import '../../../domain/entities/evento.dart';
 import '../../providers/plan_provider.dart';
 import 'plan_dialog.dart';
 
-/// Franja del feed del escáner: gestiona el plan de comidas del evento
-/// seleccionado.
+/// Franja del feed del escáner: estado del plan de comidas del evento.
 ///
-/// Sin plan muestra el botón "Crear plan"; con plan, los números restantes
-/// —tocarlos abre el diálogo para editarlo—. Sin evento no muestra nada
-/// (el escaneo está bloqueado por otra carencia).
+/// Sin plan muestra el botón "Crear plan"; con plan, tres métricas:
+/// `Cont` (escaneados) · `Disp` (disponibles) · `Total` (límite). Solo el
+/// Total es tocable y abre el diálogo para editar el plan.
 class PlanStrip extends StatelessWidget {
   final Evento? evento;
 
@@ -60,44 +59,95 @@ class PlanStrip extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: verticalPadding),
-      child: InkWell(
-        key: const ValueKey('plan_restante'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: () => PlanDialog.show(
-          context,
-          evento: eventoActual,
-          consumidas: consumidas,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            children: [
-              Icon(
-                Icons.restaurant,
-                size: 20,
+      child: Semantics(
+        label: 'Escaneados $consumidas, disponibles $restantes, '
+            'total $limite',
+        child: Row(
+          children: [
+            Expanded(
+              child: _Metrica(label: 'Cont', valor: '$consumidas'),
+            ),
+            Expanded(
+              child: _Metrica(
+                label: 'Disp',
+                valor: '$restantes',
+                align: TextAlign.center,
                 color: agotado ? colorScheme.error : colorScheme.primary,
               ),
-              const SizedBox(width: 8),
-              Text(
-                'Quedan $restantes de $limite',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: agotado ? colorScheme.error : colorScheme.onSurface,
+            ),
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: 'Total $limite',
+                hint: 'Toca para editar el plan',
+                child: InkWell(
+                  key: const ValueKey('plan_total'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => PlanDialog.show(
+                    context,
+                    evento: eventoActual,
+                    consumidas: consumidas,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      child: _Metrica(
+                        label: 'Total',
+                        valor: '$limite',
+                        align: TextAlign.right,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 6),
-              Text(
-                'comidas',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colorScheme.onSurface.withValues(alpha: 0.6),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// Etiqueta fina + número en negrita, en una sola línea ("Cont 4").
+class _Metrica extends StatelessWidget {
+  final String label;
+  final String valor;
+  final TextAlign align;
+  final Color? color;
+
+  const _Metrica({
+    required this.label,
+    required this.valor,
+    this.align = TextAlign.left,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label ',
+            style: TextStyle(
+              fontSize: 13,
+              color: colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+          TextSpan(
+            text: valor,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: color ?? colorScheme.onSurface,
+            ),
+          ),
+        ],
+      ),
+      textAlign: align,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }

@@ -66,21 +66,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), 500);
-    expect(find.text('Quedan 500 de 500'), findsOneWidget);
+    expect(find.text('Cont 0'), findsOneWidget);
+    expect(find.text('Disp 500'), findsOneWidget);
+    expect(find.text('Total 500'), findsOneWidget);
 
     // Deja correr el aviso del overlay (3 s) antes de cerrar el test.
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('con plan muestra el restante y se edita tocando los números',
+  testWidgets('con plan muestra Cont, Disp y Total y se edita desde el Total',
       (tester) async {
     await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
     await montar(tester, consumidas: 120);
 
-    expect(find.text('Quedan 380 de 500'), findsOneWidget);
+    expect(find.text('Cont 120'), findsOneWidget);
+    expect(find.text('Disp 380'), findsOneWidget);
+    expect(find.text('Total 500'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('plan_restante')));
+    await tester.tap(find.byKey(const ValueKey('plan_total')));
     await tester.pumpAndSettle();
 
     // Precargado con el límite actual.
@@ -91,10 +95,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), 600);
-    expect(find.text('Quedan 480 de 600'), findsOneWidget);
+    expect(find.text('Disp 480'), findsOneWidget);
+    expect(find.text('Total 600'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('solo el Total abre el editor (Cont y Disp no)', (tester) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
+    await montar(tester, consumidas: 120);
+
+    await tester.tap(find.text('Cont 120'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanDialog), findsNothing);
+
+    await tester.tap(find.text('Disp 380'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanDialog), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('plan_total')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanDialog), findsOneWidget);
   });
 
   testWidgets('no acepta un plan menor que lo ya escaneado', (tester) async {
