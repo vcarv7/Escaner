@@ -12,7 +12,7 @@ build_apk:
     - $ErrorActionPreference = "Stop"
     - $flutter = "C:/flutter/bin/flutter.bat"
     - '& $flutter config --android-sdk $env:ANDROID_SDK_ROOT'
-    - '& $flutter pub get; if ($LASTEXITCODE -ne 0) { & $flutter pub get --offline }'
+    - '& $flutter pub get --offline; if ($LASTEXITCODE -ne 0) { & $flutter pub get }'
     - |
       $ksDir = Join-Path $env:CI_PROJECT_DIR "android\keystore"
       New-Item -ItemType Directory -Force -Path $ksDir | Out-Null
