@@ -397,6 +397,15 @@ version: 0.9.8+105
   mantiene sincronizada para que el nombre coincida.
 - El `android:label` del manifest debe ser `SIGA`.
 
+### Actualizaciones por arquitectura
+
+El CI compila con `--split-per-abi` y publica una APK por arquitectura en el
+servidor del actualizador: `armeabi-v7a`, `arm64-v8a` y `x86_64` (esta última
+solo para probar el flujo en el emulador). `latest.json` trae el mapa `files`
+(abi → archivo) y la app elige la primera arquitectura que soporta el
+dispositivo (canal nativo `getAbis`). Si el servidor no publica ninguna de sus
+ABIs, avisa "El servidor no tiene una versión para este teléfono.".
+
 ## Release (firma de producción)
 
 La app se firma con un keystore propio, no el de debug. Los secretos nunca se

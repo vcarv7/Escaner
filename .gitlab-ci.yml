@@ -19,13 +19,15 @@ build_apk:
       [IO.File]::WriteAllBytes("$ksDir\siga-escaner-release.keystore", [Convert]::FromBase64String($env:KEYSTORE_B64))
       [IO.File]::WriteAllBytes((Join-Path $env:CI_PROJECT_DIR "android\key.properties"), [Convert]::FromBase64String($env:KEY_PROPERTIES_B64))
     # La version vive SOLO en pubspec.yaml (version: X.Y.Z+N): Flutter usa ese
-    # +N como versionCode y el manifiesto publica el mismo par que la APK.
+    # +N como versionCode y el manifiesto publica el mismo par que las APK.
     - |
       $versionLine = (Select-String -Path "$env:CI_PROJECT_DIR\pubspec.yaml" -Pattern '^version:\s*(.+)').Matches[0].Groups[1].Value.Trim()
       $vname = ($versionLine -split '\+')[0]
       $buildCode = [int](($versionLine -split '\+')[1])
       Write-Output "Version de pubspec: $vname ($buildCode)"
-    - '& $flutter build apk --release --no-pub'
+    # Una APK por arquitectura: arm y arm64 para los telefonos, x64 para el
+    # emulador (los telefonos ignoran la que no les corresponde).
+    - '& $flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64,android-x64'
     - |
       # Publica en el "servidor" local del actualizador (fase de prueba: esta PC).
       $outDir = "C:\GitLab-Runner\apk"
@@ -37,18 +39,33 @@ build_apk:
           throw "versionCode $buildCode no supera al publicado ($($prev.versionCode)). Sube el +N de pubspec.yaml antes de publicar."
         }
       }
-      Copy-Item "$env:CI_PROJECT_DIR\build\app\outputs\flutter-apk\app-release.apk" (Join-Path $outDir "app-release.apk") -Force
+      $abis = [ordered]@{
+        'armeabi-v7a' = 'siga-armeabi-v7a.apk'
+        'arm64-v8a'   = 'siga-arm64-v8a.apk'
+        'x86_64'      = 'siga-x86_64.apk'
+      }
+      foreach ($abi in $abis.Keys) {
+        $src = "$env:CI_PROJECT_DIR\build\app\outputs\flutter-apk\app-$abi-release.apk"
+        if (-not (Test-Path $src)) {
+          throw "Falta la APK para $abi ($src)"
+        }
+        Copy-Item $src (Join-Path $outDir $abis[$abi]) -Force
+      }
+      # Sin usuarios del APK universal anterior: se retira del servidor.
+      Remove-Item (Join-Path $outDir "app-release.apk") -ErrorAction SilentlyContinue
       $notes = (& git -C $env:CI_PROJECT_DIR log -1 --pretty=%s)
       $manifest = @{
         versionCode = $buildCode
         versionName = $vname
-        file        = "app-release.apk"
         notes       = $notes
+        files       = $abis
       } | ConvertTo-Json
       [IO.File]::WriteAllText($prevManifest, $manifest)
-      Write-Output "Publicado en $outDir : app-release.apk + latest.json (code $buildCode, $vname)"
+      Write-Output "Publicado en $outDir : APKs por ABI + latest.json (code $buildCode, $vname)"
   artifacts:
     name: "siga-apk-$CI_PIPELINE_IID"
     paths:
-      - build/app/outputs/flutter-apk/app-release.apk
+      - build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+      - build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+      - build/app/outputs/flutter-apk/app-x86_64-release.apk
     expire_in: 90 days
