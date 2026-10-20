@@ -402,9 +402,23 @@ version: 0.9.8+105
 El CI compila con `--split-per-abi` y publica una APK por arquitectura en el
 servidor del actualizador: `armeabi-v7a`, `arm64-v8a` y `x86_64` (esta última
 solo para probar el flujo en el emulador). `latest.json` trae el mapa `files`
-(abi → archivo) y la app elige la primera arquitectura que soporta el
-dispositivo (canal nativo `getAbis`). Si el servidor no publica ninguna de sus
-ABIs, avisa "El servidor no tiene una versión para este teléfono.".
+(abi → archivo + `versionCode` real):
+
+```json
+{ "versionCode": 105, "versionName": "0.9.8", "notes": "…",
+  "files": {
+    "armeabi-v7a": { "file": "siga-armeabi-v7a.apk", "versionCode": 1105 },
+    "arm64-v8a":   { "file": "siga-arm64-v8a.apk",   "versionCode": 2105 },
+    "x86_64":      { "file": "siga-x86_64.apk",      "versionCode": 4105 } } }
+```
+
+- Flutter agrega un **offset por ABI** al `versionCode` en los builds split
+  (v7a +1000, arm64 +2000, x64 +4000). El CI lee el código **real de cada APK**
+  con `aapt` y lo publica; la app compara ese código contra el instalado (no el
+  base del pubspec).
+- La app elige la primera ABI que soporta el dispositivo (canal nativo
+  `getAbis`). Si el servidor no publica ninguna de sus ABIs, avisa "El
+  servidor no tiene una versión para este teléfono.".
 
 ## Release (firma de producción)
 

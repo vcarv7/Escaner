@@ -4,13 +4,23 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+/// APK publicada para una arquitectura: archivo y su versionCode **real**
+/// (Flutter con split-per-abi agrega un offset por ABI: v7a +1000, arm64
+/// +2000, x64 +4000; ese es el que Android reporta como instalado).
+class UpdateApk {
+  final String file;
+  final int versionCode;
+
+  const UpdateApk({required this.file, required this.versionCode});
+}
+
 /// Manifiesto que el CI publica como `latest.json` junto a las APKs.
 class UpdateManifest {
   final int versionCode;
   final String versionName;
 
-  /// APK por arquitectura: abi → nombre del archivo en el servidor.
-  final Map<String, String> files;
+  /// APK por arquitectura: abi → archivo + versionCode real.
+  final Map<String, UpdateApk> files;
   final String notes;
 
   const UpdateManifest({
@@ -22,11 +32,17 @@ class UpdateManifest {
 
   factory UpdateManifest.fromJson(Map<String, dynamic> json) {
     final rawFiles = json['files'];
-    final files = <String, String>{};
+    final files = <String, UpdateApk>{};
     if (rawFiles is Map) {
       for (final entry in rawFiles.entries) {
-        if (entry.key is String && entry.value is String) {
-          files[entry.key as String] = entry.value as String;
+        final value = entry.value;
+        if (entry.key is String && value is Map) {
+          final file = value['file'];
+          final code = value['versionCode'];
+          if (file is String && file.isNotEmpty && code is num) {
+            files[entry.key as String] =
+                UpdateApk(file: file, versionCode: code.toInt());
+          }
         }
       }
     }
@@ -65,13 +81,13 @@ class UpdateCheck {
   });
 }
 
-/// Nombre del APK para el dispositivo: la primera ABI que soporta (en su
-/// orden de preferencia) y que el manifiesto publica. null si el servidor no
-/// tiene ninguna de sus arquitecturas.
-String? archivoParaAbis(List<String> abis, Map<String, String> files) {
+/// APK para el dispositivo: la primera ABI que soporta (en su orden de
+/// preferencia) y que el manifiesto publica. null si el servidor no tiene
+/// ninguna de sus arquitecturas.
+UpdateApk? archivoParaAbis(List<String> abis, Map<String, UpdateApk> files) {
   for (final abi in abis) {
-    final archivo = files[abi];
-    if (archivo != null && archivo.isNotEmpty) return archivo;
+    final apk = files[abi];
+    if (apk != null) return apk;
   }
   return null;
 }
@@ -122,26 +138,20 @@ class AppUpdateService {
     }
     final manifest = UpdateManifest.fromJson(data);
     final installed = await installedVersion();
-    final disponible = manifest.versionCode > installed.versionCode;
-
-    // La APK se elige por la arquitectura del dispositivo: sin coincidencia
-    // no hay nada que descargar (ABI que el CI no publica).
-    var archivo = '';
-    if (disponible) {
-      final resuelto = archivoParaAbis(await deviceAbis(), manifest.files);
-      if (resuelto == null) {
-        throw const FormatException(
-          'El servidor no tiene una versión para este teléfono.',
-        );
-      }
-      archivo = resuelto;
+    final apk = archivoParaAbis(await deviceAbis(), manifest.files);
+    if (apk == null) {
+      throw const FormatException(
+        'El servidor no tiene una versión para este teléfono.',
+      );
     }
 
     return UpdateCheck(
       manifest: manifest,
       installed: installed,
-      available: disponible,
-      apkUrl: disponible ? '$base/$archivo' : '',
+      // Se compara el versionCode REAL de la APK para esta ABI (el build
+      // split suma offsets: v7a +1000, arm64 +2000…), no el base del pubspec.
+      available: apk.versionCode > installed.versionCode,
+      apkUrl: '$base/${apk.file}',
     );
   }
 

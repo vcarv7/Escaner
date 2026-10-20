@@ -63,10 +63,15 @@ UpdateCheck _check({bool available = true}) => UpdateCheck(
       manifest: const UpdateManifest(
         versionCode: 3,
         versionName: '0.9.1',
-        files: {'armeabi-v7a': 'siga-armeabi-v7a.apk'},
+        files: {
+          'armeabi-v7a': UpdateApk(
+            file: 'siga-armeabi-v7a.apk',
+            versionCode: 1103,
+          ),
+        },
         notes: 'Correcciones',
       ),
-      installed: const InstalledVersion(versionCode: 2, versionName: '0.9.0'),
+      installed: const InstalledVersion(versionCode: 1102, versionName: '0.9.0'),
       available: available,
       apkUrl: 'http://servidor/siga-armeabi-v7a.apk',
     );
