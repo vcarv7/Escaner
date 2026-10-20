@@ -16,6 +16,7 @@ import '../widgets/home_app_bar.dart';
 import '../widgets/home_nav_bar.dart';
 import '../widgets/dialogs/add_manual_dialog.dart';
 import '../widgets/dialogs/filtro_seccion_dialog.dart';
+import '../widgets/common/akar_icon.dart';
 import '../widgets/common/math_curve_loader.dart';
 import '../widgets/filtros/filtro_eventos_section.dart';
 import '../widgets/filtros/filtro_fecha_section.dart';
@@ -57,40 +58,47 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _escucharLimpieza() {
-    _cleanupSubscription = context.read<ScanProvider>().autoDeleteNotifications.listen((notif) {
-      if (!mounted) return;
-      final partes = <String>[];
-      final eliminados = notif.itemsEliminados;
-      if (eliminados > 0) {
-        partes.add(eliminados == 1
-            ? '1 solapín eliminado'
-            : '$eliminados solapines eliminados');
-      }
-      final podados = notif.eventosPodados;
-      if (podados > 0) {
-        partes.add(
-            podados == 1 ? '1 escaneo viejo' : '$podados escaneos viejos');
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Semantics(
-            label: 'Limpieza automática: ${partes.join(', ')}',
-            child: Text('🧹 ${partes.join(', ')}'),
-          ),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
-        ),
-      );
-    });
+    _cleanupSubscription = context
+        .read<ScanProvider>()
+        .autoDeleteNotifications
+        .listen((notif) {
+          if (!mounted) return;
+          final partes = <String>[];
+          final eliminados = notif.itemsEliminados;
+          if (eliminados > 0) {
+            partes.add(
+              eliminados == 1
+                  ? '1 solapín eliminado'
+                  : '$eliminados solapines eliminados',
+            );
+          }
+          final podados = notif.eventosPodados;
+          if (podados > 0) {
+            partes.add(
+              podados == 1 ? '1 escaneo viejo' : '$podados escaneos viejos',
+            );
+          }
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Semantics(
+                label: 'Limpieza automática: ${partes.join(', ')}',
+                child: Text('🧹 ${partes.join(', ')}'),
+              ),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        });
   }
 
   /// El escaneo (cámara o manual) vive en `scan_flow.dart`; acá solo se
   /// conecta con los widgets de la página.
   void _onItemScanned(String code) => registrarScan(context, code);
 
-  void _showAddManualDialog() =>
-      AddManualDialog.show(
-          context, (code) => registrarScan(context, code, manual: true));
+  void _showAddManualDialog() => AddManualDialog.show(
+    context,
+    (code) => registrarScan(context, code, manual: true),
+  );
 
   /// Iconos del AppBar de Reporte: fecha, evento y puerta abren sus diálogos
   /// de filtro (aplican en vivo). Quitar filtros se hace desde los chips de
@@ -226,8 +234,9 @@ class _HomePageState extends State<HomePage> {
                 showActions: _selectedIndex == 0,
                 showContext: _selectedIndex == 0,
                 showSessionButton: _selectedIndex == 0,
-                extraActions:
-                    _selectedIndex == 1 ? _accionesReporte(context) : const [],
+                extraActions: _selectedIndex == 1
+                    ? _accionesReporte(context)
+                    : const [],
               ),
               body: Stack(
                 children: [
@@ -236,12 +245,12 @@ class _HomePageState extends State<HomePage> {
                     transitionBuilder: _fadeSlide,
                     child: switch (_selectedIndex) {
                       0 => _scannerTab(
-                            provider,
-                            eventoProvider,
-                            isLargeScreen,
-                            screenWidth,
-                            mensajeBloqueo,
-                          ),
+                        provider,
+                        eventoProvider,
+                        isLargeScreen,
+                        screenWidth,
+                        mensajeBloqueo,
+                      ),
                       1 => const ReportePage(key: ValueKey(1)),
                       _ => const SettingsPage(key: ValueKey(2)),
                     },
@@ -255,7 +264,8 @@ class _HomePageState extends State<HomePage> {
               },
               bottomNavigationBar: HomeNavBar(
                 selectedIndex: _selectedIndex,
-                onDestinationSelected: (index) => setState(() => _selectedIndex = index),
+                onDestinationSelected: (index) =>
+                    setState(() => _selectedIndex = index),
               ),
             );
           },
@@ -272,10 +282,7 @@ class _HomePageState extends State<HomePage> {
         position: Tween<Offset>(
           begin: const Offset(0.05, 0),
           end: Offset.zero,
-        ).animate(CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOut,
-        )),
+        ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
         child: child,
       ),
     );
@@ -351,7 +358,7 @@ class _HomePageState extends State<HomePage> {
             onPressed: () => importarSolapines(context),
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            icon: const Icon(Icons.file_upload_outlined),
+            icon: const AkarIcon(nombre: 'download', tamano: 24),
             label: const Text('Importar'),
           ),
         ),
@@ -364,7 +371,7 @@ class _HomePageState extends State<HomePage> {
             onPressed: () => exportarSolapines(context),
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            icon: const Icon(Icons.file_download_outlined),
+            icon: const AkarIcon(nombre: 'share-box', tamano: 24),
             label: const Text('Exportar'),
           ),
         ),

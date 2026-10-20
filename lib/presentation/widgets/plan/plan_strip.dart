@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../../domain/entities/evento.dart';
 import '../../providers/plan_provider.dart';
+import '../common/akar_icon.dart';
 import 'plan_dialog.dart';
 
 /// Franja del feed del escáner: estado del plan de comidas del evento.
@@ -50,7 +50,7 @@ class PlanStrip extends StatelessWidget {
               evento: eventoActual,
               consumidas: consumidas,
             ),
-            icon: const _Icono(nombre: 'cart', tamano: 20),
+            icon: const AkarIcon(nombre: 'cart', tamano: 20),
             label: const Text('Crear plan'),
           ),
         ),
@@ -117,31 +117,6 @@ class PlanStrip extends StatelessWidget {
   }
 }
 
-/// Ícono de Akar Icons (MIT) servido desde `assets/images/icons/`.
-class _Icono extends StatelessWidget {
-  final String nombre;
-  final double tamano;
-
-  /// Si es null hereda el color del `IconTheme` (botones) o del texto.
-  final Color? color;
-
-  const _Icono({required this.nombre, this.tamano = 18, this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorFinal =
-        color ??
-        IconTheme.of(context).color ??
-        Theme.of(context).colorScheme.onSurface;
-    return SvgPicture.asset(
-      'assets/images/icons/$nombre.svg',
-      width: tamano,
-      height: tamano,
-      colorFilter: ColorFilter.mode(colorFinal, BlendMode.srcIn),
-    );
-  }
-}
-
 /// Ícono + número en una sola línea, sin etiqueta visible.
 class _Metrica extends StatelessWidget {
   final String icono;
@@ -161,7 +136,7 @@ class _Metrica extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _Icono(nombre: icono, color: colorIcono),
+        AkarIcon(nombre: icono, color: colorIcono),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
