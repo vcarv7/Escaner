@@ -4,25 +4,36 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Manifiesto que el CI publica como `latest.json` junto a la APK.
+/// Manifiesto que el CI publica como `latest.json` junto a las APKs.
 class UpdateManifest {
   final int versionCode;
   final String versionName;
-  final String file;
+
+  /// APK por arquitectura: abi → nombre del archivo en el servidor.
+  final Map<String, String> files;
   final String notes;
 
   const UpdateManifest({
     required this.versionCode,
     required this.versionName,
-    required this.file,
+    required this.files,
     required this.notes,
   });
 
   factory UpdateManifest.fromJson(Map<String, dynamic> json) {
+    final rawFiles = json['files'];
+    final files = <String, String>{};
+    if (rawFiles is Map) {
+      for (final entry in rawFiles.entries) {
+        if (entry.key is String && entry.value is String) {
+          files[entry.key as String] = entry.value as String;
+        }
+      }
+    }
     return UpdateManifest(
       versionCode: (json['versionCode'] as num?)?.toInt() ?? 0,
       versionName: json['versionName'] as String? ?? '',
-      file: json['file'] as String? ?? 'app-release.apk',
+      files: files,
       notes: json['notes'] as String? ?? '',
     );
   }
@@ -54,6 +65,17 @@ class UpdateCheck {
   });
 }
 
+/// Nombre del APK para el dispositivo: la primera ABI que soporta (en su
+/// orden de preferencia) y que el manifiesto publica. null si el servidor no
+/// tiene ninguna de sus arquitecturas.
+String? archivoParaAbis(List<String> abis, Map<String, String> files) {
+  for (final abi in abis) {
+    final archivo = files[abi];
+    if (archivo != null && archivo.isNotEmpty) return archivo;
+  }
+  return null;
+}
+
 /// Actualizador de la app para la fase de prueba.
 ///
 /// El "servidor" es una PC de la red interna que sirve `latest.json` + la APK
@@ -76,6 +98,12 @@ class AppUpdateService {
     );
   }
 
+  /// ABIs del dispositivo en orden de preferencia (canal nativo).
+  Future<List<String>> deviceAbis() async {
+    final list = await _channel.invokeListMethod<String>('getAbis');
+    return list ?? const [];
+  }
+
   /// Consulta `latest.json` y compara con la versión instalada.
   Future<UpdateCheck> check() async {
     final base = _normalize(serverBaseUrl);
@@ -94,11 +122,26 @@ class AppUpdateService {
     }
     final manifest = UpdateManifest.fromJson(data);
     final installed = await installedVersion();
+    final disponible = manifest.versionCode > installed.versionCode;
+
+    // La APK se elige por la arquitectura del dispositivo: sin coincidencia
+    // no hay nada que descargar (ABI que el CI no publica).
+    var archivo = '';
+    if (disponible) {
+      final resuelto = archivoParaAbis(await deviceAbis(), manifest.files);
+      if (resuelto == null) {
+        throw const FormatException(
+          'El servidor no tiene una versión para este teléfono.',
+        );
+      }
+      archivo = resuelto;
+    }
+
     return UpdateCheck(
       manifest: manifest,
       installed: installed,
-      available: manifest.versionCode > installed.versionCode,
-      apkUrl: '$base/${manifest.file}',
+      available: disponible,
+      apkUrl: disponible ? '$base/$archivo' : '',
     );
   }
 

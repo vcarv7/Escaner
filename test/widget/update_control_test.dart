@@ -63,12 +63,12 @@ UpdateCheck _check({bool available = true}) => UpdateCheck(
       manifest: const UpdateManifest(
         versionCode: 3,
         versionName: '0.9.1',
-        file: 'siga-release.apk',
+        files: {'armeabi-v7a': 'siga-armeabi-v7a.apk'},
         notes: 'Correcciones',
       ),
       installed: const InstalledVersion(versionCode: 2, versionName: '0.9.0'),
       available: available,
-      apkUrl: 'http://servidor/siga-release.apk',
+      apkUrl: 'http://servidor/siga-armeabi-v7a.apk',
     );
 
 void main() {
@@ -193,6 +193,26 @@ void main() {
 
     expect(
       find.text('El servidor respondió algo inesperado.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sin APK para la arquitectura del teléfono se avisa',
+      (tester) async {
+    service.checkError = const FormatException(
+      'El servidor no tiene una versión para este teléfono.',
+    );
+    await montar(tester);
+
+    await tester.tap(find.byKey(const ValueKey('settings_update_check_button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('El servidor no tiene una versión para este teléfono.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settings_update_check_button')),
       findsOneWidget,
     );
   });
