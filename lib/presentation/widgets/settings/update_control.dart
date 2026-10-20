@@ -1,52 +1,33 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-
 import '../../../data/services/app_update_service.dart';
-import 'settings_card.dart';
 
-/// Tarjeta ACTUALIZACIÓN: chequeo manual, descarga e instalación.
+/// Control de actualización de la app, dentro de la tarjeta ACERCA DE.
 ///
-/// El servidor es fijo (ver [AppUpdateService.serverBaseUrl]); nada es
-/// automático: la app solo consulta cuando el operador toca
-/// "Buscar actualización".
-class UpdateCard extends StatefulWidget {
-  const UpdateCard({super.key});
+/// Manual: consulta al tocar "Buscar actualización". Si hay una versión nueva,
+/// ofrece "Actualizar ahora"; durante la descarga el botón desaparece y queda
+/// el progreso con "Cancelar" (la descarga aborta y vuelve a ofrecerse).
+class UpdateControl extends StatefulWidget {
+  /// Servicio inyectable en tests; por defecto, el real.
+  final AppUpdateService? service;
+
+  const UpdateControl({super.key, this.service});
 
   @override
-  State<UpdateCard> createState() => _UpdateCardState();
+  State<UpdateControl> createState() => _UpdateControlState();
 }
 
 enum _Phase { idle, checking, upToDate, available, downloading, ready, error }
 
-class _UpdateCardState extends State<UpdateCard> {
-  final AppUpdateService _service = AppUpdateService();
+class _UpdateControlState extends State<UpdateControl> {
+  late final AppUpdateService _service = widget.service ?? AppUpdateService();
 
   _Phase _phase = _Phase.idle;
   String _message = '';
-  String _installedLabel = '';
   UpdateCheck? _lastCheck;
   String? _apkPath;
   double? _progress;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadInstalled();
-  }
-
-  Future<void> _loadInstalled() async {
-    // Tolerante a fallos: en tests de widget no existe el canal nativo.
-    try {
-      final installed = await _service.installedVersion();
-      if (!mounted) return;
-      setState(() {
-        _installedLabel =
-            'Versión instalada: ${installed.versionName} (${installed.versionCode})';
-      });
-    } catch (_) {
-      // Se omite la etiqueta.
-    }
-  }
+  CancelToken? _cancelToken;
 
   Future<void> _check() async {
     setState(() {
@@ -78,14 +59,17 @@ class _UpdateCardState extends State<UpdateCard> {
   Future<void> _downloadAndInstall() async {
     final check = _lastCheck;
     if (check == null) return;
+    final cancelToken = CancelToken();
     setState(() {
       _phase = _Phase.downloading;
       _progress = null;
       _message = '';
+      _cancelToken = cancelToken;
     });
     try {
       final path = await _service.downloadApk(
         check.apkUrl,
+        cancelToken: cancelToken,
         onProgress: (received, total) {
           if (!mounted || total <= 0) return;
           setState(() => _progress = received / total);
@@ -95,15 +79,36 @@ class _UpdateCardState extends State<UpdateCard> {
       setState(() {
         _apkPath = path;
         _phase = _Phase.ready;
+        _cancelToken = null;
       });
       await _service.installApk(path);
+    } on DioException catch (e) {
+      if (!mounted) return;
+      if (CancelToken.isCancel(e)) {
+        setState(() {
+          _phase = _Phase.available;
+          _message = 'Descarga cancelada.';
+          _cancelToken = null;
+        });
+        return;
+      }
+      setState(() {
+        _phase = _Phase.error;
+        _message = _friendlyError(e);
+        _cancelToken = null;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _phase = _Phase.error;
         _message = _friendlyError(e);
+        _cancelToken = null;
       });
     }
+  }
+
+  void _cancelDownload() {
+    _cancelToken?.cancel('cancelada por el operador');
   }
 
   Future<void> _installAgain() async {
@@ -122,8 +127,7 @@ class _UpdateCardState extends State<UpdateCard> {
 
   String _friendlyError(Object e) {
     if (e is DioException) {
-      return 'No se pudo conectar con el servidor de actualizaciones. '
-          'Verifica que la PC esté encendida.';
+      return 'No se pudo conectar con el servidor';
     }
     if (e is FormatException) {
       return e.message;
@@ -132,34 +136,18 @@ class _UpdateCardState extends State<UpdateCard> {
   }
 
   @override
+  void dispose() {
+    // Si la pantalla se va a mitad de descarga, se corta el pedido.
+    _cancelToken?.cancel('control desmontado');
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return SettingsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Actualización',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          if (_installedLabel.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              _installedLabel,
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
-          ..._buildBody(colorScheme),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: _buildBody(colorScheme),
     );
   }
 
@@ -211,8 +199,9 @@ class _UpdateCardState extends State<UpdateCard> {
       case _Phase.available:
         final check = _lastCheck!;
         return [
+          // Solo el número de la nueva versión: sin notas ni commit messages.
           Text(
-            'Nueva versión disponible: ${check.manifest.versionName} '
+            'Nueva versión: ${check.manifest.versionName} '
             '(${check.manifest.versionCode})',
             style: TextStyle(
               fontSize: 14,
@@ -220,16 +209,12 @@ class _UpdateCardState extends State<UpdateCard> {
               color: colorScheme.onSurface,
             ),
           ),
-          if (check.manifest.notes.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              check.manifest.notes,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
-              ),
+          if (_message.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _InfoRow(
+              icon: Icons.info_outline,
+              color: colorScheme.primary,
+              text: _message,
             ),
           ],
           const SizedBox(height: 12),
@@ -251,19 +236,52 @@ class _UpdateCardState extends State<UpdateCard> {
         ];
       case _Phase.downloading:
         final value = _progress;
+        final textStyle = TextStyle(
+          fontSize: 13,
+          color: colorScheme.onSurface.withValues(alpha: 0.6),
+        );
         return [
-          LinearProgressIndicator(
-            value: value,
-            borderRadius: BorderRadius.circular(4),
+          Semantics(
+            label: 'Progreso de actualización',
+            value: value == null
+                ? 'Descargando la actualización'
+                : 'Descargando la actualización, '
+                    '${(value * 100).toStringAsFixed(0)}%',
+            child: SizedBox(
+              height: 10,
+              child: LinearProgressIndicator(
+                key: const ValueKey('settings_update_progress_bar'),
+                value: value,
+              ),
+            ),
           ),
           const SizedBox(height: 8),
-          Text(
-            value == null
-                ? 'Descargando…'
-                : 'Descargando… ${(value * 100).toStringAsFixed(0)}%',
-            style: TextStyle(
-              fontSize: 13,
-              color: colorScheme.onSurface.withValues(alpha: 0.7),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              value == null
+                  ? 'Descargando la actualización...'
+                  : 'Descargando la actualización… '
+                      '${(value * 100).toStringAsFixed(0)}%',
+              style: textStyle,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const ValueKey('settings_update_cancel_button'),
+              onPressed: _cancelDownload,
+              icon: const Icon(Icons.close_rounded),
+              label: const Text('Cancelar'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
             ),
           ),
         ];

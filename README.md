@@ -377,19 +377,48 @@ la versión de `pubspec.yaml`, y que los textos al operador no dicen "catálogo"
 
 ## Versionado y branding
 
-La versión se declara en `pubspec.yaml` con formato `x.y.z+build`:
+La versión vive **solo** en `pubspec.yaml` con formato `x.y.z+build`:
 
 ```yaml
-version: 0.9.0+2
+version: 0.9.8+105
 ```
 
-- El sufijo `+N` es el `versionCode` que exige Play Store. **Debe incrementarse en
-  cada release**, si no el upload es rechazado.
-- `AppConstants.appVersion` (`0.9.0`) **debe coincidir con el nombre de la versión
-  en `pubspec.yaml`**. El manifest y Gradle no pueden usar constantes Dart, así que
-  el valor está duplicado a propósito y `app_branding_test.dart` verifica que no se
-  desincronice.
+- El sufijo `+N` es el **`versionCode` real de Android**: Flutter lo usa en la APK
+  y el CI publica ese mismo par en `latest.json` (el actualizador lo compara con el
+  instalado). **Debe subir en cada build publicado**; si no supera al publicado, el
+  pipeline falla antes de publicar.
+- El nombre (`x.y.z`) sube por release. `AppConstants.appVersion` (`0.9.8`) **debe
+  coincidir con el nombre de la versión en `pubspec.yaml`**. El manifest y Gradle
+  no pueden usar constantes Dart, así que el valor está duplicado a propósito y
+  `app_branding_test.dart` verifica que no se desincronice.
+- Migración: el primer release con fuente única fue `0.9.8+105`, por encima de los
+  códigos 100+ que publicaba el esquema anterior del CI (IID+100).
+- `main` es la rama de entrega (el pipeline compila y publica desde ahí); DevAll se
+  mantiene sincronizada para que el nombre coincida.
 - El `android:label` del manifest debe ser `SIGA`.
+
+### Actualizaciones por arquitectura
+
+El CI compila con `--split-per-abi` y publica una APK por arquitectura en el
+servidor del actualizador: `armeabi-v7a`, `arm64-v8a` y `x86_64` (esta última
+solo para probar el flujo en el emulador). `latest.json` trae el mapa `files`
+(abi → archivo + `versionCode` real):
+
+```json
+{ "versionCode": 105, "versionName": "0.9.8", "notes": "…",
+  "files": {
+    "armeabi-v7a": { "file": "siga-armeabi-v7a.apk", "versionCode": 1105 },
+    "arm64-v8a":   { "file": "siga-arm64-v8a.apk",   "versionCode": 2105 },
+    "x86_64":      { "file": "siga-x86_64.apk",      "versionCode": 4105 } } }
+```
+
+- Flutter agrega un **offset por ABI** al `versionCode` en los builds split
+  (v7a +1000, arm64 +2000, x64 +4000). El CI lee el código **real de cada APK**
+  con `aapt` y lo publica; la app compara ese código contra el instalado (no el
+  base del pubspec).
+- La app elige la primera ABI que soporta el dispositivo (canal nativo
+  `getAbis`). Si el servidor no publica ninguna de sus ABIs, avisa "El
+  servidor no tiene una versión para este teléfono.".
 
 ## Release (firma de producción)
 

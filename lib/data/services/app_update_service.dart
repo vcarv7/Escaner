@@ -4,25 +4,52 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Manifiesto que el CI publica como `latest.json` junto a la APK.
+/// APK publicada para una arquitectura: archivo y su versionCode **real**
+/// (Flutter con split-per-abi agrega un offset por ABI: v7a +1000, arm64
+/// +2000, x64 +4000; ese es el que Android reporta como instalado).
+class UpdateApk {
+  final String file;
+  final int versionCode;
+
+  const UpdateApk({required this.file, required this.versionCode});
+}
+
+/// Manifiesto que el CI publica como `latest.json` junto a las APKs.
 class UpdateManifest {
   final int versionCode;
   final String versionName;
-  final String file;
+
+  /// APK por arquitectura: abi → archivo + versionCode real.
+  final Map<String, UpdateApk> files;
   final String notes;
 
   const UpdateManifest({
     required this.versionCode,
     required this.versionName,
-    required this.file,
+    required this.files,
     required this.notes,
   });
 
   factory UpdateManifest.fromJson(Map<String, dynamic> json) {
+    final rawFiles = json['files'];
+    final files = <String, UpdateApk>{};
+    if (rawFiles is Map) {
+      for (final entry in rawFiles.entries) {
+        final value = entry.value;
+        if (entry.key is String && value is Map) {
+          final file = value['file'];
+          final code = value['versionCode'];
+          if (file is String && file.isNotEmpty && code is num) {
+            files[entry.key as String] =
+                UpdateApk(file: file, versionCode: code.toInt());
+          }
+        }
+      }
+    }
     return UpdateManifest(
       versionCode: (json['versionCode'] as num?)?.toInt() ?? 0,
       versionName: json['versionName'] as String? ?? '',
-      file: json['file'] as String? ?? 'app-release.apk',
+      files: files,
       notes: json['notes'] as String? ?? '',
     );
   }
@@ -54,6 +81,17 @@ class UpdateCheck {
   });
 }
 
+/// APK para el dispositivo: la primera ABI que soporta (en su orden de
+/// preferencia) y que el manifiesto publica. null si el servidor no tiene
+/// ninguna de sus arquitecturas.
+UpdateApk? archivoParaAbis(List<String> abis, Map<String, UpdateApk> files) {
+  for (final abi in abis) {
+    final apk = files[abi];
+    if (apk != null) return apk;
+  }
+  return null;
+}
+
 /// Actualizador de la app para la fase de prueba.
 ///
 /// El "servidor" es una PC de la red interna que sirve `latest.json` + la APK
@@ -76,6 +114,12 @@ class AppUpdateService {
     );
   }
 
+  /// ABIs del dispositivo en orden de preferencia (canal nativo).
+  Future<List<String>> deviceAbis() async {
+    final list = await _channel.invokeListMethod<String>('getAbis');
+    return list ?? const [];
+  }
+
   /// Consulta `latest.json` y compara con la versión instalada.
   Future<UpdateCheck> check() async {
     final base = _normalize(serverBaseUrl);
@@ -89,23 +133,36 @@ class AppUpdateService {
     final data = response.data;
     if (data is! Map<String, dynamic>) {
       throw const FormatException(
-        'El servidor de actualizaciones respondió algo inesperado.',
+        'El servidor respondió algo inesperado.',
       );
     }
     final manifest = UpdateManifest.fromJson(data);
     final installed = await installedVersion();
+    final apk = archivoParaAbis(await deviceAbis(), manifest.files);
+    if (apk == null) {
+      throw const FormatException(
+        'El servidor no tiene una versión para este teléfono.',
+      );
+    }
+
     return UpdateCheck(
       manifest: manifest,
       installed: installed,
-      available: manifest.versionCode > installed.versionCode,
-      apkUrl: '$base/${manifest.file}',
+      // Se compara el versionCode REAL de la APK para esta ABI (el build
+      // split suma offsets: v7a +1000, arm64 +2000…), no el base del pubspec.
+      available: apk.versionCode > installed.versionCode,
+      apkUrl: '$base/${apk.file}',
     );
   }
 
   /// Descarga la APK a `<cacheDir>/updates/` (cubierta por el FileProvider).
+  ///
+  /// [cancelToken] permite abortar desde la UI; Dio borra el archivo parcial
+  /// al cancelar (deleteOnError por defecto).
   Future<String> downloadApk(
     String url, {
     void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     final dir = await getTemporaryDirectory();
     final updatesDir = Directory('${dir.path}/updates');
@@ -119,7 +176,12 @@ class AppUpdateService {
         receiveTimeout: const Duration(minutes: 10),
       ),
     );
-    await dio.download(url, path, onReceiveProgress: onProgress);
+    await dio.download(
+      url,
+      path,
+      onReceiveProgress: onProgress,
+      cancelToken: cancelToken,
+    );
     return path;
   }
 

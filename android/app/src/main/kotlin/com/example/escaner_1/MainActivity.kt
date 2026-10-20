@@ -11,6 +11,8 @@ import java.io.File
 
 /// Canal nativo del actualizador:
 /// - `getVersionInfo` devuelve versionCode/versionName reales del paquete.
+/// - `getAbis` devuelve las ABIs del dispositivo en orden de preferencia
+///   (para elegir la APK correcta del servidor).
 /// - `installApk` abre el instalador de Android para la APK descargada
 ///   (vía FileProvider; sin plugins de terceros porque pub.dev no es
 ///   alcanzable en esta red).
@@ -23,6 +25,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getVersionInfo" -> result.success(versionInfo())
+                    "getAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
                     "installApk" -> installApk(call.argument<String>("path"), result)
                     else -> result.notImplemented()
                 }
