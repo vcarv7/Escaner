@@ -85,7 +85,7 @@ class AppTheme {
           return TextStyle(
             fontFamily: fontFamily,
             color: selected ? lightOnSurface : textDescription,
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           );
         }),
@@ -98,9 +98,7 @@ class AppTheme {
         backgroundColor: primary,
         foregroundColor: onPrimary,
         elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
@@ -144,10 +142,7 @@ class AppTheme {
           borderSide: const BorderSide(color: Color(0xFFB00020), width: 1.5),
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: dividerColor,
-        thickness: 1,
-      ),
+      dividerTheme: const DividerThemeData(color: dividerColor, thickness: 1),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return Colors.white;
@@ -160,9 +155,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
     );
