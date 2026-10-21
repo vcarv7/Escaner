@@ -94,8 +94,8 @@ class _PlanDialogState extends State<PlanDialog> {
     final cantidad = _cantidad;
     final nuevoTotal = _limiteActual + cantidad;
     final estiloSecundario = TextStyle(
-      fontSize: 12,
-      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+      fontSize: 15,
+      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
     );
 
     return AlertDialog(
@@ -109,31 +109,45 @@ class _PlanDialogState extends State<PlanDialog> {
             controller: _controller,
             autofocus: true,
             keyboardType: TextInputType.number,
+            style: const TextStyle(fontSize: 22),
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: InputDecoration(
               labelText: 'Comidas a agregar',
+              labelStyle: const TextStyle(fontSize: 16),
+              errorStyle: const TextStyle(fontSize: 14),
               errorText: _error,
             ),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _guardar(),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text('Total actual: $_limiteActual', style: estiloSecundario),
           Text(
             'Nuevo total: $nuevoTotal',
-            style: estiloSecundario.copyWith(fontWeight: FontWeight.w600),
+            style: estiloSecundario.copyWith(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text('Ya escaneadas: ${widget.consumidas}', style: estiloSecundario),
         ],
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(textStyle: const TextStyle(fontSize: 16)),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
         FilledButton(
           key: const ValueKey('plan_guardar'),
+          style: FilledButton.styleFrom(
+            textStyle: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           onPressed: _guardar,
           child: const Text('Guardar'),
         ),

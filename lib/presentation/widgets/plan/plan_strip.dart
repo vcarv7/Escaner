@@ -50,8 +50,8 @@ class PlanStrip extends StatelessWidget {
               evento: eventoActual,
               consumidas: consumidas,
             ),
-            icon: const AkarIcon(nombre: 'cart', tamano: 20),
-            label: const Text('Crear plan'),
+            icon: const AkarIcon(nombre: 'cart', tamano: 24),
+            label: const Text('Crear plan', style: TextStyle(fontSize: 16)),
           ),
         ),
       );
@@ -130,19 +130,19 @@ class _Metrica extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final colorNumero = color ?? colorScheme.onSurface;
     final colorIcono = color == null
-        ? colorScheme.onSurface.withValues(alpha: 0.6)
-        : colorNumero.withValues(alpha: 0.75);
+        ? colorScheme.onSurface.withValues(alpha: 0.8)
+        : colorNumero.withValues(alpha: 0.85);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AkarIcon(nombre: icono, color: colorIcono),
-        const SizedBox(width: 6),
+        AkarIcon(nombre: icono, tamano: 22, color: colorIcono),
+        const SizedBox(width: 8),
         Flexible(
           child: Text(
             valor,
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 24,
               fontWeight: FontWeight.w700,
               color: colorNumero,
             ),
