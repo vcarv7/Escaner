@@ -25,13 +25,10 @@ build_apk:
       $vname = ($versionLine -split '\+')[0]
       $buildCode = [int](($versionLine -split '\+')[1])
       Write-Output "Version de pubspec: $vname ($buildCode)"
-    # Una APK por arquitectura: arm y arm64 para los telefonos, x64 para el
-    # emulador (los telefonos ignoran la que no les corresponde).
-    - '& $flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64,android-x64'
+    # Guard temprano: si el versionCode no supera al publicado, fallar ANTES
+    # de compilar (el build tarda varios minutos).
     - |
-      # Publica en el "servidor" local del actualizador (fase de prueba: esta PC).
       $outDir = "C:\GitLab-Runner\apk"
-      New-Item -ItemType Directory -Force -Path $outDir | Out-Null
       $prevManifest = Join-Path $outDir "latest.json"
       if (Test-Path $prevManifest) {
         $prev = Get-Content $prevManifest -Raw | ConvertFrom-Json
@@ -39,6 +36,12 @@ build_apk:
           throw "versionCode $buildCode no supera al publicado ($($prev.versionCode)). Sube el +N de pubspec.yaml antes de publicar."
         }
       }
+    # Una APK por arquitectura: arm y arm64 para los telefonos, x64 para el
+    # emulador (los telefonos ignoran la que no les corresponde).
+    - '& $flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64,android-x64'
+    - |
+      # Publica en el "servidor" local del actualizador (fase de prueba: esta PC).
+      New-Item -ItemType Directory -Force -Path $outDir | Out-Null
       $aapt = Get-ChildItem (Join-Path $env:ANDROID_SDK_ROOT "build-tools") -Filter aapt.exe -Recurse | Sort-Object FullName -Descending | Select-Object -First 1
       if ($null -eq $aapt) { throw "No se encontro aapt en el Android SDK." }
       $abis = [ordered]@{
