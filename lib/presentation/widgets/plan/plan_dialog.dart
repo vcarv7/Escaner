@@ -100,6 +100,7 @@ class _PlanDialogState extends State<PlanDialog> {
     final cantidad = _cantidad;
     final nuevoTotal = _limiteActual + cantidad;
     final totalInvalido = nuevoTotal < 0 || nuevoTotal < widget.consumidas;
+    final puedeGuardar = cantidad != 0 && !totalInvalido;
     final estiloSecundario = TextStyle(
       fontSize: 18,
       color: colorScheme.onSurface.withValues(alpha: 0.8),
@@ -130,7 +131,7 @@ class _PlanDialogState extends State<PlanDialog> {
               errorStyle: const TextStyle(fontSize: 14),
               errorText: _error,
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() => _error = null),
             onSubmitted: (_) => _guardar(),
           ),
           const SizedBox(height: 10),
@@ -149,20 +150,13 @@ class _PlanDialogState extends State<PlanDialog> {
       ),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(textStyle: const TextStyle(fontSize: 16)),
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: const Text('Cancelar', style: TextStyle(fontSize: 15)),
         ),
         FilledButton(
           key: const ValueKey('plan_guardar'),
-          style: FilledButton.styleFrom(
-            textStyle: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          onPressed: _guardar,
-          child: const Text('Guardar'),
+          onPressed: puedeGuardar ? _guardar : null,
+          child: const Text('Guardar', style: TextStyle(fontSize: 15)),
         ),
       ],
     );
