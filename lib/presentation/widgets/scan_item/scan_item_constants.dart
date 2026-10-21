@@ -43,8 +43,8 @@ class ScanItemConstants {
   static const double avatarRadius = 20.0;
 
   static const double nombreFontSize = 20.0;
-  static const double infoFontSize = 16.0;
-  static const double badgeFontSize = 14.0;
+  static const double infoFontSize = 17.0;
+  static const double badgeFontSize = 16.0;
   static const double cardPadding = 20.0;
   static const double badgeIconSize = 56.0;
 
@@ -67,7 +67,8 @@ class ScanItemConstants {
   /// Máximo de tarjetas visibles en el home: solo los últimos escaneos.
   static const int maxEscaneosVisibles = 3;
 
-  static String formatDate(DateTime date) => app_date.DateUtils.formatDate(date);
+  static String formatDate(DateTime date) =>
+      app_date.DateUtils.formatDate(date);
 
   static String getCountText(int solapineCount, int tarjetaCount) {
     final solapinText = solapineCount == 1 ? solapineName : solapinesPlural;
@@ -111,8 +112,9 @@ class ScanItemConstants {
     required List<Evento> eventosFiltrados,
   }) {
     final statusText = statusLabel(statusMostrado);
-    final categoriaText =
-        record.categoriaResidente == 1 ? 'Interno' : 'Externo';
+    final categoriaText = record.categoriaResidente == 1
+        ? 'Interno'
+        : 'Externo';
 
     final denegados = referencia == null
         ? const <IntentoDenegado>[]

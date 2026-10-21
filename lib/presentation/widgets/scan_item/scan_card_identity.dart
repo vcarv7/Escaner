@@ -110,7 +110,7 @@ class ScanCardIdentity extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: 14,
           color: color,
           fontWeight: FontWeight.w600,
         ),

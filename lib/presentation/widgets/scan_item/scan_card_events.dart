@@ -55,8 +55,9 @@ class ScanCardEvents extends StatelessWidget {
     String? puerta,
     required bool denegado,
   }) {
-    final color =
-        denegado ? Colors.red.shade700 : Theme.of(context).colorScheme.primary;
+    final color = denegado
+        ? Colors.red.shade700
+        : Theme.of(context).colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
@@ -81,18 +82,11 @@ class ScanCardEvents extends StatelessWidget {
           ),
           if (puerta != null) ...[
             const SizedBox(width: 8),
-            Icon(
-              Icons.door_front_door,
-              size: 16,
-              color: Colors.grey.shade600,
-            ),
+            Icon(Icons.door_front_door, size: 18, color: Colors.grey.shade600),
             const SizedBox(width: 4),
             Text(
               puerta,
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.grey.shade600,
-              ),
+              style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
             ),
           ],
         ],

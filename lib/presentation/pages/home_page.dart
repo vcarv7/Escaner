@@ -41,12 +41,19 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // El evento disponible por horario se resuelve al abrir la pantalla:
-      // con el escaneo bloqueado hasta tener evento y puerta, este es el
-      // único punto donde puede auto-seleccionarse en horario de comida.
-      context.read<EventoProvider>().autoSeleccionarEvento();
-      context.read<ScanProvider>().init();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+
+      // Al abrir la pantalla se restaura la selección del operador: el evento
+      // se mantiene si sigue vigente para la franja/día, y la puerta se
+      // conserva si existe en el catálogo. Recién después arranca el escaneo.
+      await context.read<EventoProvider>().init();
+      if (!mounted) return;
+      await context.read<PuertaProvider>().init();
+      if (!mounted) return;
+      await context.read<ScanProvider>().init();
+      if (!mounted) return;
+
       _escucharLimpieza();
     });
   }
