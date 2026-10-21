@@ -101,7 +101,7 @@ class _PlanDialogState extends State<PlanDialog> {
     final nuevoTotal = _limiteActual + cantidad;
     final totalInvalido = nuevoTotal < 0 || nuevoTotal < widget.consumidas;
     final estiloSecundario = TextStyle(
-      fontSize: 15,
+      fontSize: 18,
       color: colorScheme.onSurface.withValues(alpha: 0.8),
     );
 
@@ -127,10 +127,6 @@ class _PlanDialogState extends State<PlanDialog> {
               ),
             ],
             decoration: InputDecoration(
-              labelText: 'Comidas a agregar o quitar',
-              labelStyle: const TextStyle(fontSize: 16),
-              helperText: 'Usá -50 para quitar 50 comidas',
-              helperStyle: const TextStyle(fontSize: 14),
               errorStyle: const TextStyle(fontSize: 14),
               errorText: _error,
             ),
