@@ -70,7 +70,7 @@ void main() {
       await provider.init();
       await provider.definirPlan(Evento.desayuno, dia, 10);
 
-      final nuevoTotal = await provider.agregarComidas(Evento.desayuno, dia, 5);
+      final nuevoTotal = await provider.ajustarComidas(Evento.desayuno, dia, 5);
 
       expect(nuevoTotal, 15);
       expect(provider.limiteDe(Evento.desayuno, dia), 15);
@@ -86,7 +86,7 @@ void main() {
       final provider = PlanProvider();
       await provider.init();
 
-      final nuevoTotal = await provider.agregarComidas(
+      final nuevoTotal = await provider.ajustarComidas(
         Evento.desayuno,
         dia,
         500,
@@ -98,6 +98,27 @@ void main() {
       final provider2 = PlanProvider();
       await provider2.init();
       expect(provider2.limiteDe(Evento.desayuno, dia), 500);
+    });
+
+    test('ajustar con delta negativo quita comidas del plan', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = PlanProvider();
+      await provider.init();
+      await provider.definirPlan(Evento.desayuno, dia, 500);
+
+      final nuevoTotal = await provider.ajustarComidas(
+        Evento.desayuno,
+        dia,
+        -50,
+      );
+
+      expect(nuevoTotal, 450);
+      expect(provider.limiteDe(Evento.desayuno, dia), 450);
+
+      final provider2 = PlanProvider();
+      await provider2.init();
+      expect(provider2.limiteDe(Evento.desayuno, dia), 450);
     });
 
     test('editar el plan reemplaza el límite', () async {

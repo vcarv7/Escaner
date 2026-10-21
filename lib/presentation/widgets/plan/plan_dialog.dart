@@ -5,12 +5,12 @@ import '../../../domain/entities/evento.dart';
 import '../../providers/plan_provider.dart';
 import '../overlay/overlay_message.dart';
 
-/// Diálogo para agregar comidas al plan de un evento.
+/// Diálogo para agregar o quitar comidas al plan de un evento.
 ///
 /// Un solo paso —sin cartel de confirmación—: el operador escribe cuántas
-/// comidas sumar y el total se actualiza al guardar. Si se equivoca, vuelve a
-/// tocar la franja y agrega de nuevo. Valida que la cantidad sea positiva y
-/// que el total resultante no quede por debajo de lo ya escaneado ese día.
+/// comidas sumar (o restar, con un número negativo) y el total se actualiza al
+/// guardar. Valida que la cantidad no sea cero y que el total resultante no
+/// quede negativo ni por debajo de lo ya escaneado ese día.
 class PlanDialog extends StatefulWidget {
   final Evento evento;
   final int? limiteActual;
@@ -23,7 +23,7 @@ class PlanDialog extends StatefulWidget {
     required this.consumidas,
   });
 
-  /// Abre el diálogo y, si el operador guarda, suma las comidas al plan.
+  /// Abre el diálogo y, si el operador guarda, ajusta las comidas al plan.
   static Future<void> show(
     BuildContext context, {
     required Evento evento,
@@ -40,7 +40,7 @@ class PlanDialog extends StatefulWidget {
     );
     if (cantidad == null || !context.mounted) return;
 
-    final nuevoTotal = await planProvider.agregarComidas(
+    final nuevoTotal = await planProvider.ajustarComidas(
       evento,
       DateTime.now(),
       cantidad,
@@ -74,11 +74,16 @@ class _PlanDialogState extends State<PlanDialog> {
 
   void _guardar() {
     final cantidad = _cantidad;
-    if (cantidad <= 0) {
-      setState(() => _error = 'Escribe cuántas comidas agregar');
+    if (cantidad == 0) {
+      setState(() => _error = 'Escribe cuántas comidas agregar o quitar');
       return;
     }
-    if (_limiteActual + cantidad < widget.consumidas) {
+    final nuevoTotal = _limiteActual + cantidad;
+    if (nuevoTotal < 0) {
+      setState(() => _error = 'El plan no puede quedar en negativo');
+      return;
+    }
+    if (nuevoTotal < widget.consumidas) {
       setState(
         () => _error =
             'El plan no puede quedar por debajo de las '
@@ -91,11 +96,13 @@ class _PlanDialogState extends State<PlanDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final cantidad = _cantidad;
     final nuevoTotal = _limiteActual + cantidad;
+    final totalInvalido = nuevoTotal < 0 || nuevoTotal < widget.consumidas;
     final estiloSecundario = TextStyle(
       fontSize: 15,
-      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+      color: colorScheme.onSurface.withValues(alpha: 0.8),
     );
 
     return AlertDialog(
@@ -108,12 +115,22 @@ class _PlanDialogState extends State<PlanDialog> {
             key: const ValueKey('plan_cantidad'),
             controller: _controller,
             autofocus: true,
-            keyboardType: TextInputType.number,
+            keyboardType: const TextInputType.numberWithOptions(signed: true),
             style: const TextStyle(fontSize: 22),
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: [
+              // Opcional: un signo menos al inicio y dígitos.
+              TextInputFormatter.withFunction(
+                (oldValue, newValue) =>
+                    RegExp(r'^-?\d*$').hasMatch(newValue.text)
+                    ? newValue
+                    : oldValue,
+              ),
+            ],
             decoration: InputDecoration(
-              labelText: 'Comidas a agregar',
+              labelText: 'Comidas a agregar o quitar',
               labelStyle: const TextStyle(fontSize: 16),
+              helperText: 'Usá -50 para quitar 50 comidas',
+              helperStyle: const TextStyle(fontSize: 14),
               errorStyle: const TextStyle(fontSize: 14),
               errorText: _error,
             ),
@@ -127,7 +144,7 @@ class _PlanDialogState extends State<PlanDialog> {
             style: estiloSecundario.copyWith(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.primary,
+              color: totalInvalido ? colorScheme.error : colorScheme.primary,
             ),
           ),
           const SizedBox(height: 10),

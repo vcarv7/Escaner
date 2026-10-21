@@ -129,6 +129,28 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('permite quitar comidas con un número negativo', (tester) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
+    await montar(tester, consumidas: 120);
+
+    await tester.tap(find.byKey(const ValueKey('plan_total')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-50');
+    await tester.pump();
+    expect(find.text('Nuevo total: 450'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('plan_guardar')));
+    await tester.pumpAndSettle();
+
+    expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), 450);
+    expect(valorDe('plan_disp', '330'), findsOneWidget);
+    expect(valorDe('plan_total', '450'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('solo el Total abre el editor (Cont y Disp no)', (tester) async {
     await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
     await montar(tester, consumidas: 120);
@@ -186,6 +208,40 @@ void main() {
       find.text('El plan no puede quedar por debajo de las 120 ya escaneadas'),
       findsOneWidget,
     );
+    expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), isNull);
+  });
+
+  testWidgets('no permite quitar por debajo de lo ya escaneado', (
+    tester,
+  ) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
+    await montar(tester, consumidas: 480);
+
+    await tester.tap(find.byKey(const ValueKey('plan_total')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-50');
+    await tester.tap(find.byKey(const ValueKey('plan_guardar')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlanDialog), findsOneWidget);
+    expect(
+      find.text('El plan no puede quedar por debajo de las 480 ya escaneadas'),
+      findsOneWidget,
+    );
+    expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), 500);
+  });
+
+  testWidgets('no permite un plan negativo', (tester) async {
+    await montar(tester);
+
+    await tester.tap(find.byKey(const ValueKey('plan_crear')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-50');
+    await tester.tap(find.byKey(const ValueKey('plan_guardar')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlanDialog), findsOneWidget);
+    expect(find.text('El plan no puede quedar en negativo'), findsOneWidget);
     expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), isNull);
   });
 }
