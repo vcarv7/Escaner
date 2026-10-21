@@ -63,6 +63,64 @@ void main() {
       expect(provider2.limiteDe(Evento.desayuno, dia), 500);
     });
 
+    test('agregar comidas suma al plan existente y persiste', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = PlanProvider();
+      await provider.init();
+      await provider.definirPlan(Evento.desayuno, dia, 10);
+
+      final nuevoTotal = await provider.ajustarComidas(Evento.desayuno, dia, 5);
+
+      expect(nuevoTotal, 15);
+      expect(provider.limiteDe(Evento.desayuno, dia), 15);
+
+      final provider2 = PlanProvider();
+      await provider2.init();
+      expect(provider2.limiteDe(Evento.desayuno, dia), 15);
+    });
+
+    test('agregar comidas sin plan crea el plan desde cero', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = PlanProvider();
+      await provider.init();
+
+      final nuevoTotal = await provider.ajustarComidas(
+        Evento.desayuno,
+        dia,
+        500,
+      );
+
+      expect(nuevoTotal, 500);
+      expect(provider.limiteDe(Evento.desayuno, dia), 500);
+
+      final provider2 = PlanProvider();
+      await provider2.init();
+      expect(provider2.limiteDe(Evento.desayuno, dia), 500);
+    });
+
+    test('ajustar con delta negativo quita comidas del plan', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = PlanProvider();
+      await provider.init();
+      await provider.definirPlan(Evento.desayuno, dia, 500);
+
+      final nuevoTotal = await provider.ajustarComidas(
+        Evento.desayuno,
+        dia,
+        -50,
+      );
+
+      expect(nuevoTotal, 450);
+      expect(provider.limiteDe(Evento.desayuno, dia), 450);
+
+      final provider2 = PlanProvider();
+      await provider2.init();
+      expect(provider2.limiteDe(Evento.desayuno, dia), 450);
+    });
+
     test('editar el plan reemplaza el límite', () async {
       SharedPreferences.setMockInitialValues({});
 

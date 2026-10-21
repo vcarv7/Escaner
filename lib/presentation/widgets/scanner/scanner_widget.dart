@@ -94,7 +94,9 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
         await _controller.stop();
       }
     } catch (e) {
-      debugPrint('ScannerWidget: no se pudo ${active ? 'arrancar' : 'detener'} la cámara: $e');
+      debugPrint(
+        'ScannerWidget: no se pudo ${active ? 'arrancar' : 'detener'} la cámara: $e',
+      );
     }
   }
 
@@ -166,7 +168,7 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
     return LayoutBuilder(
       builder: (context, constraints) {
         final screenHeight = MediaQuery.of(context).size.height;
-        
+
         double scannerHeight;
         if (screenHeight < 600) {
           scannerHeight = 125;
@@ -180,16 +182,11 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
 
         return Container(
           height: scannerHeight,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
           clipBehavior: Clip.antiAlias,
           child: Stack(
             children: [
-              MobileScanner(
-                controller: _controller,
-                onDetect: _handleDetect,
-              ),
+              MobileScanner(controller: _controller, onDetect: _handleDetect),
               if (!widget.enabled)
                 Container(
                   color: Colors.black.withValues(alpha: 0.75),
@@ -203,18 +200,19 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
                           const Icon(
                             Icons.videocam_off_outlined,
                             color: Colors.white,
-                            size: 28,
+                            size: 36,
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 10),
                           Text(
                             widget.disabledMessage ?? 'Escaneo deshabilitado',
                             textAlign: TextAlign.center,
-                            maxLines: 2,
+                            maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                              fontSize: 19,
+                              height: 1.2,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -242,8 +240,8 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
                           'Escáner en pausa...',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
@@ -265,7 +263,9 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
                     top: 8,
                     right: 8,
                     child: Semantics(
-                      label: encendida ? 'Apagar linterna' : 'Encender linterna',
+                      label: encendida
+                          ? 'Apagar linterna'
+                          : 'Encender linterna',
                       button: true,
                       child: Material(
                         color: Colors.black.withValues(alpha: 0.45),

@@ -9,8 +9,8 @@ import 'plan_dialog.dart';
 ///
 /// Sin plan muestra el botón "Crear plan"; con plan, tres métricas con ícono
 /// (`person-check`, `ticket`, `cart`) y su número. Solo el Total es tocable y
-/// abre el diálogo para editar el plan. Las palabras (`Cont`, `Disp`, `Total`)
-/// viven en la etiqueta de accesibilidad, no en la vista.
+/// abre el diálogo para agregar o quitar comidas. Las palabras (`Cont`,
+/// `Disp`, `Total`) viven en la etiqueta de accesibilidad, no en la vista.
 class PlanStrip extends StatelessWidget {
   final Evento? evento;
 
@@ -50,8 +50,8 @@ class PlanStrip extends StatelessWidget {
               evento: eventoActual,
               consumidas: consumidas,
             ),
-            icon: const AkarIcon(nombre: 'cart', tamano: 20),
-            label: const Text('Crear plan'),
+            icon: const AkarIcon(nombre: 'cart', tamano: 24),
+            label: const Text('Crear plan', style: TextStyle(fontSize: 16)),
           ),
         ),
       );
@@ -91,7 +91,7 @@ class PlanStrip extends StatelessWidget {
               child: Semantics(
                 button: true,
                 label: 'Total $limite',
-                hint: 'Toca para editar el plan',
+                hint: 'Toca para agregar o quitar comidas',
                 child: InkWell(
                   key: const ValueKey('plan_total'),
                   borderRadius: BorderRadius.circular(8),
@@ -130,19 +130,19 @@ class _Metrica extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final colorNumero = color ?? colorScheme.onSurface;
     final colorIcono = color == null
-        ? colorScheme.onSurface.withValues(alpha: 0.6)
-        : colorNumero.withValues(alpha: 0.75);
+        ? colorScheme.onSurface.withValues(alpha: 0.8)
+        : colorNumero.withValues(alpha: 0.85);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AkarIcon(nombre: icono, color: colorIcono),
-        const SizedBox(width: 6),
+        AkarIcon(nombre: icono, tamano: 22, color: colorIcono),
+        const SizedBox(width: 8),
         Flexible(
           child: Text(
             valor,
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 24,
               fontWeight: FontWeight.w700,
               color: colorNumero,
             ),

@@ -5,11 +5,12 @@ import '../../../domain/entities/evento.dart';
 import '../../providers/plan_provider.dart';
 import '../overlay/overlay_message.dart';
 
-/// Diálogo para crear o editar el plan de comidas de un evento.
+/// Diálogo para agregar o quitar comidas al plan de un evento.
 ///
-/// Un solo paso —sin cartel de confirmación—: si el operador se equivoca,
-/// vuelve a tocar la franja y lo edita. Valida que la cantidad sea positiva y
-/// no menor que lo ya escaneado ese evento/día.
+/// Un solo paso —sin cartel de confirmación—: el operador escribe cuántas
+/// comidas sumar (o restar, con un número negativo) y el total se actualiza al
+/// guardar. Valida que la cantidad no sea cero y que el total resultante no
+/// quede negativo ni por debajo de lo ya escaneado ese día.
 class PlanDialog extends StatefulWidget {
   final Evento evento;
   final int? limiteActual;
@@ -22,14 +23,14 @@ class PlanDialog extends StatefulWidget {
     required this.consumidas,
   });
 
-  /// Abre el diálogo y, si el operador guarda, persiste el plan.
+  /// Abre el diálogo y, si el operador guarda, ajusta las comidas al plan.
   static Future<void> show(
     BuildContext context, {
     required Evento evento,
     required int consumidas,
   }) async {
     final planProvider = context.read<PlanProvider>();
-    final limite = await showDialog<int>(
+    final cantidad = await showDialog<int>(
       context: context,
       builder: (_) => PlanDialog(
         evento: evento,
@@ -37,13 +38,17 @@ class PlanDialog extends StatefulWidget {
         consumidas: consumidas,
       ),
     );
-    if (limite == null || !context.mounted) return;
+    if (cantidad == null || !context.mounted) return;
 
-    await planProvider.definirPlan(evento, DateTime.now(), limite);
+    final nuevoTotal = await planProvider.ajustarComidas(
+      evento,
+      DateTime.now(),
+      cantidad,
+    );
     if (!context.mounted) return;
     OverlayMessage.success(
       context,
-      'Plan de ${evento.displayName}: $limite comidas',
+      'Plan de ${evento.displayName}: $nuevoTotal comidas',
     );
   }
 
@@ -52,15 +57,14 @@ class PlanDialog extends StatefulWidget {
 }
 
 class _PlanDialogState extends State<PlanDialog> {
-  late final TextEditingController _controller;
+  final TextEditingController _controller = TextEditingController();
   String? _error;
 
-  @override
-  void initState() {
-    super.initState();
-    _controller =
-        TextEditingController(text: widget.limiteActual?.toString() ?? '');
-  }
+  /// Total del plan antes de agregar; sin plan arranca en 0.
+  int get _limiteActual => widget.limiteActual ?? 0;
+
+  /// Cantidad tipeada, o 0 si el campo está vacío o inválido.
+  int get _cantidad => int.tryParse(_controller.text.trim()) ?? 0;
 
   @override
   void dispose() {
@@ -69,21 +73,38 @@ class _PlanDialogState extends State<PlanDialog> {
   }
 
   void _guardar() {
-    final valor = int.tryParse(_controller.text.trim());
-    if (valor == null || valor <= 0) {
-      setState(() => _error = 'Escribe cuántas comidas tiene el plan');
+    final cantidad = _cantidad;
+    if (cantidad == 0) {
+      setState(() => _error = 'Escribe cuántas comidas agregar o quitar');
       return;
     }
-    if (valor < widget.consumidas) {
-      setState(() =>
-          _error = 'No puede ser menor que las ${widget.consumidas} ya escaneadas');
+    final nuevoTotal = _limiteActual + cantidad;
+    if (nuevoTotal < 0) {
+      setState(() => _error = 'El plan no puede quedar en negativo');
       return;
     }
-    Navigator.of(context).pop(valor);
+    if (nuevoTotal < widget.consumidas) {
+      setState(
+        () => _error =
+            'El plan no puede quedar por debajo de las '
+            '${widget.consumidas} ya escaneadas',
+      );
+      return;
+    }
+    Navigator.of(context).pop(cantidad);
   }
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final cantidad = _cantidad;
+    final nuevoTotal = _limiteActual + cantidad;
+    final totalInvalido = nuevoTotal < 0 || nuevoTotal < widget.consumidas;
+    final estiloSecundario = TextStyle(
+      fontSize: 18,
+      color: colorScheme.onSurface.withValues(alpha: 0.8),
+    );
+
     return AlertDialog(
       title: Text('Plan de ${widget.evento.displayName}'),
       content: Column(
@@ -94,34 +115,52 @@ class _PlanDialogState extends State<PlanDialog> {
             key: const ValueKey('plan_cantidad'),
             controller: _controller,
             autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            keyboardType: const TextInputType.numberWithOptions(signed: true),
+            style: const TextStyle(fontSize: 22),
+            inputFormatters: [
+              // Opcional: un signo menos al inicio y dígitos.
+              TextInputFormatter.withFunction(
+                (oldValue, newValue) =>
+                    RegExp(r'^-?\d*$').hasMatch(newValue.text)
+                    ? newValue
+                    : oldValue,
+              ),
+            ],
             decoration: InputDecoration(
-              labelText: 'Comidas del plan',
+              errorStyle: const TextStyle(fontSize: 14),
               errorText: _error,
             ),
+            onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _guardar(),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          Text('Total actual: $_limiteActual', style: estiloSecundario),
           Text(
-            'Ya escaneadas: ${widget.consumidas}',
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.6),
+            'Nuevo total: $nuevoTotal',
+            style: estiloSecundario.copyWith(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: totalInvalido ? colorScheme.error : colorScheme.primary,
             ),
           ),
+          const SizedBox(height: 10),
+          Text('Ya escaneadas: ${widget.consumidas}', style: estiloSecundario),
         ],
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(textStyle: const TextStyle(fontSize: 16)),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
         FilledButton(
           key: const ValueKey('plan_guardar'),
+          style: FilledButton.styleFrom(
+            textStyle: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           onPressed: _guardar,
           child: const Text('Guardar'),
         ),
