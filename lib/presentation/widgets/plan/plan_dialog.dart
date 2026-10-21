@@ -149,20 +149,13 @@ class _PlanDialogState extends State<PlanDialog> {
       ),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(textStyle: const TextStyle(fontSize: 16)),
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: const Text('Cancelar', style: TextStyle(fontSize: 15)),
         ),
         FilledButton(
           key: const ValueKey('plan_guardar'),
-          style: FilledButton.styleFrom(
-            textStyle: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
           onPressed: _guardar,
-          child: const Text('Guardar'),
+          child: const Text('Guardar', style: TextStyle(fontSize: 15)),
         ),
       ],
     );
