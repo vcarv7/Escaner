@@ -9,7 +9,7 @@ import 'plan_dialog.dart';
 ///
 /// Sin plan muestra el botón "Crear plan"; con plan, tres métricas con ícono
 /// (`person-check`, `ticket`, `cart`) y su número. Solo el Total es tocable y
-/// abre el diálogo para editar el plan. Las palabras (`Cont`, `Disp`, `Total`)
+/// abre el diálogo para agregar comidas. Las palabras (`Cont`, `Disp`, `Total`)
 /// viven en la etiqueta de accesibilidad, no en la vista.
 class PlanStrip extends StatelessWidget {
   final Evento? evento;
@@ -91,7 +91,7 @@ class PlanStrip extends StatelessWidget {
               child: Semantics(
                 button: true,
                 label: 'Total $limite',
-                hint: 'Toca para editar el plan',
+                hint: 'Toca para agregar comidas',
                 child: InkWell(
                   key: const ValueKey('plan_total'),
                   borderRadius: BorderRadius.circular(8),

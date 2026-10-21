@@ -37,4 +37,16 @@ class PlanProvider extends ChangeNotifier {
     await PlanStorageService.save(_limites);
     notifyListeners();
   }
+
+  /// Agrega [cantidad] comidas al plan del evento/día.
+  ///
+  /// Si el evento/día todavía no tiene plan, arranca en 0. Persiste el total
+  /// resultante y lo devuelve para que el llamador pueda mostrarlo.
+  Future<int> agregarComidas(Evento evento, DateTime dia, int cantidad) async {
+    final nuevoTotal = (limiteDe(evento, dia) ?? 0) + cantidad;
+    _limites[PlanStorageService.clave(evento, dia)] = nuevoTotal;
+    await PlanStorageService.save(_limites);
+    notifyListeners();
+    return nuevoTotal;
+  }
 }
