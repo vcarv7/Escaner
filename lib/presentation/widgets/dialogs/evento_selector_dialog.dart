@@ -82,13 +82,8 @@ class _EventoSelectorDialogState extends State<EventoSelectorDialog> {
     required List<Evento> eventos,
   }) {
     final children = <Widget>[
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppTheme.primarySoft,
-          borderRadius: BorderRadius.circular(12),
-        ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
         child: Row(
           children: [
             Container(

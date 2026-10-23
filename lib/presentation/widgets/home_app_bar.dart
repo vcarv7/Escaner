@@ -9,9 +9,9 @@ import 'dialogs/puerta_selector_dialog.dart';
 /// Barra superior de la app.
 ///
 /// La marca (logo + SIGA) es fija y se muestra en todas las páginas. En el
-/// escáner, a su derecha —lado izquierdo de la barra— viven los accesos a
-/// evento y puerta. El resto de las acciones de la página va a la derecha.
-/// El login no vive acá: se entra desde Ajustes → Cuenta.
+/// escáner, los selectores de evento y puerta se pegan al extremo derecho,
+/// igual que las acciones propias de cada página. El login no vive acá: se
+/// entra desde Ajustes → Cuenta.
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Muestra los selectores de evento y puerta (solo en el escáner).
   final bool showActions;
@@ -38,42 +38,47 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       centerTitle: false,
       titleSpacing: 8,
-      title: Row(
-        children: [
-          const _Marca(),
-          if (showActions) ...[
-            const SizedBox(width: 8),
-            Flexible(
-              child: _SelectorChip(
-                icono: Icons.restaurant,
-                texto: eventoActual?.displayName ?? 'Evento',
-                semantica: eventoActual == null
-                    ? 'Seleccionar evento'
-                    : 'Cambiar evento: ${eventoActual.displayName}',
-                onTap: () => EventoSelectorDialog.show(context),
-              ),
+      title: const _Marca(),
+      actions: [
+        if (showActions)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 150),
+                  child: _SelectorChip(
+                    icono: Icons.restaurant,
+                    texto: eventoActual?.displayName ?? 'Evento',
+                    semantica: eventoActual == null
+                        ? 'Seleccionar evento'
+                        : 'Cambiar evento: ${eventoActual.displayName}',
+                    onTap: () => EventoSelectorDialog.show(context),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                _SelectorChip(
+                  icono: Icons.door_front_door,
+                  texto: puertaActual ?? 'Puerta',
+                  semantica: puertaActual == null
+                      ? 'Seleccionar puerta'
+                      : 'Cambiar puerta: $puertaActual',
+                  onTap: () async {
+                    final puerta = await PuertaSelectorDialog.show(
+                      context,
+                      initialPuerta: puertaActual,
+                    );
+                    if (puerta != null) {
+                      puertaProvider.seleccionarPuerta(puerta);
+                    }
+                  },
+                ),
+              ],
             ),
-            const SizedBox(width: 4),
-            _SelectorChip(
-              icono: Icons.door_front_door,
-              texto: puertaActual ?? 'Puerta',
-              semantica: puertaActual == null
-                  ? 'Seleccionar puerta'
-                  : 'Cambiar puerta: $puertaActual',
-              onTap: () async {
-                final puerta = await PuertaSelectorDialog.show(
-                  context,
-                  initialPuerta: puertaActual,
-                );
-                if (puerta != null) {
-                  puertaProvider.seleccionarPuerta(puerta);
-                }
-              },
-            ),
-          ],
-        ],
-      ),
-      actions: extraActions,
+          ),
+        ...extraActions,
+      ],
     );
   }
 }
@@ -84,30 +89,34 @@ class _Marca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Image.asset(
-          'assets/images/logo.png',
-          key: const ValueKey('app_brand_logo'),
-          height: 28,
-          fit: BoxFit.contain,
-        ),
-        const SizedBox(width: 8),
-        Text(
-          'SIGA',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: Theme.of(context).colorScheme.onSurface,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            'assets/images/logo.png',
+            key: const ValueKey('app_brand_logo'),
+            height: 28,
+            fit: BoxFit.contain,
           ),
-        ),
-      ],
+          const SizedBox(width: 8),
+          Text(
+            'SIGA',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// Chip tappable de evento/puerta: ícono + nombre, alineado a la izquierda.
+/// Chip tappable de evento/puerta: ícono + nombre, sin fondo ni sombra.
 class _SelectorChip extends StatelessWidget {
   final IconData icono;
   final String texto;
@@ -127,33 +136,29 @@ class _SelectorChip extends StatelessWidget {
     return Semantics(
       label: semantica,
       button: true,
-      child: Material(
-        color: colorScheme.primary.withValues(alpha: 0.08),
+      child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icono, size: 20, color: colorScheme.primary),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    texto,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface,
-                    ),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icono, size: 20, color: colorScheme.primary),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurface,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
