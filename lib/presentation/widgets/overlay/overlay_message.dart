@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class OverlayMessage {
-  static const Duration defaultDuration = Duration(seconds: 3);
+  static const Duration defaultDuration = Duration(seconds: 8);
   static const double elevation = 8.0;
   static const double radius = 12.0;
   static const double paddingH = 32.0;
@@ -28,23 +28,31 @@ class OverlayMessage {
     overlay.insert(entry);
   }
 
-  static void success(BuildContext context, String message,
-      {Duration? duration}) {
+  static void success(
+    BuildContext context,
+    String message, {
+    Duration? duration,
+  }) {
     show(context, message, Colors.green, duration: duration);
   }
 
-  static void warning(BuildContext context, String message,
-      {Duration? duration}) {
+  static void warning(
+    BuildContext context,
+    String message, {
+    Duration? duration,
+  }) {
     show(context, message, Colors.orange, duration: duration);
   }
 
-  static void error(BuildContext context, String message,
-      {Duration? duration}) {
+  static void error(
+    BuildContext context,
+    String message, {
+    Duration? duration,
+  }) {
     show(context, message, Colors.red, duration: duration);
   }
 
-  static void info(BuildContext context, String message,
-      {Duration? duration}) {
+  static void info(BuildContext context, String message, {Duration? duration}) {
     show(context, message, Colors.blue, duration: duration);
   }
 }

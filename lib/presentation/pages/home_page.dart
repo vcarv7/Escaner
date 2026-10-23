@@ -92,7 +92,7 @@ class _HomePageState extends State<HomePage> {
                 child: Text('🧹 ${partes.join(', ')}'),
               ),
               behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 4),
+              duration: const Duration(seconds: 8),
             ),
           );
         });

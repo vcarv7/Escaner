@@ -85,7 +85,7 @@ void main() {
     expect(valorDe('plan_total', '500'), findsOneWidget);
 
     // Deja correr el aviso del overlay (3 s) antes de cerrar el test.
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 9));
     await tester.pumpAndSettle();
   });
 
@@ -129,7 +129,7 @@ void main() {
     expect(valorDe('plan_disp', '480'), findsOneWidget);
     expect(valorDe('plan_total', '600'), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 9));
     await tester.pumpAndSettle();
   });
 
@@ -151,7 +151,7 @@ void main() {
     expect(valorDe('plan_disp', '330'), findsOneWidget);
     expect(valorDe('plan_total', '450'), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 9));
     await tester.pumpAndSettle();
   });
 

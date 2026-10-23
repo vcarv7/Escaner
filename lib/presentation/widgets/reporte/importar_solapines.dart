@@ -49,14 +49,17 @@ Future<void> importarSolapines(BuildContext context) async {
     return;
   }
   if (parse.filas.isEmpty) {
-    OverlayMessage.warning(context, 'El archivo no tiene accesos para importar');
+    OverlayMessage.warning(
+      context,
+      'El archivo no tiene accesos para importar',
+    );
     return;
   }
 
   final resumen = context.read<ScanProvider>().applyImport(
-        parse.filas,
-        context.read<PersonaProvider>().findPersona,
-      );
+    parse.filas,
+    context.read<PersonaProvider>().findPersona,
+  );
   if (!context.mounted) return;
 
   final partes = <String>[
@@ -75,12 +78,11 @@ Future<void> importarSolapines(BuildContext context) async {
     partes.add('estados actualizados');
   }
   if (partes.isEmpty) {
-    OverlayMessage.warning(context, 'Sin novedades: la lista ya estaba importada');
+    OverlayMessage.warning(
+      context,
+      'Sin novedades: la lista ya estaba importada',
+    );
     return;
   }
-  OverlayMessage.success(
-    context,
-    partes.join(' · '),
-    duration: const Duration(seconds: 5),
-  );
+  OverlayMessage.success(context, partes.join(' · '));
 }
