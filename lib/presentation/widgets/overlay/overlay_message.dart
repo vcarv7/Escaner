@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 class OverlayMessage {
-  static const Duration defaultDuration = Duration(seconds: 3);
+  static const Duration defaultDuration = Duration(seconds: 8);
   static const double elevation = 8.0;
   static const double radius = 12.0;
-  static const double paddingH = 32.0;
-  static const double paddingV = 16.0;
+
+  /// Cierre del banner visible. Al mostrar uno nuevo se retira el anterior:
+  /// nunca se apilan dos avisos en pantalla.
+  static VoidCallback? _dismissCurrent;
 
   static void show(
     BuildContext context,
@@ -13,38 +17,57 @@ class OverlayMessage {
     Color backgroundColor, {
     Duration? duration,
   }) {
+    _dismissCurrent?.call();
+
     final overlay = Overlay.of(context);
 
     late OverlayEntry entry;
+    var removed = false;
+    void removeOnce() {
+      if (removed) return;
+      removed = true;
+      if (entry.mounted) entry.remove();
+      if (identical(_dismissCurrent, removeOnce)) _dismissCurrent = null;
+    }
+
     entry = OverlayEntry(
       builder: (context) => _OverlayMessageWidget(
         message: message,
         backgroundColor: backgroundColor,
         duration: duration ?? defaultDuration,
-        onDismiss: () => entry.remove(),
+        onDismiss: removeOnce,
       ),
     );
 
+    _dismissCurrent = removeOnce;
     overlay.insert(entry);
   }
 
-  static void success(BuildContext context, String message,
-      {Duration? duration}) {
+  static void success(
+    BuildContext context,
+    String message, {
+    Duration? duration,
+  }) {
     show(context, message, Colors.green, duration: duration);
   }
 
-  static void warning(BuildContext context, String message,
-      {Duration? duration}) {
+  static void warning(
+    BuildContext context,
+    String message, {
+    Duration? duration,
+  }) {
     show(context, message, Colors.orange, duration: duration);
   }
 
-  static void error(BuildContext context, String message,
-      {Duration? duration}) {
+  static void error(
+    BuildContext context,
+    String message, {
+    Duration? duration,
+  }) {
     show(context, message, Colors.red, duration: duration);
   }
 
-  static void info(BuildContext context, String message,
-      {Duration? duration}) {
+  static void info(BuildContext context, String message, {Duration? duration}) {
     show(context, message, Colors.blue, duration: duration);
   }
 }
@@ -71,6 +94,7 @@ class _OverlayMessageWidgetState extends State<_OverlayMessageWidget>
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
+  Timer? _timer;
   bool _dismissed = false;
 
   void _dismiss() {
@@ -97,17 +121,17 @@ class _OverlayMessageWidgetState extends State<_OverlayMessageWidget>
 
     _controller.forward();
 
-    Future.delayed(widget.duration, () {
-      if (mounted) {
-        _controller.reverse().then((_) => _dismiss());
-      }
+    _timer = Timer(widget.duration, () {
+      if (!mounted) return;
+      _controller.reverse().then((_) => _dismiss());
     });
   }
 
   @override
   void dispose() {
-    // Garantiza que el OverlayEntry siempre se quite, incluso si la ruta
-    // se cierra antes de que el Future.delayed dispare la animación de salida.
+    // Cancela el cierre automático y garantiza que el OverlayEntry siempre se
+    // quite, incluso si la ruta se cierra o el banner es reemplazado.
+    _timer?.cancel();
     _dismiss();
     _controller.dispose();
     super.dispose();
@@ -129,22 +153,37 @@ class _OverlayMessageWidgetState extends State<_OverlayMessageWidget>
               borderRadius: BorderRadius.circular(OverlayMessage.radius),
               color: widget.backgroundColor,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: OverlayMessage.paddingH,
-                  vertical: OverlayMessage.paddingV,
+                padding: const EdgeInsetsDirectional.only(
+                  start: 24,
+                  end: 8,
+                  top: 8,
+                  bottom: 8,
                 ),
-                child: GestureDetector(
-                  onTap: _dismiss,
-                  behavior: HitTestBehavior.opaque,
-                  child: Text(
-                    widget.message,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 18,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: _dismiss,
+                        behavior: HitTestBehavior.opaque,
+                        child: Text(
+                          widget.message,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 18,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
                     ),
-                    textAlign: TextAlign.center,
-                  ),
+                    IconButton(
+                      key: const ValueKey('overlay_close_button'),
+                      icon: const Icon(Icons.close, size: 22),
+                      color: Colors.white,
+                      tooltip: 'Cerrar aviso',
+                      onPressed: _dismiss,
+                    ),
+                  ],
                 ),
               ),
             ),

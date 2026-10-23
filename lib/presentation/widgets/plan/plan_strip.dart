@@ -8,7 +8,7 @@ import 'plan_dialog.dart';
 /// Franja del feed del escáner: estado del plan de comidas del evento.
 ///
 /// Sin plan muestra el botón "Crear plan"; con plan, tres métricas con ícono
-/// (`person-check`, `ticket`, `cart`) y su número. Solo el Total es tocable y
+/// (`consumidas`, `disponibles`, `plan`) y su número. Solo el Total es tocable y
 /// abre el diálogo para agregar o quitar comidas. Las palabras (`Cont`,
 /// `Disp`, `Total`) viven en la etiqueta de accesibilidad, no en la vista.
 class PlanStrip extends StatelessWidget {
@@ -50,7 +50,7 @@ class PlanStrip extends StatelessWidget {
               evento: eventoActual,
               consumidas: consumidas,
             ),
-            icon: const AkarIcon(nombre: 'cart', tamano: 24),
+            icon: const AkarIcon(nombre: 'plan', tamano: 24),
             label: const Text('Crear plan', style: TextStyle(fontSize: 16)),
           ),
         ),
@@ -73,7 +73,7 @@ class PlanStrip extends StatelessWidget {
               child: Align(
                 key: const ValueKey('plan_cont'),
                 alignment: Alignment.centerLeft,
-                child: _Metrica(icono: 'person-check', valor: '$consumidas'),
+                child: _Metrica(icono: 'consumidas', valor: '$consumidas'),
               ),
             ),
             Expanded(
@@ -81,7 +81,7 @@ class PlanStrip extends StatelessWidget {
                 key: const ValueKey('plan_disp'),
                 alignment: Alignment.center,
                 child: _Metrica(
-                  icono: 'ticket',
+                  icono: 'disponibles',
                   valor: '$restantes',
                   color: colorDisp,
                 ),
@@ -104,7 +104,7 @@ class PlanStrip extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 48),
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: _Metrica(icono: 'cart', valor: '$limite'),
+                      child: _Metrica(icono: 'plan', valor: '$limite'),
                     ),
                   ),
                 ),
