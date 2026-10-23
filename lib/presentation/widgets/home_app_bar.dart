@@ -47,7 +47,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 150),
+                  constraints: const BoxConstraints(maxWidth: 170),
                   child: _SelectorChip(
                     icono: Icons.restaurant,
                     texto: eventoActual?.displayName ?? 'Evento',
@@ -144,7 +144,7 @@ class _SelectorChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icono, size: 20, color: colorScheme.primary),
+              Icon(icono, size: 22, color: colorScheme.primary),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
@@ -152,7 +152,7 @@ class _SelectorChip extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 17,
                     fontWeight: FontWeight.w600,
                     color: colorScheme.onSurface,
                   ),
