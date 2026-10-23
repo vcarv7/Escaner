@@ -47,7 +47,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 170),
+                  constraints: const BoxConstraints(maxWidth: 190),
                   child: _SelectorChip(
                     icono: Icons.restaurant,
                     texto: eventoActual?.displayName ?? 'Evento',
@@ -140,11 +140,11 @@ class _SelectorChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icono, size: 22, color: colorScheme.primary),
+              Icon(icono, size: 26, color: colorScheme.primary),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
