@@ -5,22 +5,16 @@ import '../providers/evento_provider.dart';
 import '../providers/puerta_provider.dart';
 import 'dialogs/evento_selector_dialog.dart';
 import 'dialogs/puerta_selector_dialog.dart';
-import 'session_button.dart';
 
+/// Barra superior de la app.
+///
+/// La marca (logo + SIGA) es fija y se muestra en todas las páginas. En el
+/// escáner, a su derecha —lado izquierdo de la barra— viven los accesos a
+/// evento y puerta. El resto de las acciones de la página va a la derecha.
+/// El login no vive acá: se entra desde Ajustes → Cuenta.
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
+  /// Muestra los selectores de evento y puerta (solo en el escáner).
   final bool showActions;
-
-  /// Cuando es false (p. ej. en Ajustes) la barra muestra siempre "SIGA"
-  /// (sin el contexto de evento/puerta, que solo aplica al escaneo).
-  final bool showContext;
-
-  /// Cuando es true, el leading es el botón de sesión (login / inicial del
-  /// operador). Solo el escáner lo lleva: en Reporte y Ajustes la barra es
-  /// marca pura con "SIGA" pegado a la izquierda.
-  final bool showSessionButton;
-
-  /// Título alternativo cuando no hay contexto (Reporte muestra "Reporte").
-  final String? title;
 
   /// Acciones propias de la página actual (p. ej. los filtros de Reporte).
   final List<Widget> extraActions;
@@ -28,9 +22,6 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   const HomeAppBar({
     super.key,
     this.showActions = true,
-    this.showContext = true,
-    this.showSessionButton = true,
-    this.title,
     this.extraActions = const [],
   });
 
@@ -44,70 +35,32 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     final eventoActual = eventoProvider.eventoActual;
     final puertaActual = puertaProvider.puertaSeleccionada;
 
-    // El contexto operativo (evento/puerta) solo vive en el tab de escaneo.
-    // En Ajustes —o sin contexto— la barra es la de marca: SIGA centrado.
-    final mostrarContexto =
-        showContext && (eventoActual != null || puertaActual != null);
-
     return AppBar(
-      leading: showSessionButton ? const SessionButton() : null,
-      title: mostrarContexto
-          ? Row(
-              children: [
-                if (eventoActual != null)
-                  // El evento se queda con todo el espacio hasta los
-                  // selectores; si aun así no cabe (pantallas chicas + letra
-                  // grande), se escala lo mínimo en vez de cortar letras.
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        eventoActual.displayName,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ),
-                if (eventoActual != null && puertaActual != null)
-                  const SizedBox(width: 12),
-                if (puertaActual != null)
-                  // La puerta es corta: ancho propio, siempre completa.
-                  Text(
-                    puertaActual,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-              ],
-            )
-          : Text(title ?? 'SIGA'),
-      centerTitle: showSessionButton && !mostrarContexto,
-      actions: [
-        if (showActions) ...[
-          Semantics(
-            label: 'Cambiar evento',
-            child: IconButton(
-              icon: const Icon(Icons.restaurant),
-              iconSize: 26,
-              tooltip: 'Cambiar evento',
-              onPressed: () => EventoSelectorDialog.show(context),
+      centerTitle: false,
+      titleSpacing: 8,
+      title: Row(
+        children: [
+          const _Marca(),
+          if (showActions) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: _SelectorChip(
+                icono: Icons.restaurant,
+                texto: eventoActual?.displayName ?? 'Evento',
+                semantica: eventoActual == null
+                    ? 'Seleccionar evento'
+                    : 'Cambiar evento: ${eventoActual.displayName}',
+                onTap: () => EventoSelectorDialog.show(context),
+              ),
             ),
-          ),
-          Semantics(
-            label: 'Cambiar puerta',
-            child: IconButton(
-              icon: const Icon(Icons.door_front_door),
-              iconSize: 26,
-              tooltip: 'Cambiar puerta',
-              onPressed: () async {
+            const SizedBox(width: 4),
+            _SelectorChip(
+              icono: Icons.door_front_door,
+              texto: puertaActual ?? 'Puerta',
+              semantica: puertaActual == null
+                  ? 'Seleccionar puerta'
+                  : 'Cambiar puerta: $puertaActual',
+              onTap: () async {
                 final puerta = await PuertaSelectorDialog.show(
                   context,
                   initialPuerta: puertaActual,
@@ -117,10 +70,93 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                 }
               },
             ),
-          ),
+          ],
         ],
-        ...extraActions,
+      ),
+      actions: extraActions,
+    );
+  }
+}
+
+/// Marca fija de la app: logo + "SIGA".
+class _Marca extends StatelessWidget {
+  const _Marca();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset(
+          'assets/images/logo.png',
+          key: const ValueKey('app_brand_logo'),
+          height: 28,
+          fit: BoxFit.contain,
+        ),
+        const SizedBox(width: 8),
+        Text(
+          'SIGA',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
       ],
+    );
+  }
+}
+
+/// Chip tappable de evento/puerta: ícono + nombre, alineado a la izquierda.
+class _SelectorChip extends StatelessWidget {
+  final IconData icono;
+  final String texto;
+  final String semantica;
+  final VoidCallback onTap;
+
+  const _SelectorChip({
+    required this.icono,
+    required this.texto,
+    required this.semantica,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: semantica,
+      button: true,
+      child: Material(
+        color: colorScheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icono, size: 20, color: colorScheme.primary),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    texto,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

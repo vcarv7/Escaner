@@ -239,8 +239,6 @@ class _HomePageState extends State<HomePage> {
             return Scaffold(
               appBar: HomeAppBar(
                 showActions: _selectedIndex == 0,
-                showContext: _selectedIndex == 0,
-                showSessionButton: _selectedIndex == 0,
                 extraActions: _selectedIndex == 1
                     ? _accionesReporte(context)
                     : const [],
