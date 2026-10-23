@@ -5,13 +5,17 @@ import '../../../domain/entities/evento.dart';
 import '../../providers/evento_provider.dart';
 
 class EventoSelectorDialog extends StatefulWidget {
-  const EventoSelectorDialog({super.key});
+  /// Evento activo que se muestra marcado al abrir.
+  final Evento? initialEvento;
+
+  const EventoSelectorDialog({super.key, this.initialEvento});
 
   static Future<Evento?> show(BuildContext context) async {
+    final actual = context.read<EventoProvider>().eventoActual;
     return showDialog<Evento>(
       context: context,
       barrierDismissible: true,
-      builder: (context) => const EventoSelectorDialog(),
+      builder: (_) => EventoSelectorDialog(initialEvento: actual),
     );
   }
 
@@ -21,6 +25,12 @@ class EventoSelectorDialog extends StatefulWidget {
 
 class _EventoSelectorDialogState extends State<EventoSelectorDialog> {
   Evento? _eventoSeleccionado;
+
+  @override
+  void initState() {
+    super.initState();
+    _eventoSeleccionado = widget.initialEvento;
+  }
 
   @override
   Widget build(BuildContext context) {
