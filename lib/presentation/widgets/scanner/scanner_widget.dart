@@ -86,17 +86,36 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
   /// si la cámara no está disponible (permisos, emulador, pruebas). Eso no debe
   /// tumbar el escáner: la guarda de `enabled` en `_handleDetect` es la que
   /// realmente decide si un código se procesa.
+  ///
+  /// Los pedidos se serializan y se aplica solo el último estado: cambiar de
+  /// tab rápido no dispara `start()`/`stop()` concurrentes.
+  bool? _estadoDeseado;
+  bool _aplicandoEstado = false;
+
   Future<void> _setCameraActive(bool active) async {
+    _estadoDeseado = active;
+    if (_aplicandoEstado) return;
+    _aplicandoEstado = true;
     try {
-      if (active) {
-        await _controller.start();
-      } else {
-        await _controller.stop();
+      while (_estadoDeseado != null) {
+        final objetivo = _estadoDeseado!;
+        _estadoDeseado = null;
+        if (!mounted) return;
+        try {
+          if (objetivo) {
+            await _controller.start();
+          } else {
+            await _controller.stop();
+          }
+        } catch (e) {
+          debugPrint(
+            'ScannerWidget: no se pudo ${objetivo ? 'arrancar' : 'detener'} '
+            'la cámara: $e',
+          );
+        }
       }
-    } catch (e) {
-      debugPrint(
-        'ScannerWidget: no se pudo ${active ? 'arrancar' : 'detener'} la cámara: $e',
-      );
+    } finally {
+      _aplicandoEstado = false;
     }
   }
 
