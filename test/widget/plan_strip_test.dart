@@ -27,8 +27,9 @@ void main() {
     WidgetTester tester, {
     Evento? evento = Evento.desayuno,
     int consumidas = 0,
+    Size tamano = const Size(600, 800),
   }) async {
-    await tester.binding.setSurfaceSize(const Size(600, 800));
+    await tester.binding.setSurfaceSize(tamano);
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
@@ -273,5 +274,59 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-50');
     await tester.pump();
     expect(botonGuardar(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('con menos de 10 disponibles muestra el recuadro de alerta', (
+    tester,
+  ) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 100);
+    await montar(tester, consumidas: 91);
+
+    expect(valorDe('plan_disp', '9'), findsOneWidget);
+    expect(find.byKey(const ValueKey('plan_disp_alerta')), findsOneWidget);
+    expect(find.byKey(const ValueKey('plan_alerta')), findsOneWidget);
+    expect(find.byKey(const ValueKey('plan_disp_agotado')), findsNothing);
+  });
+
+  testWidgets('con 10 disponibles no muestra alerta', (tester) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 100);
+    await montar(tester, consumidas: 90);
+
+    expect(valorDe('plan_disp', '10'), findsOneWidget);
+    expect(find.byKey(const ValueKey('plan_disp_alerta')), findsNothing);
+    expect(find.byKey(const ValueKey('plan_alerta')), findsNothing);
+  });
+
+  testWidgets('con 0 disponibles muestra el recuadro de agotado', (
+    tester,
+  ) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 100);
+    await montar(tester, consumidas: 100);
+
+    expect(valorDe('plan_disp', '0'), findsOneWidget);
+    expect(find.byKey(const ValueKey('plan_disp_agotado')), findsOneWidget);
+    expect(find.byKey(const ValueKey('plan_alerta')), findsNothing);
+  });
+
+  testWidgets('con pocas comidas lo anuncia en accesibilidad', (tester) async {
+    final handle = tester.ensureSemantics();
+
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 100);
+    await montar(tester, consumidas: 91);
+
+    expect(
+      find.bySemanticsLabel(RegExp('Quedan pocas comidas')),
+      findsOneWidget,
+    );
+
+    handle.dispose();
+  });
+
+  testWidgets('la alerta entra en 320 px sin overflow', (tester) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 100);
+    await montar(tester, consumidas: 91, tamano: const Size(320, 600));
+
+    expect(find.byKey(const ValueKey('plan_disp_alerta')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
