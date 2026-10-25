@@ -40,7 +40,7 @@ class _AddManualDialogState extends State<AddManualDialog> {
     final viewInsets = MediaQuery.of(context).viewInsets;
 
     return AlertDialog(
-      title: const Text('Agregar Solapín manualmente', style: TextStyle(fontSize: 20)),
+      title: const Text('Agregar Solapín', style: TextStyle(fontSize: 20)),
       content: SingleChildScrollView(
         child: Padding(
           padding: EdgeInsets.only(bottom: viewInsets.bottom > 0 ? 8 : 0),
