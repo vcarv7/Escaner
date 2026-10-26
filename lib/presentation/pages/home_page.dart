@@ -243,23 +243,19 @@ class _HomePageState extends State<HomePage> {
                     ? _accionesReporte(context)
                     : const [],
               ),
-              body: Stack(
+              body: IndexedStack(
+                index: _selectedIndex,
                 children: [
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    transitionBuilder: _fadeSlide,
-                    child: switch (_selectedIndex) {
-                      0 => _scannerTab(
-                        provider,
-                        eventoProvider,
-                        isLargeScreen,
-                        screenWidth,
-                        mensajeBloqueo,
-                      ),
-                      1 => const ReportePage(key: ValueKey(1)),
-                      _ => const SettingsPage(key: ValueKey(2)),
-                    },
+                  _scannerTab(
+                    provider,
+                    eventoProvider,
+                    isLargeScreen,
+                    screenWidth,
+                    mensajeBloqueo,
+                    activo: _selectedIndex == 0,
                   ),
+                  const ReportePage(),
+                  const SettingsPage(),
                 ],
               ),
               floatingActionButton: switch (_selectedIndex) {
@@ -279,28 +275,19 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Transición del cambio de tab: fundido + deslizamiento leve.
-  Widget _fadeSlide(Widget child, Animation<double> animation) {
-    return FadeTransition(
-      opacity: animation,
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0.05, 0),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
-        child: child,
-      ),
-    );
-  }
-
   /// Tab de escaneo: cámara arriba y la lista de solapines debajo.
+  ///
+  /// [activo] indica si el tab está visible. El IndexedStack mantiene el
+  /// ScannerWidget montado: apagamos la cámara cuando el operador está en
+  /// Reporte o Ajustes, y la reanudamos al volver.
   Widget _scannerTab(
     ScanProvider provider,
     EventoProvider eventoProvider,
     bool isLargeScreen,
     double screenWidth,
-    String? mensajeBloqueo,
-  ) {
+    String? mensajeBloqueo, {
+    required bool activo,
+  }) {
     return Column(
       key: const ValueKey(0),
       children: [
@@ -311,7 +298,7 @@ class _HomePageState extends State<HomePage> {
           ),
           child: ScannerWidget(
             onSolapineScanned: _onItemScanned,
-            enabled: mensajeBloqueo == null,
+            enabled: activo && mensajeBloqueo == null,
             disabledMessage: mensajeBloqueo,
           ),
         ),

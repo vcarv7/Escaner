@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/evento.dart';
 import '../../providers/plan_provider.dart';
 import '../common/akar_icon.dart';
@@ -26,11 +27,8 @@ class PlanStrip extends StatelessWidget {
 
     final planProvider = context.watch<PlanProvider>();
     final limite = planProvider.limiteDe(eventoActual, DateTime.now());
-    final restantes = planProvider.restantes(
-      eventoActual,
-      DateTime.now(),
-      consumidas,
-    );
+    final restantes =
+        planProvider.restantes(eventoActual, DateTime.now(), consumidas) ?? 0;
 
     final screenHeight = MediaQuery.of(context).size.height;
     final verticalPadding = screenHeight < 600 ? 4.0 : 8.0;
@@ -58,15 +56,21 @@ class PlanStrip extends StatelessWidget {
     }
 
     final agotado = restantes == 0;
+    final pocas = restantes > 0 && restantes < 10;
     final colorScheme = Theme.of(context).colorScheme;
-    final colorDisp = agotado ? colorScheme.error : colorScheme.primary;
+    final colorDisp = agotado
+        ? colorScheme.error
+        : (pocas ? AppTheme.warning : colorScheme.primary);
+    final aviso = agotado
+        ? '. Plan agotado'
+        : (pocas ? '. Quedan pocas comidas' : '');
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: verticalPadding),
       child: Semantics(
         label:
             'Escaneados $consumidas, disponibles $restantes, '
-            'total $limite',
+            'total $limite$aviso',
         child: Row(
           children: [
             Expanded(
@@ -80,10 +84,26 @@ class PlanStrip extends StatelessWidget {
               child: Align(
                 key: const ValueKey('plan_disp'),
                 alignment: Alignment.center,
-                child: _Metrica(
-                  icono: 'disponibles',
-                  valor: '$restantes',
-                  color: colorDisp,
+                child: Container(
+                  key: pocas
+                      ? const ValueKey('plan_disp_alerta')
+                      : (agotado ? const ValueKey('plan_disp_agotado') : null),
+                  padding: pocas || agotado
+                      ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
+                      : EdgeInsets.zero,
+                  decoration: pocas || agotado
+                      ? BoxDecoration(
+                          color: colorDisp.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: colorDisp, width: 1.2),
+                        )
+                      : null,
+                  child: _Metrica(
+                    icono: 'disponibles',
+                    valor: '$restantes',
+                    color: colorDisp,
+                    advertencia: pocas,
+                  ),
                 ),
               ),
             ),
@@ -123,7 +143,15 @@ class _Metrica extends StatelessWidget {
   final String valor;
   final Color? color;
 
-  const _Metrica({required this.icono, required this.valor, this.color});
+  /// Muestra el triángulo de advertencia junto al número (1–9 comidas).
+  final bool advertencia;
+
+  const _Metrica({
+    required this.icono,
+    required this.valor,
+    this.color,
+    this.advertencia = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +178,15 @@ class _Metrica extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
+        if (advertencia) ...[
+          const SizedBox(width: 4),
+          Icon(
+            Icons.warning_amber_rounded,
+            key: const ValueKey('plan_alerta'),
+            size: 18,
+            color: colorNumero,
+          ),
+        ],
       ],
     );
   }

@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../data/services/excel_import_service.dart';
+import '../../../data/services/json_import_service.dart';
 import '../../providers/persona_provider.dart';
 import '../../providers/scan_provider.dart';
 import '../overlay/overlay_message.dart';
@@ -17,7 +18,7 @@ Future<void> importarSolapines(BuildContext context) async {
   try {
     picked = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['xlsx'],
+      allowedExtensions: ['xlsx', 'json'],
       withData: true,
     );
   } catch (_) {
@@ -38,7 +39,10 @@ Future<void> importarSolapines(BuildContext context) async {
     return;
   }
 
-  final parse = ExcelImportService.parse(bytes);
+  final nombre = picked.files.first.name.toLowerCase();
+  final parse = nombre.endsWith('.json')
+      ? JsonImportService.parse(bytes)
+      : ExcelImportService.parse(bytes);
   if (!context.mounted) return;
 
   if (parse == null) {

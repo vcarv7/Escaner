@@ -44,8 +44,9 @@ class ExcelImportService {
   ExcelImportService._();
 
   /// Encabezados mínimos para reconocer el archivo como lista de accesos.
+  /// La columna de identidad es `Solapín`; se acepta `Credencial` como alias
+  /// legado para no romper los archivos exportados antes del cambio.
   static const List<String> _requeridos = [
-    'credencial',
     'fecha de acceso',
     'hora de acceso',
     'evento',
@@ -81,6 +82,11 @@ class ExcelImportService {
     }
     if (!_requeridos.every(columnas.containsKey)) return null;
 
+    final columnaSolapin = columnas.containsKey('solapin')
+        ? 'solapin'
+        : (columnas.containsKey('credencial') ? 'credencial' : null);
+    if (columnaSolapin == null) return null;
+
     final filas = <FilaImportada>[];
     var invalidas = 0;
 
@@ -94,7 +100,7 @@ class ExcelImportService {
         return textos[i];
       }
 
-      final credencial = textoDe('credencial');
+      final credencial = textoDe(columnaSolapin);
       final fecha = parseFecha(_celda(row, columnas['fecha de acceso']));
       final hora = parseHora(_celda(row, columnas['hora de acceso']));
       final evento = Evento.fromString(textoDe('evento'));
@@ -105,22 +111,24 @@ class ExcelImportService {
         invalidas++;
         continue;
       }
-      filas.add(FilaImportada(
-        credencial: credencial.toUpperCase(),
-        nombre: textoDe('nombre'),
-        area: textoDe('area'),
-        evento: evento,
-        timestamp: DateTime(
-          fecha.year,
-          fecha.month,
-          fecha.day,
-          hora.hour,
-          hora.minute,
-          hora.second,
+      filas.add(
+        FilaImportada(
+          credencial: credencial.toUpperCase(),
+          nombre: textoDe('nombre'),
+          area: textoDe('area'),
+          evento: evento,
+          timestamp: DateTime(
+            fecha.year,
+            fecha.month,
+            fecha.day,
+            hora.hour,
+            hora.minute,
+            hora.second,
+          ),
+          puerta: textoDe('puerta'),
+          status: _estadoDe(textoDe('estado')),
         ),
-        puerta: textoDe('puerta'),
-        status: _estadoDe(textoDe('estado')),
-      ));
+      );
     }
 
     return ImportParseResult(filas: filas, invalidas: invalidas);
@@ -133,23 +141,23 @@ class ExcelImportService {
 
   /// Texto plano de una celda, sea texto, número o fecha/hora nativa de Excel.
   static String _textoDe(CellValue? value) => switch (value) {
-        null => '',
-        TextCellValue v => v.value.toString(),
-        IntCellValue v => v.value.toString(),
-        DoubleCellValue v => v.value.toString(),
-        DateCellValue v => _fechaTexto(v.year, v.month, v.day),
-        DateTimeCellValue v => _fechaTexto(v.year, v.month, v.day),
-        TimeCellValue v => _horaTexto(v.hour, v.minute, v.second),
-        _ => '',
-      };
+    null => '',
+    TextCellValue v => v.value.toString(),
+    IntCellValue v => v.value.toString(),
+    DoubleCellValue v => v.value.toString(),
+    DateCellValue v => _fechaTexto(v.year, v.month, v.day),
+    DateTimeCellValue v => _fechaTexto(v.year, v.month, v.day),
+    TimeCellValue v => _horaTexto(v.hour, v.minute, v.second),
+    _ => '',
+  };
 
   /// Estado de la fila según la columna `Estado` del archivo: "Denegado"
   /// (sin distinguir mayúsculas) marca rechazo; cualquier otro valor —o la
   /// ausencia de la columna— deja el intento como concedido.
   static ScanStatus _estadoDe(String texto) =>
       texto.trim().toLowerCase() == 'denegado'
-          ? ScanStatus.denied
-          : ScanStatus.reserved;
+      ? ScanStatus.denied
+      : ScanStatus.reserved;
 
   /// Fecha de la celda: texto `dd/MM/yyyy` (o `dd/MM/yy`) o fecha nativa.
   @visibleForTesting
@@ -190,8 +198,9 @@ class ExcelImportService {
   }
 
   static DateTime? _parseFechaTexto(String texto) {
-    final match =
-        RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$').firstMatch(texto);
+    final match = RegExp(
+      r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$',
+    ).firstMatch(texto);
     if (match == null) return null;
     final day = int.parse(match.group(1)!);
     final month = int.parse(match.group(2)!);
@@ -202,8 +211,7 @@ class ExcelImportService {
   }
 
   static ({int hour, int minute, int second})? _parseHoraTexto(String texto) {
-    final match =
-        RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$').firstMatch(texto);
+    final match = RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$').firstMatch(texto);
     if (match == null) return null;
     final hour = int.parse(match.group(1)!);
     final minute = int.parse(match.group(2)!);

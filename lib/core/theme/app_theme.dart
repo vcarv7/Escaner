@@ -69,6 +69,8 @@ class AppTheme {
         foregroundColor: primary,
         centerTitle: true,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         toolbarHeight: appBarHeight,
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,

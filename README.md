@@ -308,15 +308,16 @@ El layout es adaptativo con `LayoutBuilder`: breakpoint en 600 px y ancho máxim
 
 ## Exportación
 
-Desde el menú lateral, **Exportar** genera un `.xlsx` con los escaneos concedidos
-que pasan el filtro activo. Se escribe en el directorio de documentos de la app
-como `dd-MM-yyyy-lista_de_accesos.xlsx` y se abre el selector de compartir del
+En **Reporte**, el FAB **Exportar** genera un `.xlsx` con los intentos del
+filtro activo. Se escribe en el directorio de documentos de la app como
+`dd-MM-yyyy-lista_de_accesos.xlsx` y se abre el selector de compartir del
 sistema.
 
 El formato replica la **Lista de accesos** del Sistema Integrado de Alimentación:
-una fila por acceso, ordenadas por hora descendente (los intentos denegados no
-entran). Columnas: `Nombre`, `Credencial`, `Área`, `Fecha de acceso`,
-`Hora de acceso`, `Evento`, `Complejo`, `Comedor`, `Puerta`.
+una fila por intento, ordenadas por hora descendente. Incluye los intentos
+denegados con la columna `Estado` (`Acceso`/`Denegado`). Columnas: `Nombre`,
+`Solapín`, `Área`, `Fecha de acceso`, `Hora de acceso`, `Evento`, `Complejo`,
+`Comedor`, `Puerta`, `Estado`.
 
 - `Área` sale de `nombreEstructura` de la persona, que ya viene en el sync.
 - `Complejo` y `Comedor` se derivan del número de puerta: `121` → complejo
@@ -326,10 +327,11 @@ entran). Columnas: `Nombre`, `Credencial`, `Área`, `Fecha de acceso`,
 
 ### Importación
 
-El FAB **Importar** (pestaña Reporte) lee un `.xlsx` con el mismo formato de la
-lista de accesos (el que exporta la app u otro operador) y lo unifica con los
-escaneos locales, sin conexión: es el caso de dos operadores en puertas
-distintas.
+El FAB **Importar** (pestaña Reporte) lee un `.xlsx` o `.json` con el mismo
+formato de la lista de accesos (el que exporta la app, otro operador o la web;
+el JSON está documentado en [`docs/json-lista-accesos.md`](docs/json-lista-accesos.md))
+y lo unifica con los escaneos locales, sin conexión: es el caso de dos
+operadores en puertas distintas.
 
 Reglas por persona + evento + día:
 
