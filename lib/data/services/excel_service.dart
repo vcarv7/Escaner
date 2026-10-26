@@ -19,15 +19,21 @@ Uint8List? _generateExcelBytesSync(List<ScanRecord> records) {
     }
 
     for (var col = 0; col < ExcelService.headers.length; col++) {
-      sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: 0)).value =
-          TextCellValue(ExcelService.headers[col]);
+      sheet
+          .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: 0))
+          .value = TextCellValue(
+        ExcelService.headers[col],
+      );
     }
 
     for (var i = 0; i < rows.length; i++) {
       final row = rows[i];
       for (var col = 0; col < row.length; col++) {
-        sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: i + 1)).value =
-            TextCellValue(row[col]);
+        sheet
+            .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: i + 1))
+            .value = TextCellValue(
+          row[col],
+        );
       }
     }
 
@@ -47,7 +53,7 @@ class ExcelService {
   /// "Lista de accesos" del Sistema Integrado de Alimentación.
   static const List<String> headers = [
     'Nombre',
-    'Credencial',
+    'Solapín',
     'Área',
     'Fecha de acceso',
     'Hora de acceso',

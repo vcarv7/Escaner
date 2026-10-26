@@ -11,8 +11,11 @@ Uint8List buildXlsx(List<List<String>> rows) {
   final sheet = excel.tables.values.first;
   for (var r = 0; r < rows.length; r++) {
     for (var c = 0; c < rows[r].length; c++) {
-      sheet.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r)).value =
-          TextCellValue(rows[r][c]);
+      sheet
+          .cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r))
+          .value = TextCellValue(
+        rows[r][c],
+      );
     }
   }
   return Uint8List.fromList(excel.encode()!);
@@ -20,7 +23,7 @@ Uint8List buildXlsx(List<List<String>> rows) {
 
 const headers = [
   'Nombre',
-  'Credencial',
+  'Solapín',
   'Área',
   'Fecha de acceso',
   'Hora de acceso',
@@ -83,6 +86,20 @@ void main() {
       expect(ExcelImportService.parse(bytes), isNull);
     });
 
+    test('acepta el encabezado legado Credencial', () {
+      final legacy = [...headers];
+      legacy[1] = 'Credencial';
+      final bytes = buildXlsx([
+        legacy,
+        ['Ana', 'F1', '', '06/10/2026', '08:00:00', 'Desayuno', '', '', '121'],
+      ]);
+
+      final result = ExcelImportService.parse(bytes);
+
+      expect(result, isNotNull);
+      expect(result!.filas.single.credencial, 'F1');
+    });
+
     test('bytes que no son xlsx devuelven null', () {
       expect(ExcelImportService.parse(Uint8List.fromList([1, 2, 3])), isNull);
     });
@@ -91,10 +108,50 @@ void main() {
       final bytes = buildXlsx([
         headers,
         ['Ok', 'T1', '', '06/10/2026', '08:00:00', 'Desayuno', '', '', '121'],
-        ['Fecha mala', 'T2', '', '2026-10-06', '08:00:00', 'Desayuno', '', '', '121'],
-        ['Hora mala', 'T3', '', '06/10/2026', '25:99', 'Desayuno', '', '', '121'],
-        ['Evento raro', 'T4', '', '06/10/2026', '08:00:00', 'Merienda', '', '', '121'],
-        ['Sin credencial', '', '', '06/10/2026', '08:00:00', 'Desayuno', '', '', '121'],
+        [
+          'Fecha mala',
+          'T2',
+          '',
+          '2026-10-06',
+          '08:00:00',
+          'Desayuno',
+          '',
+          '',
+          '121',
+        ],
+        [
+          'Hora mala',
+          'T3',
+          '',
+          '06/10/2026',
+          '25:99',
+          'Desayuno',
+          '',
+          '',
+          '121',
+        ],
+        [
+          'Evento raro',
+          'T4',
+          '',
+          '06/10/2026',
+          '08:00:00',
+          'Merienda',
+          '',
+          '',
+          '121',
+        ],
+        [
+          'Sin solapín',
+          '',
+          '',
+          '06/10/2026',
+          '08:00:00',
+          'Desayuno',
+          '',
+          '',
+          '121',
+        ],
         ['', '', '', '', '', '', '', '', ''],
       ]);
 
@@ -107,30 +164,40 @@ void main() {
 
     test('usa la primera hoja con el formato reconocible', () {
       final excel = Excel.createExcel();
-      excel.tables.values.first
-          .cell(CellIndex.indexByString('A1'))
-          .value = TextCellValue('otra cosa');
+      excel.tables.values.first.cell(CellIndex.indexByString('A1')).value =
+          TextCellValue('otra cosa');
       final segunda = excel['Accesos'];
       for (var c = 0; c < headers.length; c++) {
         segunda
             .cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: 0))
-            .value = TextCellValue(headers[c]);
+            .value = TextCellValue(
+          headers[c],
+        );
       }
       segunda
           .cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: 1))
-          .value = TextCellValue('T9');
+          .value = TextCellValue(
+        'T9',
+      );
       segunda
           .cell(CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: 1))
-          .value = TextCellValue('06/10/2026');
+          .value = TextCellValue(
+        '06/10/2026',
+      );
       segunda
           .cell(CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: 1))
-          .value = TextCellValue('08:00:00');
+          .value = TextCellValue(
+        '08:00:00',
+      );
       segunda
           .cell(CellIndex.indexByColumnRow(columnIndex: 5, rowIndex: 1))
-          .value = TextCellValue('Desayuno');
+          .value = TextCellValue(
+        'Desayuno',
+      );
 
-      final result =
-          ExcelImportService.parse(Uint8List.fromList(excel.encode()!));
+      final result = ExcelImportService.parse(
+        Uint8List.fromList(excel.encode()!),
+      );
 
       expect(result, isNotNull);
       expect(result!.filas.single.credencial, 'T9');
@@ -139,9 +206,42 @@ void main() {
     test('respeta la columna Estado cuando viene', () {
       final bytes = buildXlsx([
         [...headers, 'Estado'],
-        ['Ana López', 'F1', '', '06/10/2026', '08:00:00', 'Desayuno', '', '', '121', 'Acceso'],
-        ['Ana López', 'F1', '', '06/10/2026', '08:30:00', 'Desayuno', '', '', '121', 'Denegado'],
-        ['Luis', 'F2', '', '06/10/2026', '09:00:00', 'Desayuno', '', '', '131', ''],
+        [
+          'Ana López',
+          'F1',
+          '',
+          '06/10/2026',
+          '08:00:00',
+          'Desayuno',
+          '',
+          '',
+          '121',
+          'Acceso',
+        ],
+        [
+          'Ana López',
+          'F1',
+          '',
+          '06/10/2026',
+          '08:30:00',
+          'Desayuno',
+          '',
+          '',
+          '121',
+          'Denegado',
+        ],
+        [
+          'Luis',
+          'F2',
+          '',
+          '06/10/2026',
+          '09:00:00',
+          'Desayuno',
+          '',
+          '',
+          '131',
+          '',
+        ],
       ]);
 
       final result = ExcelImportService.parse(bytes)!;
@@ -173,7 +273,10 @@ void main() {
         ExcelImportService.parseFecha(TextCellValue('06/10/26')),
         DateTime(2026, 10, 6),
       );
-      expect(ExcelImportService.parseFecha(TextCellValue('06/13/2026')), isNull);
+      expect(
+        ExcelImportService.parseFecha(TextCellValue('06/13/2026')),
+        isNull,
+      );
       expect(ExcelImportService.parseFecha(null), isNull);
     });
 
@@ -200,14 +303,16 @@ void main() {
     });
 
     test('hora de texto HH:mm:ss y HH:mm', () {
-      expect(
-        ExcelImportService.parseHora(TextCellValue('08:58:25')),
-        (hour: 8, minute: 58, second: 25),
-      );
-      expect(
-        ExcelImportService.parseHora(TextCellValue('08:58')),
-        (hour: 8, minute: 58, second: 0),
-      );
+      expect(ExcelImportService.parseHora(TextCellValue('08:58:25')), (
+        hour: 8,
+        minute: 58,
+        second: 25,
+      ));
+      expect(ExcelImportService.parseHora(TextCellValue('08:58')), (
+        hour: 8,
+        minute: 58,
+        second: 0,
+      ));
       expect(ExcelImportService.parseHora(TextCellValue('24:00')), isNull);
     });
 
