@@ -68,3 +68,6 @@ AGENTS.md
 analysis_options.yaml
 .metadata
 pubspect.lock
+
+# Local network setup (machine-specific IP/DNS)
+/tools/set-static-ip.ps1
