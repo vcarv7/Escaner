@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// APK publicada para una arquitectura: archivo y su versionCode **real**
 /// (Flutter con split-per-abi agrega un offset por ABI: v7a +1000, arm64
@@ -103,14 +104,70 @@ UpdateApk? archivoParaAbis(List<String> abis, Map<String, UpdateApk> files) {
 
 /// Actualizador de la app para la fase de prueba.
 ///
-/// El "servidor" es una PC de la red interna que sirve `latest.json` + la APK
-/// (el pipeline del CI deja ahí cada build). La URL es fija en
-/// [serverBaseUrl]; el operador solo toca "Buscar actualización" en Ajustes
-/// (nada automático). Al migrar al servidor final solo cambia esa constante.
+/// El "servidor" es una PC de la red interna que sirve `latest.json` + las APK
+/// (el pipeline del CI deja ahí cada build). La URL por defecto es
+/// [serverBaseUrl]; si la IP de la PC cambia por DHCP, se puede corregir desde
+/// Ajustes y queda guardada en el teléfono (ver [setBaseUrl]).
+///
+/// Nada es automático: la app solo consulta cuando el operador toca
+/// "Buscar actualización". Al migrar al servidor final solo cambia la
+/// constante y se elimina el campo de Ajustes.
 class AppUpdateService {
-  /// Servidor de actualizaciones. Fase de prueba: la PC del CI en la red
-  /// interna. Al migrar al servidor final solo cambia esta constante.
-  static const String serverBaseUrl = 'http://10.8.46.247:8090';
+  /// URL oficial del servidor de actualizaciones (fase de prueba: la PC del
+  /// CI en la red interna). Es el valor por defecto cuando el teléfono no
+  /// tiene una URL guardada.
+  static const String serverBaseUrl = 'http://10.11.6.253:8090';
+
+  /// Preferencia donde se guarda la URL corregida a mano en Ajustes.
+  static const String _prefsKey = 'update_base_url';
+
+  /// Valida una URL de servidor escrita por el operador.
+  ///
+  /// Devuelve el mensaje de error, o null si es utilizable.
+  static String? validateBaseUrl(String value) {
+    final text = value.trim();
+    if (text.isEmpty) return 'Escribe la URL del servidor.';
+    final uri = Uri.tryParse(text);
+    if (uri == null ||
+        !(uri.isScheme('http') || uri.isScheme('https')) ||
+        uri.host.isEmpty) {
+      return 'Debe empezar por http:// o https://';
+    }
+    return null;
+  }
+
+  /// URL efectiva: la guardada en el teléfono o, si no hay, [serverBaseUrl].
+  Future<String> getBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = (prefs.getString(_prefsKey) ?? '').trim();
+    return saved.isEmpty ? serverBaseUrl : normalizeBaseUrl(saved);
+  }
+
+  /// true si el teléfono usa una URL distinta a la oficial.
+  Future<bool> isCustomBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = (prefs.getString(_prefsKey) ?? '').trim();
+    return saved.isNotEmpty &&
+        normalizeBaseUrl(saved) != normalizeBaseUrl(serverBaseUrl);
+  }
+
+  /// Guarda la URL elegida. Si coincide con la oficial (o está vacía), borra
+  /// la preferencia para volver al valor compilado.
+  Future<void> setBaseUrl(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    final normalized = normalizeBaseUrl(value);
+    if (normalized.isEmpty || normalized == normalizeBaseUrl(serverBaseUrl)) {
+      await prefs.remove(_prefsKey);
+      return;
+    }
+    await prefs.setString(_prefsKey, normalized);
+  }
+
+  /// Vuelve a la URL oficial.
+  Future<void> clearBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_prefsKey);
+  }
 
   static const MethodChannel _channel = MethodChannel('siga/updater');
 
@@ -131,8 +188,14 @@ class AppUpdateService {
   }
 
   /// Consulta `latest.json` y compara con la versión instalada.
-  Future<UpdateCheck> check() async {
-    final base = _normalize(serverBaseUrl);
+  ///
+  /// [baseUrl] permite consultar una URL recién tecleada en Ajustes sin pasar
+  /// por las preferencias; si no se indica, se usa [getBaseUrl].
+  Future<UpdateCheck> check({String? baseUrl}) async {
+    final typed = (baseUrl ?? '').trim();
+    final base = typed.isEmpty
+        ? await getBaseUrl()
+        : normalizeBaseUrl(typed);
     final dio = Dio(
       BaseOptions(
         connectTimeout: const Duration(seconds: 6),
@@ -199,7 +262,8 @@ class AppUpdateService {
     await _channel.invokeMethod<bool>('installApk', {'path': path});
   }
 
-  String _normalize(String base) {
+  /// Normaliza una URL de servidor: sin espacios ni barras finales.
+  static String normalizeBaseUrl(String base) {
     var value = base.trim();
     while (value.endsWith('/')) {
       value = value.substring(0, value.length - 1);
