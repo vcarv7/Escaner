@@ -29,7 +29,7 @@ class FakeAppUpdateService extends AppUpdateService {
   Future<InstalledVersion> installedVersion() async => installed;
 
   @override
-  Future<UpdateCheck> check() async {
+  Future<UpdateCheck> check({String? baseUrl}) async {
     if (checkError != null) throw checkError!;
     return checkResult!;
   }
