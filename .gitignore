@@ -68,3 +68,6 @@ AGENTS.md
 analysis_options.yaml
 .metadata
 pubspect.lock
+
+# Local tools/scripts (machine-specific IP/DNS, no se versionan)
+/tools/
