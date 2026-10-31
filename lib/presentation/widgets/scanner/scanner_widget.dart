@@ -5,18 +5,40 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/route_observer.dart';
 import '../../../core/utils/validation_utils.dart';
 import '../overlay/overlay_message.dart';
-import '../common/math_curve_loader.dart';
+import 'scanner_viewport.dart';
 
 class ScannerWidget extends StatefulWidget {
   final void Function(String) onSolapineScanned;
   final bool enabled;
   final String? disabledMessage;
 
+  /// Ocupa toda la pantalla (home rediseñado) en vez del preview compacto.
+  final bool fullBleed;
+
+  /// Ingreso manual desde el rail de acciones; null lo oculta.
+  final VoidCallback? onManualEntry;
+
+  /// Acción y etiqueta para resolver el bloqueo desde la tarjeta del visor.
+  final String? blockedActionLabel;
+  final VoidCallback? onBlockedAction;
+
+  /// Bloqueo por plan: solo el ícono, sin tarjeta (el panel ya trae la acción).
+  final bool blockedIconOnly;
+
+  /// Alto del panel del home: el rail se centra por encima de él.
+  final double railBottom;
+
   const ScannerWidget({
     super.key,
     required this.onSolapineScanned,
     this.enabled = true,
     this.disabledMessage,
+    this.fullBleed = false,
+    this.onManualEntry,
+    this.blockedActionLabel,
+    this.onBlockedAction,
+    this.blockedIconOnly = false,
+    this.railBottom = 0,
   });
 
   @override
@@ -184,133 +206,19 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final screenHeight = MediaQuery.of(context).size.height;
-
-        double scannerHeight;
-        if (screenHeight < 600) {
-          scannerHeight = 125;
-        } else if (screenHeight < 700) {
-          scannerHeight = 150;
-        } else if (screenHeight < 800) {
-          scannerHeight = 175;
-        } else {
-          scannerHeight = 200;
-        }
-
-        return Container(
-          height: scannerHeight,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            children: [
-              MobileScanner(controller: _controller, onDetect: _handleDetect),
-              if (!widget.enabled)
-                Container(
-                  color: Colors.black.withValues(alpha: 0.75),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Center(
-                    child: Semantics(
-                      label: widget.disabledMessage ?? 'Escaneo deshabilitado',
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.videocam_off_outlined,
-                            color: Colors.white,
-                            size: 36,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            widget.disabledMessage ?? 'Escaneo deshabilitado',
-                            textAlign: TextAlign.center,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 19,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              if (_isProcessing)
-                Container(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MathCurveLoader.epicycloid(
-                          size: 80,
-                          color: Colors.white,
-                          duration: const Duration(milliseconds: 1800),
-                          particleCount: 60,
-                          trailSpan: 0.4,
-                          strokeWidth: 4,
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Escáner en pausa...',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              // Linterna: esquina superior derecha del preview, la convención
-              // de apps de escaneo. Se oculta si la cámara no corre o el
-              // equipo no tiene linterna.
-              ValueListenableBuilder<MobileScannerState>(
-                valueListenable: _controller,
-                builder: (context, state, _) {
-                  if (!state.isRunning ||
-                      state.torchState == TorchState.unavailable) {
-                    return const SizedBox.shrink();
-                  }
-                  final encendida = state.torchState == TorchState.on;
-                  return Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Semantics(
-                      label: encendida
-                          ? 'Apagar linterna'
-                          : 'Encender linterna',
-                      button: true,
-                      child: Material(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: _toggleTorch,
-                          child: SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Icon(
-                              encendida ? Icons.flash_on : Icons.flash_off,
-                              color: Colors.white,
-                              size: 24,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
+    return ScannerViewport(
+      controller: _controller,
+      onDetect: _handleDetect,
+      enabled: widget.enabled,
+      disabledMessage: widget.disabledMessage,
+      isProcessing: _isProcessing,
+      onToggleTorch: _toggleTorch,
+      fullBleed: widget.fullBleed,
+      onManualEntry: widget.onManualEntry,
+      blockedActionLabel: widget.blockedActionLabel,
+      onBlockedAction: widget.onBlockedAction,
+      blockedIconOnly: widget.blockedIconOnly,
+      railBottom: widget.railBottom,
     );
   }
 }

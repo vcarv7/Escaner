@@ -30,12 +30,22 @@ class SolapinesList extends StatelessWidget {
   /// desayuno, el contador arranca en 0").
   final Evento? eventoActual;
 
+  /// Puerta seleccionada; el feed la muestra junto al evento en el header.
+  final String? puertaActual;
+
+  /// Cuando se pasa, la lista se dibuja como un único scroll (header + chips +
+  /// tarjetas) atado a este controller. Es el modo que usa el panel deslizante
+  /// del home: arrastrar la lista mueve el panel.
+  final ScrollController? scrollController;
+
   const SolapinesList({
     super.key,
     required this.provider,
     this.filtro,
     this.limite = 3,
     this.eventoActual,
+    this.puertaActual,
+    this.scrollController,
   });
 
   @override
@@ -85,20 +95,68 @@ class SolapinesList extends StatelessWidget {
         final tarjetaCount =
             paraContar.where((r) => r.type == ScanType.tarjeta).length;
 
+        final header = filtroActual == null
+            ? _buildPlanStrip(provider)
+            : _buildHeader(context, solapineCount, tarjetaCount);
+        final chips = filtroActual == null
+            ? const SizedBox.shrink()
+            : _buildFiltroChips(context, filtroActual);
+
+        // Modo panel deslizante: un solo scroll para que el gesto de arrastre
+        // mueva el panel aunque el dedo caiga sobre una tarjeta o el vacío.
+        if (scrollController != null) {
+          return _buildScrollable(context, visibles, filtroActual, header, chips);
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // El feed del escáner gestiona el plan de comidas; Reporte
             // conserva el contador del conjunto filtrado.
-            if (filtroActual == null)
-              _buildPlanStrip(provider)
-            else
-              _buildHeader(context, solapineCount, tarjetaCount),
-            if (filtroActual != null) _buildFiltroChips(context, filtroActual),
+            header,
+            chips,
             Expanded(child: _buildList(context, visibles, filtroActual)),
           ],
         );
       },
+    );
+  }
+
+  /// Lista embebida en el panel: header, chips y tarjetas dentro del mismo
+  /// `CustomScrollView` atado al controller del panel.
+  Widget _buildScrollable(
+    BuildContext context,
+    List<ScanRecord> records,
+    FiltroData? filtro,
+    Widget header,
+    Widget chips,
+  ) {
+    return CustomScrollView(
+      controller: scrollController,
+      slivers: [
+        SliverToBoxAdapter(child: header),
+        SliverToBoxAdapter(child: chips),
+        if (records.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              compact: true,
+              title: 'Sin resultados',
+              subtitle: filtro == null
+                  ? 'Los escaneos aparecerán acá'
+                  : 'No hay escaneos para los filtros seleccionados',
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            sliver: SliverList.builder(
+              itemCount: records.length,
+              itemBuilder: (context, index) =>
+                  _buildCard(context, records[index], filtro),
+            ),
+          ),
+      ],
     );
   }
 
@@ -110,6 +168,7 @@ class SolapinesList extends StatelessWidget {
     return PlanStrip(
       evento: evento,
       consumidas: provider.pasesValidosLocales(evento, DateTime.now()),
+      puerta: puertaActual,
     );
   }
 
@@ -248,25 +307,30 @@ class SolapinesList extends StatelessWidget {
     }
 
     final horizontalPadding = MediaQuery.of(context).size.width > 400 ? 16.0 : 8.0;
-    final evento = eventoActual;
 
     return ListView.builder(
       itemCount: records.length,
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      itemBuilder: (context, index) {
-        final record = records[index];
-        return ScanRecordCard(
-          record: record,
-          eventosFiltrados: filtro?.eventos ??
-              (evento == null ? const [] : [evento]),
-          // El intento de referencia manda la vista de la tarjeta: fila,
-          // badge, fecha y denegados de ese día. En Reporte es el que matchea
-          // el filtro completo; en el feed, el del evento seleccionado.
-          referencia: filtro == null
-              ? (evento == null ? null : record.ultimoIntentoPara([evento]))
-              : FilterService.ultimoIntentoCoincidente(record, filtro),
-        );
-      },
+      itemBuilder: (context, index) =>
+          _buildCard(context, records[index], filtro),
+    );
+  }
+
+  /// Tarjeta de un registro con la referencia resuelta por el filtro (o por el
+  /// evento del feed). Compartida por la lista de Reporte y el panel del home.
+  Widget _buildCard(
+    BuildContext context,
+    ScanRecord record,
+    FiltroData? filtro,
+  ) {
+    final evento = eventoActual;
+    return ScanRecordCard(
+      record: record,
+      eventosFiltrados:
+          filtro?.eventos ?? (evento == null ? const [] : [evento]),
+      referencia: filtro == null
+          ? (evento == null ? null : record.ultimoIntentoPara([evento]))
+          : FilterService.ultimoIntentoCoincidente(record, filtro),
     );
   }
 }

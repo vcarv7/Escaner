@@ -8,10 +8,14 @@ class EmptyState extends StatelessWidget {
   final String title;
   final String subtitle;
 
+  /// Versión para espacios chicos (panel del home): textos y padding menores.
+  final bool compact;
+
   const EmptyState({
     super.key,
     required this.title,
     required this.subtitle,
+    this.compact = false,
   });
 
   @override
@@ -20,24 +24,24 @@ class EmptyState extends StatelessWidget {
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: EdgeInsets.all(compact ? 16 : 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               title,
               style: TextStyle(
-                fontSize: 22,
+                fontSize: compact ? 18 : 22,
                 fontWeight: FontWeight.w700,
                 color: colorScheme.onSurface,
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: compact ? 4 : 8),
             Text(
               subtitle,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: compact ? 14 : 16,
                 color: colorScheme.onSurface.withValues(alpha: 0.6),
               ),
               textAlign: TextAlign.center,
