@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_constants.dart';
+
 class OverlayMessage {
-  static const Duration defaultDuration = Duration(seconds: 8);
+  static const Duration defaultDuration = AppConstants.avisoDuration;
   static const double elevation = 8.0;
   static const double radius = 12.0;
 

@@ -34,6 +34,10 @@ class AppConstants {
   static const int pageSize = 50;
   static const Duration scanCooldown = Duration(milliseconds: 2800);
 
+  /// Duración de los avisos flotantes (toasts y banner del visor). Un único
+  /// valor para que todos los mensajes al operador se lean al mismo ritmo.
+  static const Duration avisoDuration = Duration(seconds: 8);
+
   /// Multiplicador de tamaño de texto de la app. Los operadores son personas
   /// mayores: se aplica ENCIMA del escalado del sistema (no lo reemplaza),
   /// así que un teléfono ya configurado con letra grande sigue escalando.
