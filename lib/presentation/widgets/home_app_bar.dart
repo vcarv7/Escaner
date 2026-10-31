@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../providers/evento_provider.dart';
@@ -19,10 +20,15 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Acciones propias de la página actual (p. ej. los filtros de Reporte).
   final List<Widget> extraActions;
 
+  /// Barra flotante sobre la cámara (tab Escáner): fondo transparente, marca
+  /// en blanco y chips "glass" para que se lean sobre cualquier escena.
+  final bool transparent;
+
   const HomeAppBar({
     super.key,
     this.showActions = true,
     this.extraActions = const [],
+    this.transparent = false,
   });
 
   @override
@@ -38,7 +44,12 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       centerTitle: false,
       titleSpacing: 8,
-      title: const _Marca(),
+      backgroundColor: transparent ? Colors.transparent : null,
+      systemOverlayStyle: transparent ? SystemUiOverlayStyle.light : null,
+      title: _Marca(
+        foreground: transparent ? Colors.white : null,
+        glass: transparent,
+      ),
       actions: [
         if (showActions)
           Padding(
@@ -46,21 +57,16 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 190),
-                  child: _SelectorChip(
-                    icono: Icons.restaurant,
-                    texto: eventoActual?.displayName ?? 'Evento',
-                    semantica: eventoActual == null
-                        ? 'Seleccionar evento'
-                        : 'Cambiar evento: ${eventoActual.displayName}',
-                    onTap: () => EventoSelectorDialog.show(context),
-                  ),
+                _SelectorIcono(
+                  icono: Icons.restaurant,
+                  semantica: eventoActual == null
+                      ? 'Seleccionar evento'
+                      : 'Cambiar evento: ${eventoActual.displayName}',
+                  onTap: () => EventoSelectorDialog.show(context),
                 ),
-                const SizedBox(width: 4),
-                _SelectorChip(
+                const SizedBox(width: 8),
+                _SelectorIcono(
                   icono: Icons.door_front_door,
-                  texto: puertaActual ?? 'Puerta',
                   semantica: puertaActual == null
                       ? 'Seleccionar puerta'
                       : 'Cambiar puerta: $puertaActual',
@@ -85,21 +91,38 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
 
 /// Marca fija de la app: logo + "SIGA".
 class _Marca extends StatelessWidget {
-  const _Marca();
+  /// Color del texto. `null` = color de superficie del tema (barra blanca).
+  final Color? foreground;
+
+  /// Sobre la cámara: fondo oscuro semitransparente para asegurar contraste.
+  final bool glass;
+
+  const _Marca({this.foreground, this.glass = false});
 
   @override
   Widget build(BuildContext context) {
-    return FittedBox(
+    final marca = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset(
-            'assets/images/logo.png',
-            key: const ValueKey('app_brand_logo'),
-            height: 28,
-            fit: BoxFit.contain,
+          // El PNG tiene fondo blanco opaco: el círculo blanco lo funde y el
+          // recorte ovalado elimina las esquinas cuadradas sobre la cámara.
+          Container(
+            width: 30,
+            height: 30,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset(
+              'assets/images/logo.png',
+              key: const ValueKey('app_brand_logo'),
+              fit: BoxFit.cover,
+              semanticLabel: 'SIGA',
+            ),
           ),
           const SizedBox(width: 8),
           Text(
@@ -107,58 +130,55 @@ class _Marca extends StatelessWidget {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.onSurface,
+              color: foreground ?? Theme.of(context).colorScheme.onSurface,
+              // Sobre la cámara la marca no lleva fondo: la sombra le da el
+              // contraste que antes aportaba la píldora.
+              shadows: glass
+                  ? const [
+                      Shadow(color: Colors.black54, blurRadius: 6),
+                    ]
+                  : null,
             ),
           ),
         ],
       ),
     );
+
+    return marca;
   }
 }
 
-/// Chip tappable de evento/puerta: ícono + nombre, sin fondo ni sombra.
-class _SelectorChip extends StatelessWidget {
+/// Botón circular "glass" de evento/puerta. En el home la barra muestra solo
+/// el icono: la selección concreta vive en el panel del escáner.
+class _SelectorIcono extends StatelessWidget {
   final IconData icono;
-  final String texto;
   final String semantica;
   final VoidCallback onTap;
 
-  const _SelectorChip({
+  const _SelectorIcono({
     required this.icono,
-    required this.texto,
     required this.semantica,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Semantics(
       label: semantica,
       button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icono, size: 26, color: colorScheme.primary),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  texto,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ],
+      child: Tooltip(
+        message: semantica,
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(icono, size: 22, color: Colors.white),
+            ),
           ),
         ),
       ),

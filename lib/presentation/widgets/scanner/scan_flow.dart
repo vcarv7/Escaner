@@ -7,6 +7,7 @@ import '../../providers/evento_provider.dart';
 import '../../providers/persona_provider.dart';
 import '../../providers/plan_provider.dart';
 import '../../providers/puerta_provider.dart';
+import '../../providers/scan_feedback_provider.dart';
 import '../../providers/scan_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../dialogs/puerta_selector_dialog.dart';
@@ -20,8 +21,12 @@ import '../scan_item/scan_item_constants.dart';
 ///
 /// [manual] (botón Agregar Solapín) permite registrar códigos fuera del
 /// catálogo: nacen con el solapín como única información.
-Future<void> registrarScan(BuildContext context, String code,
-    {bool manual = false}) async {
+Future<void> registrarScan(
+  BuildContext context,
+  String code, {
+  bool manual = false,
+  ScanFeedbackProvider? feedback,
+}) async {
   // Un barcode puede traer espacios o saltos de línea: normalizar UNA vez
   // acá para que validación, registro y feedback usen el mismo valor.
   final codigo = code.trim().toUpperCase();
@@ -90,7 +95,7 @@ Future<void> registrarScan(BuildContext context, String code,
     permitirDesconocido: manual,
   );
 
-  _showScanFeedback(context, codigo, outcome, provider);
+  _showScanFeedback(context, codigo, outcome, provider, feedback);
 }
 
 void _showScanFeedback(
@@ -98,13 +103,20 @@ void _showScanFeedback(
   String code,
   ScanOutcome outcome,
   ScanProvider provider,
+  ScanFeedbackProvider? feedback,
 ) {
   if (!context.mounted) return;
 
   if (outcome == ScanOutcome.inactivo) {
     // Solapín fuera del catálogo: no se registró nada; aviso fuerte.
     context.read<SettingsProvider>().playErrorFeedback();
-    OverlayMessage.warning(context, 'Usuario Inactivo');
+    _avisar(
+      feedback,
+      context,
+      tipo: ScanFeedbackType.warning,
+      titulo: 'Usuario Inactivo',
+      subtitulo: code,
+    );
     return;
   }
   if (outcome == ScanOutcome.invalido) return;
@@ -120,22 +132,66 @@ void _showScanFeedback(
     context.read<SettingsProvider>().triggerScanFeedback();
     if (item.sinPersona) {
       // Ingreso manual fuera del catálogo: el solapín es lo único que hay.
-      OverlayMessage.success(context, item.code);
+      _avisar(
+        feedback,
+        context,
+        tipo: ScanFeedbackType.success,
+        titulo: item.code,
+      );
       return;
     }
     final categoria = item.categoriaResidente == 1 ? 'Interno' : 'Externo';
     final nombre = (item.personaNombre ?? '').trim();
     // Con nombre vacío en el catálogo, mostrar el código.
     final etiqueta = nombre.isEmpty ? item.code : nombre;
-    OverlayMessage.success(context, '$etiqueta - $categoria');
+    _avisar(
+      feedback,
+      context,
+      tipo: ScanFeedbackType.success,
+      titulo: etiqueta,
+      subtitulo: categoria,
+    );
   } else {
     // Solo los intentos DENEGADOS: el primer pase válido no suma, así el
     // primer denegado anuncia "1ª vez" y no "2ª". El tipo sale de la tupla
     // recién registrada: misma puerta → múltiple; otra puerta → cruzado.
     final veces = item.denegadosEnDiaDe(item.eventos.last);
-    final etiqueta =
-        ScanItemConstants.etiquetaDenegado(item.tiposDenegadoEnDia(item.eventos.last));
+    final etiqueta = ScanItemConstants.etiquetaDenegado(
+      item.tiposDenegadoEnDia(item.eventos.last),
+    );
+    final nombre = (item.personaNombre ?? '').trim();
+    final vecesTexto = '$vecesª vez';
     context.read<SettingsProvider>().playErrorFeedback();
-    OverlayMessage.error(context, '$etiqueta ($vecesª vez)');
+    _avisar(
+      feedback,
+      context,
+      tipo: ScanFeedbackType.error,
+      titulo: etiqueta,
+      subtitulo: nombre.isEmpty ? vecesTexto : '$nombre · $vecesTexto',
+    );
+  }
+}
+
+/// Publica el resultado al banner del visor. Sin provider (tests u otro
+/// contexto) cae al toast de siempre para no perder el aviso.
+void _avisar(
+  ScanFeedbackProvider? feedback,
+  BuildContext context, {
+  required ScanFeedbackType tipo,
+  required String titulo,
+  String? subtitulo,
+}) {
+  if (feedback != null) {
+    feedback.mostrar(tipo: tipo, titulo: titulo, subtitulo: subtitulo);
+    return;
+  }
+
+  final texto = subtitulo == null ? titulo : '$titulo - $subtitulo';
+  if (tipo == ScanFeedbackType.success) {
+    OverlayMessage.success(context, texto);
+  } else if (tipo == ScanFeedbackType.warning) {
+    OverlayMessage.warning(context, texto);
+  } else {
+    OverlayMessage.error(context, texto);
   }
 }

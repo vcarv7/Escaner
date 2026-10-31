@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/persona_provider.dart';
+import 'common/siga_progress_bar.dart';
 
 /// Progreso de sincronización inline: reemplaza al botón Sincronizar
 /// ocupando su mismo ancho (`double.infinity` en la card).
@@ -34,12 +35,10 @@ class SyncProgressInline extends StatelessWidget {
                       : 'Página ${provider.syncPaginaActual} de '
                           '${provider.syncTotalPaginas}, '
                           '${provider.syncRecibidos} personas',
-              child: SizedBox(
-                height: 10,
-                child: LinearProgressIndicator(
-                  key: const ValueKey('sync_progress_bar'),
-                  value: provider.syncProgress,
-                ),
+              child: SigaProgressBar(
+                value: provider.syncProgress,
+                color: colorScheme.primary,
+                barKey: const ValueKey('sync_progress_bar'),
               ),
             ),
             const SizedBox(height: 8),

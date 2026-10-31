@@ -27,6 +27,7 @@ void main() {
     WidgetTester tester, {
     Evento? evento = Evento.desayuno,
     int consumidas = 0,
+    String? puerta,
     Size tamano = const Size(600, 800),
   }) async {
     await tester.binding.setSurfaceSize(tamano);
@@ -37,7 +38,11 @@ void main() {
         value: planProvider,
         child: MaterialApp(
           home: Scaffold(
-            body: PlanStrip(evento: evento, consumidas: consumidas),
+            body: PlanStrip(
+              evento: evento,
+              consumidas: consumidas,
+              puerta: puerta,
+            ),
           ),
         ),
       ),
@@ -90,14 +95,16 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('con plan usa íconos en lugar de las palabras', (tester) async {
+  testWidgets('muestra el evento, la puerta y la barra del plan', (
+    tester,
+  ) async {
     await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
-    await montar(tester, consumidas: 120);
+    await montar(tester, consumidas: 120, puerta: '111');
 
-    expect(find.byType(SvgPicture), findsNWidgets(3));
-    expect(find.textContaining('Cont'), findsNothing);
-    expect(find.textContaining('Disp'), findsNothing);
-    expect(find.textContaining('Total'), findsNothing);
+    expect(find.text('Desayuno'), findsOneWidget);
+    expect(find.text('111'), findsOneWidget);
+    expect(find.byIcon(Icons.door_front_door), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
 
   testWidgets('con plan muestra consumidas, disponibles y total y agrega '
@@ -183,7 +190,17 @@ void main() {
     expect(find.byType(PlanDialog), findsOneWidget);
   });
 
-  testWidgets('Cont a la izquierda, Disp al centro y Total a la derecha', (
+  testWidgets('con plan usa íconos en lugar de las palabras', (tester) async {
+    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
+    await montar(tester, consumidas: 120);
+
+    expect(find.byType(SvgPicture), findsNWidgets(3));
+    expect(find.text('pases'), findsNothing);
+    expect(find.text('restan'), findsNothing);
+    expect(find.text('de'), findsNothing);
+  });
+
+  testWidgets('consumidos a la izquierda y disponibles a la derecha', (
     tester,
   ) async {
     await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
@@ -191,12 +208,13 @@ void main() {
 
     final cont = tester.getRect(find.byKey(const ValueKey('plan_cont')));
     final disp = tester.getRect(find.byKey(const ValueKey('plan_disp')));
-    final total = tester.getRect(find.byKey(const ValueKey('plan_total')));
+    final barra = tester.getRect(find.byType(LinearProgressIndicator));
 
-    // Superficie de 600 con 16 de padding: extremos y centro exactos.
-    expect(cont.left, closeTo(16, 1));
-    expect(disp.center.dx, closeTo(300, 1));
-    expect(total.right, closeTo(584, 1));
+    // La barra queda entre los dos grupos, con ambos en su misma fila.
+    expect(cont.center.dx, lessThan(barra.left));
+    expect(disp.center.dx, greaterThan(barra.right));
+    expect(cont.center.dy, closeTo(barra.center.dy, 8));
+    expect(disp.center.dy, closeTo(barra.center.dy, 8));
   });
 
   testWidgets('no acepta un plan menor que lo ya escaneado', (tester) async {
@@ -284,7 +302,6 @@ void main() {
 
     expect(valorDe('plan_disp', '9'), findsOneWidget);
     expect(find.byKey(const ValueKey('plan_disp_alerta')), findsOneWidget);
-    expect(find.byKey(const ValueKey('plan_alerta')), findsOneWidget);
     expect(find.byKey(const ValueKey('plan_disp_agotado')), findsNothing);
   });
 
@@ -294,7 +311,6 @@ void main() {
 
     expect(valorDe('plan_disp', '10'), findsOneWidget);
     expect(find.byKey(const ValueKey('plan_disp_alerta')), findsNothing);
-    expect(find.byKey(const ValueKey('plan_alerta')), findsNothing);
   });
 
   testWidgets('con 0 disponibles muestra el recuadro de agotado', (
@@ -305,17 +321,18 @@ void main() {
 
     expect(valorDe('plan_disp', '0'), findsOneWidget);
     expect(find.byKey(const ValueKey('plan_disp_agotado')), findsOneWidget);
-    expect(find.byKey(const ValueKey('plan_alerta')), findsNothing);
   });
 
-  testWidgets('con pocas comidas lo anuncia en accesibilidad', (tester) async {
+  testWidgets('con pocos comensales lo anuncia en accesibilidad', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
 
     await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 100);
     await montar(tester, consumidas: 91);
 
     expect(
-      find.bySemanticsLabel(RegExp('Quedan pocas comidas')),
+      find.bySemanticsLabel(RegExp('Quedan pocos comensales')),
       findsOneWidget,
     );
 

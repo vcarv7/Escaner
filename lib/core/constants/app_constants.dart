@@ -1,5 +1,5 @@
 class AppConstants {
-  static const String appVersion = '0.9.14';
+  static const String appVersion = '0.9.15';
 
   /// Nombre de la app. Debe coincidir con `android:label` del manifest y con
   /// el título del login. Hay un test que verifica que no se desincronicen.
@@ -33,6 +33,10 @@ class AppConstants {
   static const int maxCodeLength = 15;
   static const int pageSize = 50;
   static const Duration scanCooldown = Duration(milliseconds: 2800);
+
+  /// Duración de los avisos flotantes (toasts y banner del visor). Un único
+  /// valor para que todos los mensajes al operador se lean al mismo ritmo.
+  static const Duration avisoDuration = Duration(seconds: 8);
 
   /// Multiplicador de tamaño de texto de la app. Los operadores son personas
   /// mayores: se aplica ENCIMA del escalado del sistema (no lo reemplaza),

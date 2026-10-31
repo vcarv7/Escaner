@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../../data/services/app_update_service.dart';
+import '../common/siga_progress_bar.dart';
 
 /// Control de actualización de la app, dentro de la tarjeta ACERCA DE.
 ///
@@ -432,12 +433,10 @@ class _UpdateControlState extends State<UpdateControl> {
                 ? 'Descargando la actualización'
                 : 'Descargando la actualización, '
                       '${(value * 100).toStringAsFixed(0)}%',
-            child: SizedBox(
-              height: 10,
-              child: LinearProgressIndicator(
-                key: const ValueKey('settings_update_progress_bar'),
-                value: value,
-              ),
+            child: SigaProgressBar(
+              value: value,
+              color: colorScheme.primary,
+              barKey: const ValueKey('settings_update_progress_bar'),
             ),
           ),
           const SizedBox(height: 8),
