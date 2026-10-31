@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_theme.dart';
 import '../common/akar_icon.dart';
 
-/// Indicador de estado del escáner: verde y con latido cuando la cámara puede
-/// escanear, rojo y estático cuando está bloqueada.
+/// Indicador de estado del escáner: verde cuando la cámara puede escanear,
+/// rojo cuando está bloqueada.
+///
+/// Pensado para operadores mayores: el ícono va siempre al 100% de opacidad,
+/// con fondo oscuro y borde blanco para recortarse sobre cualquier escena. El
+/// latido es solo un halo exterior, nunca apaga el ícono.
 class LiveIndicator extends StatefulWidget {
   final bool active;
 
@@ -16,17 +19,13 @@ class LiveIndicator extends StatefulWidget {
 
 class _LiveIndicatorState extends State<LiveIndicator>
     with SingleTickerProviderStateMixin {
-  static const Color _rojo = Color(0xFFE53935);
+  static const Color _verde = Color(0xFF00E676);
+  static const Color _rojo = Color(0xFFEF5350);
 
   late final AnimationController _latido = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1500),
   );
-
-  late final Animation<double> _opacidad = Tween<double>(
-    begin: 0.55,
-    end: 1,
-  ).animate(CurvedAnimation(parent: _latido, curve: Curves.easeInOut));
 
   @override
   void initState() {
@@ -54,27 +53,39 @@ class _LiveIndicatorState extends State<LiveIndicator>
   @override
   Widget build(BuildContext context) {
     final activo = widget.active;
+    final color = activo ? _verde : _rojo;
 
     return Semantics(
       label: activo ? 'Escáner activo' : 'Escáner detenido',
-      child: Container(
-        width: 30,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.38),
-          shape: BoxShape.circle,
-        ),
-        child: FadeTransition(
-          opacity: activo
-              ? _opacidad
-              : const AlwaysStoppedAnimation<double>(1),
-          child: AkarIcon(
-            nombre: 'live',
-            tamano: 16,
-            color: activo ? AppTheme.success : _rojo,
-          ),
-        ),
+      child: AnimatedBuilder(
+        animation: _latido,
+        child: AkarIcon(nombre: 'live', tamano: 28, color: color),
+        builder: (context, child) {
+          final t = _latido.value;
+          return Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.55),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.9),
+                width: 1.5,
+              ),
+              boxShadow: activo
+                  ? [
+                      BoxShadow(
+                        color: _verde.withValues(alpha: 0.35 + 0.35 * t),
+                        blurRadius: 10 + 8 * t,
+                        spreadRadius: 1.5 + 1.5 * t,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: child,
+          );
+        },
       ),
     );
   }
