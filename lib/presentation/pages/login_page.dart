@@ -16,6 +16,11 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  /// Ancho del bloque de acceso (campos + botón). En un móvil de 360 dp deja
+  /// ~40 dp de margen por lado; sin este tope el formulario llegaba a 312 dp y
+  /// se veía pegado a los bordes. En pantallas más angostas se recorta solo.
+  static const double _formWidth = 280;
+
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -123,9 +128,23 @@ class _LoginPageState extends State<LoginPage> {
                   children: [
                     _buildHeader(colorScheme),
                     const SizedBox(height: 32),
-                    _buildForm(colorScheme),
-                    const SizedBox(height: 24),
-                    _buildLoginButton(colorScheme, authProvider),
+                    // `Center` relaja las constraints del `stretch` de arriba;
+                    // sin él el `SizedBox` se ignoraría y los campos volverían
+                    // a ocupar todo el ancho.
+                    Center(
+                      child: SizedBox(
+                        width: _formWidth,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildForm(colorScheme),
+                            const SizedBox(height: 24),
+                            _buildLoginButton(colorScheme, authProvider),
+                          ],
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 24),
                     _buildFooter(colorScheme),
                   ],
@@ -165,7 +184,7 @@ class _LoginPageState extends State<LoginPage> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Inicia sesión para continuar',
+          'Sistema de Gestión De Alimentación',
           style: Theme.of(
             context,
           ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
@@ -185,7 +204,7 @@ class _LoginPageState extends State<LoginPage> {
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(
             labelText: 'Usuario',
-            hintText: 'Ingresa tu usuario',
+            hintText: 'Tu usuario',
             prefixIcon: const Icon(Icons.person_outline_rounded),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             filled: true,
@@ -209,7 +228,7 @@ class _LoginPageState extends State<LoginPage> {
           textInputAction: TextInputAction.done,
           decoration: InputDecoration(
             labelText: 'Contraseña',
-            hintText: 'Ingresa tu contraseña',
+            hintText: 'Tu contraseña',
             prefixIcon: const Icon(Icons.lock_outline_rounded),
             suffixIcon: IconButton(
               icon: Icon(
