@@ -48,7 +48,7 @@ class PlanDialog extends StatefulWidget {
     if (!context.mounted) return;
     OverlayMessage.success(
       context,
-      'Plan de ${evento.displayName}: $nuevoTotal comidas',
+      'Plan de ${evento.displayName} $nuevoTotal comensales',
     );
   }
 
@@ -75,7 +75,9 @@ class _PlanDialogState extends State<PlanDialog> {
   void _guardar() {
     final cantidad = _cantidad;
     if (cantidad == 0) {
-      setState(() => _error = 'Escribe cuántas comidas agregar o quitar');
+      setState(
+        () => _error = 'Escribe cuántos comensales agregar o quitar',
+      );
       return;
     }
     final nuevoTotal = _limiteActual + cantidad;
