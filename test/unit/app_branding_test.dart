@@ -184,12 +184,15 @@ void main() {
       await tester.pump();
 
       expect(find.text('SIGA'), findsOneWidget);
-      expect(find.text('Desayuno'), findsOneWidget);
-      expect(find.text('111'), findsOneWidget);
+      expect(find.byIcon(Icons.restaurant), findsOneWidget);
+      expect(find.byIcon(Icons.door_front_door), findsOneWidget);
+      // La selección concreta vive en el panel, no en la barra.
+      expect(find.text('Desayuno'), findsNothing);
+      expect(find.text('111'), findsNothing);
       expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isFalse);
     });
 
-    testWidgets('el evento doble se ve completo en una pantalla angosta', (
+    testWidgets('los íconos de evento y puerta entran en una pantalla angosta', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(320, 600));
@@ -228,8 +231,9 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Doble desayuno'), findsOneWidget);
-      expect(find.text('111'), findsOneWidget);
+      expect(find.byIcon(Icons.restaurant), findsOneWidget);
+      expect(find.byIcon(Icons.door_front_door), findsOneWidget);
+      expect(find.text('Doble desayuno'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
