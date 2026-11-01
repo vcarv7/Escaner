@@ -87,7 +87,11 @@ class ScanProvider extends ChangeNotifier {
     // [timestamp] es un hook de test para simular otro día; en producción es ahora.
     final now = timestamp ?? DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
-    final todayEnd = todayStart.add(const Duration(days: 1));
+    // Ojo: no usar `todayStart.add(const Duration(days: 1))`. En el cambio de
+    // horario (DST) ese "día" dura 23 o 25 horas y el fin de día cae en el día
+    // calendario equivocado. El constructor normaliza al inicio real del día
+    // siguiente.
+    final todayEnd = DateTime(now.year, now.month, now.day + 1);
 
     // CASO A: Verificar duplicado por código + evento + MISMA FECHA (día)
     final existingIndex = _records.indexWhere(

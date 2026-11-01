@@ -141,7 +141,9 @@ void main() {
 
     test('el mismo evento al día siguiente vuelve a pasar (dedup es por día)', () {
       scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
-      final manana = hoy.add(const Duration(days: 1));
+      // Día calendario siguiente (mediodía), no +24 h: en el cambio de horario
+      // de verano +24 h puede caer en el mismo día.
+      final manana = DateTime(hoy.year, hoy.month, hoy.day + 1, 12);
       final outcome = scanProvider.processScan(
           'ABC001', Evento.desayuno, '1', personaProvider, timestamp: manana);
 
