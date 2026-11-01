@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/scan_gate.dart';
 import '../../../core/utils/validation_utils.dart';
+import '../../../domain/entities/scan_record.dart';
 import '../../providers/evento_provider.dart';
 import '../../providers/persona_provider.dart';
 import '../../providers/plan_provider.dart';
@@ -137,6 +138,7 @@ void _showScanFeedback(
         context,
         tipo: ScanFeedbackType.success,
         titulo: item.code,
+        record: item,
       );
       return;
     }
@@ -150,6 +152,7 @@ void _showScanFeedback(
       tipo: ScanFeedbackType.success,
       titulo: etiqueta,
       subtitulo: categoria,
+      record: item,
     );
   } else {
     // Solo los intentos DENEGADOS: el primer pase válido no suma, así el
@@ -168,11 +171,12 @@ void _showScanFeedback(
       tipo: ScanFeedbackType.error,
       titulo: etiqueta,
       subtitulo: nombre.isEmpty ? vecesTexto : '$nombre · $vecesTexto',
+      record: item,
     );
   }
 }
 
-/// Publica el resultado al banner del visor. Sin provider (tests u otro
+/// Publica el resultado al panel del visor. Sin provider (tests u otro
 /// contexto) cae al toast de siempre para no perder el aviso.
 void _avisar(
   ScanFeedbackProvider? feedback,
@@ -180,9 +184,15 @@ void _avisar(
   required ScanFeedbackType tipo,
   required String titulo,
   String? subtitulo,
+  ScanRecord? record,
 }) {
   if (feedback != null) {
-    feedback.mostrar(tipo: tipo, titulo: titulo, subtitulo: subtitulo);
+    feedback.mostrar(
+      tipo: tipo,
+      titulo: titulo,
+      subtitulo: subtitulo,
+      record: record,
+    );
     return;
   }
 

@@ -230,6 +230,11 @@ class ScannerViewport extends StatelessWidget {
   /// estado al centro y teclado a la derecha. Con el escáner bloqueado se
   /// ocultan los botones y el indicador queda rojo.
   Widget _buildActionRail() {
+    // Bloqueo con tarjeta (evento/puerta/catálogo): la tarjeta ya ocupa el
+    // centro y el live quedaría encima. Solo se muestra en el bloqueo por plan
+    // (icon-only) y cuando el escáner está activo.
+    if (!enabled && !blockedIconOnly) return const SizedBox.shrink();
+
     return ValueListenableBuilder<MobileScannerState>(
       valueListenable: controller,
       builder: (context, state, _) {
