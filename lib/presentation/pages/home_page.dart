@@ -50,7 +50,7 @@ class _HomePageState extends State<HomePage> {
   /// Alto de reposo del panel: handle + header del plan + una tarjeta. En
   /// pantallas muy bajas se limita al 55% para no comerse la cámara.
   static double _panelReposo(double altoDisponible) =>
-      math.min(320, altoDisponible * 0.55);
+      math.min(350, altoDisponible * 0.55);
 
   /// Mínimo que se muestra el loader de arranque: con el caché local la carga
   /// dura menos de un frame y el spinner parpadearía sin llegar a verse.
