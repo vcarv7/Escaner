@@ -43,7 +43,9 @@ class EventoScan {
 
   Map<String, dynamic> toJson() => {
     'evento': evento.name,
-    'timestamp': timestamp.toIso8601String(),
+    // UTC: en el cambio de horario la hora local se repite y el ISO sin zona
+    // es ambiguo (dos instantes distintos con el mismo texto).
+    'timestamp': timestamp.toUtc().toIso8601String(),
     'puerta': puerta,
     'status': status.name,
     'origen': origen.name,
@@ -51,7 +53,7 @@ class EventoScan {
 
   factory EventoScan.fromJson(Map<String, dynamic> json) => EventoScan(
     evento: Evento.values.firstWhere((e) => e.name == json['evento']),
-    timestamp: DateTime.parse(json['timestamp'] as String),
+    timestamp: DateTime.parse(json['timestamp'] as String).toLocal(),
     puerta: json['puerta'] as String?,
     // Registros guardados antes de tener `status` por evento: se tratan como
     // reserved. Los denied viejos siguen representados por `ScanRecord.status`.
@@ -273,7 +275,7 @@ class ScanRecord {
     'id': id,
     'code': code,
     'type': type == ScanType.solapine ? 'solapine' : 'tarjeta',
-    'scannedAt': scannedAt.toIso8601String(),
+    'scannedAt': scannedAt.toUtc().toIso8601String(),
     'personaId': personaId,
     'personaSolapine': personaSolapine,
     'personaNombre': personaNombre,
@@ -287,7 +289,7 @@ class ScanRecord {
     id: json['id'] as String,
     code: json['code'] as String,
     type: (json['type'] as String) == 'solapine' ? ScanType.solapine : ScanType.tarjeta,
-    scannedAt: DateTime.parse(json['scannedAt'] as String),
+    scannedAt: DateTime.parse(json['scannedAt'] as String).toLocal(),
     personaId: json['personaId'] as String?,
     personaSolapine: json['personaSolapine'] as String?,
     personaNombre: json['personaNombre'] as String?,
