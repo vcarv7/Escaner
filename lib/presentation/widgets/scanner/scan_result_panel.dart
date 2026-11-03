@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/evento.dart';
+import '../../../domain/entities/scan_record.dart';
 import '../../providers/scan_feedback_provider.dart';
 import '../plan/plan_strip.dart';
+import '../scan_item/scan_item_constants.dart';
 
 /// Panel del escáner: último resultado (badge de decisión + identidad) y las
 /// métricas del turno.
@@ -45,6 +48,14 @@ class ScanResultPanel extends StatelessWidget {
         const SizedBox(height: 8),
         if (evento != null)
           PlanStrip(evento: evento, consumidas: consumidas, puerta: puerta),
+        if (ultimo?.record != null) ...[
+          const SizedBox(height: 4),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Divider(height: 20),
+          ),
+          _PersonProfile(record: ultimo!.record!),
+        ],
         const SizedBox(height: 8),
       ],
     );
@@ -233,6 +244,180 @@ class _EmptyHint extends StatelessWidget {
       style: TextStyle(
         fontSize: 15,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+/// Perfil de la persona escaneada: se revela al expandir el panel. Por ahora
+/// usa los datos del registro (sin foto); la foto llega en la fase 3.
+class _PersonProfile extends StatelessWidget {
+  final ScanRecord record;
+
+  const _PersonProfile({required this.record});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final nombre = (record.personaNombre ?? '').trim();
+    final iniciales = ScanItemConstants.inicialesDe(nombre);
+    final area = (record.personaArea ?? '').trim();
+    final ahora = DateTime.now();
+    final intentos = record.eventos
+        .where((e) => _mismoDia(e.timestamp, ahora))
+        .toList()
+      // Más reciente primero: lo último que pasó es lo que interesa.
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppTheme.primarySoft,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colorScheme.primary.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: iniciales.isEmpty
+                    ? Icon(
+                        Icons.person_outline_rounded,
+                        size: 30,
+                        color: colorScheme.primary,
+                      )
+                    : Text(
+                        iniciales,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.primary,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      record.sinPersona ? 'Ingreso manual' : 'Área',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.4,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      record.sinPersona
+                          ? 'Sin datos en el catálogo'
+                          : (area.isEmpty ? '—' : area),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'ACTIVIDAD DE HOY',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (intentos.isEmpty)
+            Text(
+              'Sin intentos registrados hoy',
+              style: TextStyle(
+                fontSize: 14,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            )
+          else
+            ...intentos.map((e) => _AttemptRow(intento: e)),
+        ],
+      ),
+    );
+  }
+
+  static bool _mismoDia(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+class _AttemptRow extends StatelessWidget {
+  final EventoScan intento;
+
+  const _AttemptRow({required this.intento});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final denegado = intento.status == ScanStatus.denied;
+    final color = denegado ? const Color(0xFFC62828) : AppTheme.success;
+    final hora =
+        '${intento.timestamp.hour.toString().padLeft(2, '0')}:'
+        '${intento.timestamp.minute.toString().padLeft(2, '0')}';
+    final puerta = intento.puerta == null ? '' : ' · ${intento.puerta}';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 44,
+            child: Text(
+              hora,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              '${intento.evento.displayName}$puerta',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            denegado ? 'Denegado' : 'Reservado',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }

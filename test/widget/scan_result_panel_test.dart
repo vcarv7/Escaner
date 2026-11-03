@@ -12,8 +12,9 @@ void main() {
     String? solapin = 'T123',
     String? code = 'T123',
     int categoria = 0,
+    String area = 'Dirección de Prueba',
   }) {
-    final ahora = DateTime(2026, 11, 1, 12, 30);
+    final ahora = DateTime.now();
     return ScanRecord(
       id: 'r1',
       code: code ?? 'T123',
@@ -22,6 +23,7 @@ void main() {
       personaId: nombre == null ? null : 'p1',
       personaSolapine: solapin,
       personaNombre: nombre,
+      personaArea: area,
       categoriaResidente: categoria,
       eventos: [
         EventoScan(evento: Evento.desayuno, timestamp: ahora, puerta: '111'),
@@ -122,5 +124,25 @@ void main() {
     expect(find.text('REGISTRADO'), findsOneWidget);
     expect(find.text('TRCBB'), findsOneWidget);
     expect(find.text('Solapín: TRCBB'), findsOneWidget);
+  });
+
+  testWidgets('el perfil muestra el área y la actividad de hoy', (
+    tester,
+  ) async {
+    await montar(
+      tester,
+      ScanFeedbackEvent(
+        id: 5,
+        tipo: ScanFeedbackType.success,
+        titulo: 'Ana Pérez',
+        record: record(),
+      ),
+    );
+
+    expect(find.text('Área'), findsOneWidget);
+    expect(find.text('Dirección de Prueba'), findsOneWidget);
+    expect(find.text('ACTIVIDAD DE HOY'), findsOneWidget);
+    expect(find.text('Desayuno · 111'), findsOneWidget);
+    expect(find.text('Reservado'), findsWidgets);
   });
 }
