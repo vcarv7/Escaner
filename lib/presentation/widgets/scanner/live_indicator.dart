@@ -63,6 +63,7 @@ class _LiveIndicatorState extends State<LiveIndicator>
         builder: (context, child) {
           final t = _latido.value;
           return Container(
+            key: const ValueKey('live_indicator'),
             width: 56,
             height: 56,
             alignment: Alignment.center,

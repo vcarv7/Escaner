@@ -145,14 +145,21 @@ reintentar algo que no puede corregir.
 - Descarga página a página, **6 en paralelo** tras la primera.
 - Muestra **progreso inline** (página actual, total, recibidos, descartados,
   elapsed) con botón de cancelar.
-- Cancelar **mantiene la lista anterior**: nunca se pierde un catálogo bueno por
-  un sync interrumpido.
+- En la **misma sincronización** descarga las fotos mini de cada persona y las
+  guarda en el teléfono (`<soporte>/fotos/<id>.img` + manifiesto). El avatar las
+  lee del disco al escanear: no hay descarga ni espera de red en el uso diario.
+- En re-syncs solo baja las fotos nuevas o cambiadas (el manifiesto compara el
+  path/hash); las 6 192 fotos actuales ocupan ~24 MB y la primera descarga tarda
+  ~1 minuto.
+- Cancelar durante la descarga de personas **mantiene la lista anterior**;
+  cancelar durante las fotos conserva las personas y las fotos ya guardadas.
 - Guarda el resultado en caché local junto con los metadatos de última
   sincronización, para que la app abra con datos sin red.
 - Cada persona guarda también su área (`nombreEstructura` del listado), que usa
   la exportación de la lista de accesos.
-- **Cerrar sesión no borra el catálogo** (memoria ni disco): el escaneo offline
-  sigue disponible aunque el operador cierre sesión sin querer.
+- **Cerrar sesión no borra el catálogo ni las fotos** (memoria ni disco): el
+  escaneo offline sigue disponible aunque el operador cierre sesión sin querer.
+  El login solo se exige para sincronizar.
 - Descarta personas que llegan sin código válido (queda el conteo, que se muestra
   como informativo).
 

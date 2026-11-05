@@ -124,14 +124,21 @@ class SyncCard extends StatelessWidget {
     if (!context.mounted) return;
 
     if (success) {
+      final fotos = personaProvider.syncFotosTotal;
+      final pendientes = personaProvider.syncFotosFallidas;
+      final detalleFotos = fotos == 0
+          ? ''
+          : ' y ${personaProvider.syncFotosGuardadas} fotos guardadas'
+                '${pendientes > 0 ? ' ($pendientes pendientes para la próxima)' : ''}';
       OverlayMessage.success(
         context,
-        'Sincronización completada (${personaProvider.totalCount} personas)',
+        'Sincronización completa: ${personaProvider.totalCount} personas'
+        '$detalleFotos',
       );
     } else if (personaProvider.syncWasCancelled) {
       OverlayMessage.info(
         context,
-        'Sincronización cancelada. Se mantiene la lista anterior.',
+        'Sincronización cancelada. Se conserva lo que ya estaba guardado.',
       );
     } else {
       OverlayMessage.error(

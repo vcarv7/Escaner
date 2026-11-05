@@ -6,6 +6,8 @@ import 'common/siga_progress_bar.dart';
 /// Progreso de sincronización inline: reemplaza al botón Sincronizar
 /// ocupando su mismo ancho (`double.infinity` en la card).
 ///
+/// Es UNA sola sincronización: la barra avanza primero con las personas y
+/// luego con sus fotos, sin un segundo botón ni una segunda operación.
 /// Sin modales: el operador puede seguir navegando mientras descarga.
 /// El estado vive en [PersonaProvider], así que al volver a Ajustes el
 /// progreso sigue vivo.
@@ -21,22 +23,31 @@ class SyncProgressInline extends StatelessWidget {
           fontSize: 13,
           color: colorScheme.onSurface.withValues(alpha: 0.6),
         );
-        final conectando = provider.syncTotalPaginas == 0;
+        final enFotos = provider.syncFaseFotos;
+        final conectando =
+            provider.syncTotalPaginas == 0 && !provider.syncFaseFotos;
+
+        final detalle = provider.isCancelling
+            ? 'Cancelando...'
+            : conectando
+            ? 'Conectando con el servidor...'
+            : enFotos
+            ? 'Sincronizando · fotos '
+                  '${provider.syncFotosProcesadas} de '
+                  '${provider.syncFotosTotal}'
+            : 'Sincronizando · página '
+                  '${provider.syncPaginaActual} de '
+                  '${provider.syncTotalPaginas} · '
+                  '${provider.syncRecibidos} personas';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Semantics(
               label: 'Progreso de sincronización',
-              value: provider.isCancelling
-                  ? 'Cancelando'
-                  : conectando
-                      ? 'Conectando con el servidor'
-                      : 'Página ${provider.syncPaginaActual} de '
-                          '${provider.syncTotalPaginas}, '
-                          '${provider.syncRecibidos} personas',
+              value: provider.isCancelling ? 'Cancelando' : detalle,
               child: SigaProgressBar(
-                value: provider.syncProgress,
+                value: provider.syncProgressGlobal,
                 color: colorScheme.primary,
                 barKey: const ValueKey('sync_progress_bar'),
               ),
@@ -48,24 +59,24 @@ class SyncProgressInline extends StatelessWidget {
               Semantics(
                 liveRegion: true,
                 label: 'Conectando con el servidor',
-                child: Text(
-                  'Conectando con el servidor...',
-                  style: textStyle,
-                ),
-              ) else
+                child: Text('Conectando con el servidor...', style: textStyle),
+              )
+            else
               Semantics(
                 liveRegion: true,
-                label:
-                    'Descargando página ${provider.syncPaginaActual} de '
-                    '${provider.syncTotalPaginas}, '
-                    '${provider.syncRecibidos} personas',
+                label: enFotos
+                    ? 'Sincronizando, guardando fotos '
+                          '${provider.syncFotosProcesadas} de '
+                          '${provider.syncFotosTotal}'
+                    : 'Sincronizando, página '
+                          '${provider.syncPaginaActual} de '
+                          '${provider.syncTotalPaginas}, '
+                          '${provider.syncRecibidos} personas',
                 child: Row(
                   children: [
                     Flexible(
                       child: Text(
-                        'Descargando página ${provider.syncPaginaActual} '
-                        'de ${provider.syncTotalPaginas} · '
-                        '${provider.syncRecibidos} personas',
+                        detalle,
                         style: textStyle,
                         overflow: TextOverflow.ellipsis,
                       ),

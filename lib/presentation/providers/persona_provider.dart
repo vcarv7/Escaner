@@ -6,22 +6,19 @@ import '../../domain/repositories/persona_repository.dart';
 import '../../data/repositories/persona_repository_impl.dart';
 import '../../data/datasources/persona_api_datasource.dart';
 import '../../data/services/persona_cache_service.dart';
+import '../../data/services/foto_persona_service.dart';
 import '../../data/services/api_client.dart';
 import '../../core/errors/app_exception.dart';
 
 /// Estado del catálogo local de personas. La UI lo necesita para distinguir
 /// "todavía no sé" de "no hay" de "falló", que son tres situaciones con
 /// mensajes y acciones distintas.
-enum PersonaListStatus {
-  cargando,
-  lista,
-  vacia,
-  error,
-}
+enum PersonaListStatus { cargando, lista, vacia, error }
 
 class PersonaProvider extends ChangeNotifier {
   final PersonaRepository _repository;
   final PersonaCacheService _cacheService;
+  final FotoPersonaService _fotoService;
 
   List<Persona> _personas = [];
   Map<String, Persona> _byCodigoSolapin = {};
@@ -41,6 +38,13 @@ class PersonaProvider extends ChangeNotifier {
   int _syncPaginaActual = 0;
   int _syncTotalPaginas = 0;
   int _syncRecibidos = 0;
+
+  // Fase de fotos de la MISMA sincronización: no hay un segundo botón ni una
+  // segunda operación, solo cambia el detalle que muestra la barra única.
+  bool _syncFaseFotos = false;
+  int _syncFotosTotal = 0;
+  int _syncFotosProcesadas = 0;
+  int _syncFotosFallidas = 0;
 
   /// Registros del último sync descartados por venir sin código válido.
   /// Solo informativo para la UI; en carga desde disco se desconoce (0).
@@ -66,18 +70,47 @@ class PersonaProvider extends ChangeNotifier {
   int get syncRecibidos => _syncRecibidos;
   int get syncDescartados => _syncDescartados;
   Duration get syncElapsed => _syncElapsed;
+  bool get syncFaseFotos => _syncFaseFotos;
+  int get syncFotosTotal => _syncFotosTotal;
+  int get syncFotosProcesadas => _syncFotosProcesadas;
+  int get syncFotosFallidas => _syncFotosFallidas;
+
+  /// Fotos disponibles sin conexión tras el sync (total menos fallidas).
+  int get syncFotosGuardadas => _syncFotosTotal > _syncFotosFallidas
+      ? _syncFotosTotal - _syncFotosFallidas
+      : 0;
+
+  /// Progreso único de la sincronización: la primera mitad son las personas y
+  /// la segunda sus fotos. Nunca retrocede, para que no parezca un segundo
+  /// proceso.
+  double? get syncProgressGlobal {
+    if (_syncFaseFotos) {
+      final avance = _syncFotosTotal <= 0
+          ? 1.0
+          : _syncFotosProcesadas / _syncFotosTotal;
+      return (0.5 + 0.5 * avance).clamp(0.0, 1.0);
+    }
+    final paginas = _syncProgress;
+    return paginas == null ? null : (paginas * 0.5).clamp(0.0, 1.0);
+  }
 
   /// Escanear contra una lista vacía marca a todo el mundo como inactivo
   /// (ver `ScanProvider.processScan`), así que la UI debe bloquearlo en vez
   /// de dejar que el operador registre decisiones de acceso equivocadas.
   bool get puedeEscanear => _personas.isNotEmpty;
 
-  PersonaProvider({PersonaRepository? repository, PersonaCacheService? cacheService})
-      : _repository = repository ?? PersonaRepositoryImpl(
-          PersonaApiDatasource(ApiClient()),
-          PersonaCacheService(),
-        ),
-        _cacheService = cacheService ?? PersonaCacheService();
+  PersonaProvider({
+    PersonaRepository? repository,
+    PersonaCacheService? cacheService,
+    FotoPersonaService? fotoService,
+  }) : _repository =
+           repository ??
+           PersonaRepositoryImpl(
+             PersonaApiDatasource(ApiClient()),
+             PersonaCacheService(),
+           ),
+       _cacheService = cacheService ?? PersonaCacheService(),
+       _fotoService = fotoService ?? FotoPersonaService();
 
   Future<void> init() async {
     if (_personas.isNotEmpty) return;
@@ -101,7 +134,9 @@ class PersonaProvider extends ChangeNotifier {
         final meta = await _cacheService.loadMeta();
         _lastSync = meta?.lastSync;
       }
-      _status = _personas.isNotEmpty ? PersonaListStatus.lista : PersonaListStatus.vacia;
+      _status = _personas.isNotEmpty
+          ? PersonaListStatus.lista
+          : PersonaListStatus.vacia;
     } on AppException catch (e) {
       _error = _mapError(e);
       _status = PersonaListStatus.error;
@@ -126,6 +161,10 @@ class PersonaProvider extends ChangeNotifier {
     _syncTotalPaginas = 0;
     _syncRecibidos = 0;
     _syncDescartados = 0;
+    _syncFaseFotos = false;
+    _syncFotosTotal = 0;
+    _syncFotosProcesadas = 0;
+    _syncFotosFallidas = 0;
     _syncElapsed = Duration.zero;
     _syncStartedAt = DateTime.now();
     _syncCancelToken = CancelToken();
@@ -144,19 +183,20 @@ class PersonaProvider extends ChangeNotifier {
     try {
       final result = await _repository.syncPersonas(
         cancelToken: _syncCancelToken,
-        onProgress: ({
-          required int paginaActual,
-          required int totalPaginas,
-          required int recibidos,
-        }) {
-          _syncPaginaActual = paginaActual;
-          _syncTotalPaginas = totalPaginas;
-          _syncRecibidos = recibidos;
-          _syncProgress = totalPaginas > 0
-              ? (paginaActual / totalPaginas).clamp(0.0, 1.0)
-              : null;
-          notifyListeners();
-        },
+        onProgress:
+            ({
+              required int paginaActual,
+              required int totalPaginas,
+              required int recibidos,
+            }) {
+              _syncPaginaActual = paginaActual;
+              _syncTotalPaginas = totalPaginas;
+              _syncRecibidos = recibidos;
+              _syncProgress = totalPaginas > 0
+                  ? (paginaActual / totalPaginas).clamp(0.0, 1.0)
+                  : null;
+              notifyListeners();
+            },
       );
       _personas = result.personas;
       _buildIndexes(_personas);
@@ -168,6 +208,50 @@ class PersonaProvider extends ChangeNotifier {
       _status = _personas.isNotEmpty
           ? PersonaListStatus.lista
           : PersonaListStatus.vacia;
+
+      // La foto forma parte de la MISMA sincronización: no hay un segundo
+      // botón ni una segunda operación. La barra única avanza primero con las
+      // páginas y luego con las fotos; lo descargado queda en disco para usar
+      // la app sin conexión durante días o semanas.
+      final fotos = <String, String>{
+        for (final persona in result.personas)
+          if (persona.idPersona.trim().isNotEmpty &&
+              (persona.fotoUrl ?? '').trim().isNotEmpty)
+            persona.idPersona: persona.fotoUrl!,
+      };
+      if (fotos.isNotEmpty) {
+        if (_isCancelling) {
+          _syncWasCancelled = true;
+          return false;
+        }
+        _syncFaseFotos = true;
+        _syncFotosTotal = fotos.length;
+        _syncFotosProcesadas = 0;
+        _syncFotosFallidas = 0;
+        notifyListeners();
+        try {
+          final prefetch = await _fotoService.prefetch(
+            fotos,
+            onProgress: (procesadas, total, fallidas) {
+              _syncFotosProcesadas = procesadas;
+              _syncFotosFallidas = fallidas;
+              notifyListeners();
+            },
+            isCancelled: () => _isCancelling,
+          );
+          _syncFotosProcesadas = prefetch.total;
+          _syncFotosFallidas = prefetch.fallidas;
+          if (prefetch.cancelado) {
+            _syncWasCancelled = true;
+            return false;
+          }
+        } catch (_) {
+          // Un fallo guardando fotos no invalida las personas ya descargadas:
+          // esas personas quedan con iniciales y se reintentan en el próximo
+          // sync.
+          _syncFotosFallidas = _syncFotosTotal;
+        }
+      }
       return true;
     } on AppException catch (e) {
       if (e.type == AppErrorType.requestCancelled) {
@@ -269,6 +353,10 @@ class PersonaProvider extends ChangeNotifier {
     _syncTotalPaginas = 0;
     _syncRecibidos = 0;
     _syncDescartados = 0;
+    _syncFaseFotos = false;
+    _syncFotosTotal = 0;
+    _syncFotosProcesadas = 0;
+    _syncFotosFallidas = 0;
     _syncElapsed = Duration.zero;
     notifyListeners();
     await _repository.clearSession();
@@ -288,7 +376,8 @@ class PersonaProvider extends ChangeNotifier {
     if (msg.toLowerCase().contains('timeout')) {
       return 'Tiempo de espera agotado. Verifica tu conexión.';
     }
-    if (msg.toLowerCase().contains('connection') || msg.toLowerCase().contains('socket')) {
+    if (msg.toLowerCase().contains('connection') ||
+        msg.toLowerCase().contains('socket')) {
       return 'Sin conexión. Verifica tu red.';
     }
     if (msg.contains('401') || msg.toLowerCase().contains('unauthorized')) {

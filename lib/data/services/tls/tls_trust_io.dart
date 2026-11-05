@@ -89,3 +89,29 @@ HttpClientAdapter? createPlatformAdapter(String baseUrl) {
       },
   );
 }
+
+/// Cliente HTTP con la CA corporativa para descargas que no pasan por Dio
+/// (por ejemplo, las fotos). Solo aplica el override de IP cuando el host es
+/// el del backend; para otros hosts usa la resolución normal.
+HttpClient createTrustedHttpClient({bool useAddressOverride = false}) {
+  final context = _context;
+  final address = _addressOverride;
+  final client = HttpClient(context: context);
+  if (useAddressOverride && context != null && address != null) {
+    client.connectionFactory = (url, proxyHost, proxyPort) {
+      return Future.value(
+        ConnectionTask.fromSocket<Socket>(
+          Socket.connect(address, url.port).then(
+            (socket) => SecureSocket.secure(
+              socket,
+              host: url.host,
+              context: context,
+            ),
+          ),
+          () {},
+        ),
+      );
+    };
+  }
+  return client;
+}

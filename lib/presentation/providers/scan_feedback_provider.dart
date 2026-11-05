@@ -1,71 +1,60 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 
-import '../../core/constants/app_constants.dart';
+import '../../domain/entities/scan_record.dart';
 
-/// Tipo de resultado de un escaneo, para el banner sobre la cámara.
+/// Tipo de resultado de un escaneo, para el badge del panel.
 enum ScanFeedbackType { success, warning, error }
 
 @immutable
 class ScanFeedbackEvent {
-  /// Identificador de la emisión: el banner lo usa como key para animar cada
+  /// Identificador de la emisión: el panel lo usa como key para animar cada
   /// resultado nuevo aunque el texto se repita.
   final int id;
   final ScanFeedbackType tipo;
   final String titulo;
   final String? subtitulo;
 
+  /// Registro del escaneo cuando existe (reservado o denegado). En un solapín
+  /// inactivo no hay registro: solo el código.
+  final ScanRecord? record;
+
   const ScanFeedbackEvent({
     required this.id,
     required this.tipo,
     required this.titulo,
     this.subtitulo,
+    this.record,
   });
 }
 
-/// Estado efímero del último escaneo. El banner escucha acá; se oculta con la
-/// misma duración que el resto de los avisos de la app (`avisoDuration`).
+/// Último resultado del escaneo. Es persistente: el panel lo muestra hasta que
+/// llegue otro escaneo (no hay timeout ni banner que desaparezca).
 class ScanFeedbackProvider extends ChangeNotifier {
-  ScanFeedbackEvent? _actual;
-  ScanFeedbackEvent? get actual => _actual;
+  ScanFeedbackEvent? _ultimo;
+  ScanFeedbackEvent? get ultimo => _ultimo;
 
-  Timer? _timer;
   int _secuencia = 0;
 
   void mostrar({
     required ScanFeedbackType tipo,
     required String titulo,
     String? subtitulo,
-    Duration? duracion,
+    ScanRecord? record,
   }) {
-    _timer?.cancel();
     _secuencia++;
-    _actual = ScanFeedbackEvent(
+    _ultimo = ScanFeedbackEvent(
       id: _secuencia,
       tipo: tipo,
       titulo: titulo,
       subtitulo: subtitulo,
+      record: record,
     );
     notifyListeners();
-
-    _timer = Timer(duracion ?? AppConstants.avisoDuration, _ocultar);
   }
 
-  void _ocultar() {
-    _actual = null;
+  void limpiar() {
+    if (_ultimo == null) return;
+    _ultimo = null;
     notifyListeners();
-  }
-
-  /// Cierre manual desde la X del banner: corta el timer y lo retira.
-  void cerrar() {
-    _timer?.cancel();
-    _ocultar();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
   }
 }

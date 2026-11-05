@@ -14,9 +14,8 @@ import '../providers/puerta_provider.dart';
 import '../providers/plan_provider.dart';
 import '../widgets/scanner/scanner_widget.dart';
 import '../widgets/scanner/scanner_overlay.dart';
-import '../widgets/scanner/scan_feedback_banner.dart';
+import '../widgets/scanner/scan_result_panel.dart';
 import '../widgets/scanner/scan_flow.dart';
-import '../widgets/solapines_list.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_nav_bar.dart';
 import '../widgets/dialogs/add_manual_dialog.dart';
@@ -50,7 +49,7 @@ class _HomePageState extends State<HomePage> {
   /// Alto de reposo del panel: handle + header del plan + una tarjeta. En
   /// pantallas muy bajas se limita al 55% para no comerse la cámara.
   static double _panelReposo(double altoDisponible) =>
-      math.min(320, altoDisponible * 0.55);
+      math.min(310, altoDisponible * 0.55);
 
   /// Mínimo que se muestra el loader de arranque: con el caché local la carga
   /// dura menos de un frame y el spinner parpadearía sin llegar a verse.
@@ -419,9 +418,7 @@ class _HomePageState extends State<HomePage> {
             ),
             Positioned.fill(
               bottom: panelAlto,
-              child: ScannerOverlay(
-                visible: activo && mensajeBloqueo == null,
-              ),
+              child: ScannerOverlay(visible: activo && mensajeBloqueo == null),
             ),
             DraggableScrollableSheet(
               initialChildSize: panelFraccion,
@@ -438,12 +435,6 @@ class _HomePageState extends State<HomePage> {
                 puertaActual,
                 scrollController,
               ),
-            ),
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 8,
-              left: 12,
-              right: 12,
-              child: const ScanFeedbackBanner(),
             ),
           ],
         );
@@ -472,6 +463,16 @@ class _HomePageState extends State<HomePage> {
     ScrollController scrollController,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
+    final evento = eventoProvider.eventoActual;
+    final ultimo = context.watch<ScanFeedbackProvider>().ultimo;
+    final consumidas = evento == null
+        ? 0
+        : provider.pasesValidosLocales(evento, DateTime.now());
+    // La foto se resuelve por id; en registros viejos o importados el id puede
+    // faltar y el código sigue estando, así que se busca en el catálogo.
+    final persona = ultimo?.record == null
+        ? null
+        : context.read<PersonaProvider>().findPersona(ultimo!.record!.code);
 
     return Container(
       decoration: BoxDecoration(
@@ -500,11 +501,15 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           Expanded(
-            child: SolapinesList(
-              provider: provider,
-              eventoActual: eventoProvider.eventoActual,
-              puertaActual: puertaActual,
-              scrollController: scrollController,
+            child: SingleChildScrollView(
+              controller: scrollController,
+              child: ScanResultPanel(
+                evento: evento,
+                puerta: puertaActual,
+                consumidas: consumidas,
+                ultimo: ultimo,
+                personaId: persona?.idPersona,
+              ),
             ),
           ),
         ],

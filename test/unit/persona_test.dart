@@ -122,6 +122,20 @@ void main() {
         expect(restored.nombreCompleto, equals(original.nombreCompleto));
         expect(restored.area, equals(original.area));
       });
+
+      test('roundtrip conserva fotoUrl de la caché', () {
+        const original = Persona(
+          idPersona: '42',
+          codigoSolapin: 'SOL42',
+          solapin: '42',
+          nombreCompleto: 'Maria Garcia',
+          fotoUrl: '/f/abc/mini/x.jpg?exp=1&sig=2',
+        );
+
+        final restored = Persona.fromMap(original.toMap());
+
+        expect(restored.fotoUrl, equals(original.fotoUrl));
+      });
     });
   });
 }
