@@ -1,4 +1,4 @@
-﻿import 'package:dio/dio.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 import '../../domain/entities/persona.dart';
@@ -60,9 +60,17 @@ class PersonaApiDatasource {
       recibidos: primera.personas.length,
     );
 
-    for (var inicio = 2; inicio <= totalPages; inicio += ApiConstants.personasSyncConcurrency) {
+    for (
+      var inicio = 2;
+      inicio <= totalPages;
+      inicio += ApiConstants.personasSyncConcurrency
+    ) {
       final lote = <Future<void>>[];
-      for (var p = inicio; p < inicio + ApiConstants.personasSyncConcurrency && p <= totalPages; p++) {
+      for (
+        var p = inicio;
+        p < inicio + ApiConstants.personasSyncConcurrency && p <= totalPages;
+        p++
+      ) {
         lote.add(() async {
           final pagina = await _cargarPagina(p, onlyActive, cancelToken);
           porPagina[p] = pagina.personas;
@@ -114,13 +122,18 @@ class PersonaApiDatasource {
     // pedir páginas inexistentes devolvería 404 y tumbaría la sincronización.
     if (recibidosPrimeraPagina >= totalCount) return 1;
 
-    final effective = recibidosPrimeraPagina < pageSizeSolicitado ? recibidosPrimeraPagina : pageSizeSolicitado;
+    final effective = recibidosPrimeraPagina < pageSizeSolicitado
+        ? recibidosPrimeraPagina
+        : pageSizeSolicitado;
     return (totalCount / effective).ceil();
   }
 
   /// Aplana las páginas en orden ascendente. El orden importa porque las
   /// peticiones van en paralelo y llegan desordenadas.
-  static List<Persona> aplanarPaginas(Map<int, List<Persona>> porPagina, int totalPages) {
+  static List<Persona> aplanarPaginas(
+    Map<int, List<Persona>> porPagina,
+    int totalPages,
+  ) {
     final todas = <Persona>[];
     for (var p = 1; p <= totalPages; p++) {
       todas.addAll(porPagina[p] ?? const <Persona>[]);
@@ -238,6 +251,8 @@ class PersonaApiDatasource {
     // (nombre de su estructura organizativa); vacía si no tiene estructura.
     final area = json['nombreEstructura']?.toString() ?? '';
     final categoriaResidente = json['categoriaResidente'] as int? ?? 1;
+    // La API entrega camelCase: `fotoUrl` (mini de Fototeca).
+    final fotoUrl = json['fotoUrl']?.toString();
 
     return Persona(
       idPersona: id,
@@ -246,6 +261,7 @@ class PersonaApiDatasource {
       nombreCompleto: nombreCompleto,
       area: area,
       categoriaResidente: categoriaResidente,
+      fotoUrl: (fotoUrl == null || fotoUrl.isEmpty) ? null : fotoUrl,
     );
   }
 }

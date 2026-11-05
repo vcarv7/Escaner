@@ -418,9 +418,7 @@ class _HomePageState extends State<HomePage> {
             ),
             Positioned.fill(
               bottom: panelAlto,
-              child: ScannerOverlay(
-                visible: activo && mensajeBloqueo == null,
-              ),
+              child: ScannerOverlay(visible: activo && mensajeBloqueo == null),
             ),
             DraggableScrollableSheet(
               initialChildSize: panelFraccion,
@@ -470,6 +468,11 @@ class _HomePageState extends State<HomePage> {
     final consumidas = evento == null
         ? 0
         : provider.pasesValidosLocales(evento, DateTime.now());
+    // La foto se resuelve por id; en registros viejos o importados el id puede
+    // faltar y el código sigue estando, así que se busca en el catálogo.
+    final persona = ultimo?.record == null
+        ? null
+        : context.read<PersonaProvider>().findPersona(ultimo!.record!.code);
 
     return Container(
       decoration: BoxDecoration(
@@ -505,6 +508,7 @@ class _HomePageState extends State<HomePage> {
                 puerta: puertaActual,
                 consumidas: consumidas,
                 ultimo: ultimo,
+                personaId: persona?.idPersona,
               ),
             ),
           ),

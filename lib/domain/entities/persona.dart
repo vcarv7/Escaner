@@ -10,6 +10,10 @@ class Persona {
 
   final int categoriaResidente;
 
+  /// URL de la foto mini de Fototeca (relativa al backend o absoluta). La
+  /// resuelve el servicio de fotos; sin red o sin foto se usa el placeholder.
+  final String? fotoUrl;
+
   const Persona({
     required this.idPersona,
     required this.codigoSolapin,
@@ -17,6 +21,7 @@ class Persona {
     required this.nombreCompleto,
     this.area = '',
     this.categoriaResidente = 1,
+    this.fotoUrl,
   });
 
   factory Persona.fromMap(Map<String, dynamic> map) {
@@ -27,6 +32,7 @@ class Persona {
       nombreCompleto: map['nombreCompleto'] as String? ?? '',
       area: map['area'] as String? ?? '',
       categoriaResidente: map['categoriaResidente'] as int? ?? 1,
+      fotoUrl: map['fotoUrl'] as String?,
     );
   }
 
@@ -38,6 +44,7 @@ class Persona {
       'nombreCompleto': nombreCompleto,
       'area': area,
       'categoriaResidente': categoriaResidente,
+      'fotoUrl': fotoUrl,
     };
   }
 }

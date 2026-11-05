@@ -63,10 +63,7 @@ class _ProgressRepo implements PersonaRepository {
   }
 }
 
-Future<void> _pumpInline(
-  WidgetTester tester,
-  PersonaProvider provider,
-) async {
+Future<void> _pumpInline(WidgetTester tester, PersonaProvider provider) async {
   await tester.pumpWidget(
     MaterialApp(
       home: ChangeNotifierProvider<PersonaProvider>.value(
@@ -79,8 +76,9 @@ Future<void> _pumpInline(
 }
 
 void main() {
-  testWidgets('conectando: barra + aviso y Cancelar aborta sin error',
-      (tester) async {
+  testWidgets('conectando: barra + aviso y Cancelar aborta sin error', (
+    tester,
+  ) async {
     final provider = PersonaProvider(
       repository: _HangingRepo(),
       cacheService: PersonaCacheService(),
@@ -106,8 +104,9 @@ void main() {
     expect(provider.isSyncing, isFalse);
   });
 
-  testWidgets('descargando: línea X de Y · N personas y barra a 0.5',
-      (tester) async {
+  testWidgets('descargando: línea X de Y · N personas y barra a 0.25', (
+    tester,
+  ) async {
     final provider = PersonaProvider(
       repository: _ProgressRepo(),
       cacheService: PersonaCacheService(),
@@ -123,7 +122,7 @@ void main() {
     final bar = tester.widget<LinearProgressIndicator>(
       find.byKey(const ValueKey('sync_progress_bar')),
     );
-    expect(bar.value, 0.5);
+    expect(bar.value, 0.25);
 
     await provider.cancelSync();
     await future;

@@ -81,5 +81,51 @@ void main() {
 
       expect(persona.area, isEmpty);
     });
+
+    // Regresión: el API entrega `fotoUrl` (camelCase). Leer `foto_url`
+    // dejaba la foto en null para todas las personas.
+    test('mapea la foto desde fotoUrl del listado', () {
+      final persona = PersonaApiDatasource.mapToPersona({
+        'id': '1',
+        'nombreCompleto': 'X',
+        'fotoUrl': '/f/abc/mini/foto.jpg?exp=1&sig=2',
+      });
+
+      expect(persona.fotoUrl, '/f/abc/mini/foto.jpg?exp=1&sig=2');
+    });
+
+    test('sin fotoUrl la foto queda nula', () {
+      final persona = PersonaApiDatasource.mapToPersona({
+        'id': '1',
+        'nombreCompleto': 'X',
+        'fotoUrl': null,
+      });
+
+      expect(persona.fotoUrl, isNull);
+    });
+
+    test('con fotoUrl vacía la foto queda nula', () {
+      final persona = PersonaApiDatasource.mapToPersona({
+        'id': '1',
+        'fotoUrl': '',
+      });
+
+      expect(persona.fotoUrl, isNull);
+    });
+
+    test('payload real del listado: foto y área con claves camelCase', () {
+      final persona = PersonaApiDatasource.mapToPersona({
+        'id': '73ef912ddc438b645084675075a5baa8',
+        'nombreCompleto': 'Daniela De La Caridad Caceres Ruiz',
+        'ci': '07102667218',
+        'nombreEstructura': 'CDFB105',
+        'grupo': 15003042,
+        'fotoUrl': '/f/73ef912d/mini/x.jpg?exp=1793923200&sig=abc',
+      });
+
+      expect(persona.fotoUrl, '/f/73ef912d/mini/x.jpg?exp=1793923200&sig=abc');
+      expect(persona.area, 'CDFB105');
+      expect(persona.nombreCompleto, 'Daniela De La Caridad Caceres Ruiz');
+    });
   });
 }

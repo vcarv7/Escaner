@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../data/services/foto_persona_service.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
 import '../../providers/scan_feedback_provider.dart';
@@ -18,12 +21,17 @@ class ScanResultPanel extends StatelessWidget {
   final int consumidas;
   final ScanFeedbackEvent? ultimo;
 
+  /// Id de la persona en el catálogo. Si el registro no lo trae (histórico o
+  /// importado), la pantalla lo resuelve por código y lo pasa aquí.
+  final String? personaId;
+
   const ScanResultPanel({
     super.key,
     this.evento,
     this.puerta,
     required this.consumidas,
     this.ultimo,
+    this.personaId,
   });
 
   @override
@@ -38,10 +46,7 @@ class ScanResultPanel extends StatelessWidget {
             children: [
               _DecisionBadge(ultimo: ultimo),
               const SizedBox(height: 12),
-              if (ultimo == null)
-                _EmptyHint()
-              else
-                _Identity(ultimo: ultimo!),
+              if (ultimo == null) _EmptyHint() else _Identity(ultimo: ultimo!),
             ],
           ),
         ),
@@ -54,7 +59,7 @@ class ScanResultPanel extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Divider(height: 20),
           ),
-          _PersonProfile(record: ultimo!.record!),
+          _PersonProfile(record: ultimo!.record!, personaId: personaId),
         ],
         const SizedBox(height: 8),
       ],
@@ -98,8 +103,7 @@ class _DecisionBadge extends StatelessWidget {
 
     final titulo = switch (evento?.tipo) {
       ScanFeedbackType.success => 'ACCESO PERMITIDO',
-      ScanFeedbackType.error =>
-        'ACCESO DENEGADO · ${_motivo(evento?.titulo)}',
+      ScanFeedbackType.error => 'ACCESO DENEGADO · ${_motivo(evento?.titulo)}',
       ScanFeedbackType.warning => 'USUARIO INACTIVO',
       null => 'LISTO PARA ESCANEAR',
     };
@@ -141,10 +145,7 @@ class _DecisionBadge extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 120),
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(20),
@@ -249,12 +250,13 @@ class _EmptyHint extends StatelessWidget {
   }
 }
 
-/// Perfil de la persona escaneada: se revela al expandir el panel. Por ahora
-/// usa los datos del registro (sin foto); la foto llega en la fase 3.
+/// Perfil de la persona escaneada: se revela al expandir el panel. La foto
+/// se lee del almacén local por `personaId`, sin conexión.
 class _PersonProfile extends StatelessWidget {
   final ScanRecord record;
+  final String? personaId;
 
-  const _PersonProfile({required this.record});
+  const _PersonProfile({required this.record, this.personaId});
 
   @override
   Widget build(BuildContext context) {
@@ -263,11 +265,10 @@ class _PersonProfile extends StatelessWidget {
     final iniciales = ScanItemConstants.inicialesDe(nombre);
     final area = (record.personaArea ?? '').trim();
     final ahora = DateTime.now();
-    final intentos = record.eventos
-        .where((e) => _mismoDia(e.timestamp, ahora))
-        .toList()
-      // Más reciente primero: lo último que pasó es lo que interesa.
-      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    final intentos =
+        record.eventos.where((e) => _mismoDia(e.timestamp, ahora)).toList()
+          // Más reciente primero: lo último que pasó es lo que interesa.
+          ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -276,31 +277,9 @@ class _PersonProfile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppTheme.primarySoft,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: colorScheme.primary.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: iniciales.isEmpty
-                    ? Icon(
-                        Icons.person_outline_rounded,
-                        size: 30,
-                        color: colorScheme.primary,
-                      )
-                    : Text(
-                        iniciales,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: colorScheme.primary,
-                        ),
-                      ),
+              _PersonAvatar(
+                personaId: personaId ?? record.personaId,
+                iniciales: iniciales,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -419,6 +398,101 @@ class _AttemptRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Avatar del perfil: foto guardada en el teléfono durante la sincronización.
+/// Si no está (persona sin foto o descarga fallida) muestra las iniciales.
+/// No usa red: funciona igual con o sin conexión.
+class _PersonAvatar extends StatefulWidget {
+  final String? personaId;
+  final String iniciales;
+
+  const _PersonAvatar({required this.personaId, required this.iniciales});
+
+  @override
+  State<_PersonAvatar> createState() => _PersonAvatarState();
+}
+
+class _PersonAvatarState extends State<_PersonAvatar> {
+  late Future<Uint8List?> _foto = FotoPersonaService().cargarOffline(
+    widget.personaId,
+  );
+
+  @override
+  void didUpdateWidget(covariant _PersonAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.personaId != widget.personaId) {
+      _foto = FotoPersonaService().cargarOffline(widget.personaId);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final iniciales = _Iniciales(iniciales: widget.iniciales);
+    if (widget.personaId == null) return iniciales;
+
+    return FutureBuilder<Uint8List?>(
+      future: _foto,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null) return iniciales;
+        final colorScheme = Theme.of(context).colorScheme;
+        return Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: colorScheme.primary.withValues(alpha: 0.25),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Image.memory(
+            bytes,
+            width: 64,
+            height: 64,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Iniciales extends StatelessWidget {
+  final String iniciales;
+
+  const _Iniciales({required this.iniciales});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 64,
+      height: 64,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppTheme.primarySoft,
+        shape: BoxShape.circle,
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.25)),
+      ),
+      child: iniciales.isEmpty
+          ? Icon(
+              Icons.person_outline_rounded,
+              size: 30,
+              color: colorScheme.primary,
+            )
+          : Text(
+              iniciales,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: colorScheme.primary,
+              ),
+            ),
     );
   }
 }
