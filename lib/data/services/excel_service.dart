@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'package:excel_community/excel_community.dart';
 import 'package:flutter/foundation.dart';
+
 import '../../core/utils/date_utils.dart';
 import '../../domain/entities/scan_record.dart';
 
@@ -148,15 +148,5 @@ class ExcelService {
 
   static Future<Uint8List?> generateExcelBytes(List<ScanRecord> records) async {
     return compute(_generateExcelBytesSync, records);
-  }
-
-  static Future<bool> saveExcel(Uint8List bytes, String filePath) async {
-    try {
-      final file = File(filePath);
-      await file.writeAsBytes(bytes);
-      return true;
-    } catch (e) {
-      return false;
-    }
   }
 }
