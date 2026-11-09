@@ -22,7 +22,9 @@ class SettingsTheme {
   static const Color title = Color(0xFF262626);
   static const Color bodyStrong = Color(0xFF404040);
   static const Color body = Color(0xFF525252);
-  static const Color muted = Color(0xFFA3A3A3);
+  // Gris tenue legible: 4.74:1 sobre blanco (AA para texto normal). El
+  // neutral-400 del mock daba 2.5:1, insuficiente para operadores mayores.
+  static const Color muted = Color(0xFF737373);
   static const Color ink = Color(0xFF171717);
 
   // Marca (brand del mock)
