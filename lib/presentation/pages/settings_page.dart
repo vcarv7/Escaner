@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/settings_theme.dart';
 import '../widgets/settings/about_card.dart';
 import '../widgets/settings/feedback_card.dart';
+import '../widgets/settings/import_card.dart';
+import '../widgets/settings/importar_solapines.dart';
 import '../widgets/settings/settings_section_header.dart';
 import '../widgets/settings/sync_card.dart';
 
@@ -37,6 +39,9 @@ class SettingsPage extends StatelessWidget {
               const SizedBox(height: SettingsTheme.sectionGap),
               const SettingsSectionHeader('Al escanear'),
               const FeedbackCard(),
+              const SizedBox(height: SettingsTheme.sectionGap),
+              const SettingsSectionHeader('Accesos'),
+              ImportCard(onImportar: () => importarSolapines(context)),
               const SizedBox(height: SettingsTheme.sectionGap),
               const SettingsSectionHeader('Acerca de'),
               const AboutCard(),

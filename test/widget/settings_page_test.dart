@@ -75,11 +75,18 @@ void main() {
 
     expect(find.text('SINCRONIZACIÓN'), findsOneWidget);
     expect(find.text('AL ESCANEAR'), findsOneWidget);
-    expect(find.text('ACERCA DE'), findsOneWidget);
     expect(find.text('CUENTA'), findsNothing);
     expect(find.text('Lista de personas'), findsOneWidget);
     expect(find.text('Sin datos'), findsOneWidget);
     expect(find.text('Estado de base de datos'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('ACCESOS'), 200);
+    expect(find.text('ACCESOS'), findsOneWidget);
+    expect(find.text('Importar lista de accesos'), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_importar')), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('ACERCA DE'), 200);
+    expect(find.text('ACERCA DE'), findsOneWidget);
   });
 
   testWidgets('las píldoras de feedback actualizan el provider', (

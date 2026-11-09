@@ -10,9 +10,9 @@ import '../overlay/overlay_message.dart';
 /// Importa una lista de accesos exportada por otro operador y la unifica con
 /// los escaneos locales (caso de dos operadores en puertas distintas).
 ///
-/// Todo offline: el archivo se elige del dispositivo y se lee localmente. Las
-/// filas quedan como escaneos normales: entran a la lista, a los filtros y a
-/// la exportación.
+/// Vive en Configuración → Accesos. Todo offline: el archivo se elige del
+/// dispositivo y se lee localmente. Las filas quedan como escaneos normales:
+/// entran a la lista, a los filtros y a la exportación.
 Future<void> importarSolapines(BuildContext context) async {
   FilePickerResult? picked;
   try {
