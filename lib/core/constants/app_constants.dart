@@ -27,7 +27,7 @@ class AppConstants {
 
   /// Avisos cuando falta la selección previa al escaneo. Cámara e ingreso
   /// manual quedan bloqueados hasta tener evento y puerta: sin ellos
-  /// `_registrarScan` descartaría el código en vez de registrarlo.
+  /// `registrarScan` descartaría el código en vez de registrarlo.
   static const String sinEventoMensaje = 'Selecciona un evento';
   static const String sinPuertaMensaje = 'Selecciona una puerta';
 
@@ -42,8 +42,8 @@ class AppConstants {
   static const int pageSize = 50;
   static const Duration scanCooldown = Duration(milliseconds: 2800);
 
-  /// Duración de los avisos flotantes (toasts y banner del visor). Un único
-  /// valor para que todos los mensajes al operador se lean al mismo ritmo.
+  /// Duración de los avisos flotantes (`OverlayMessage`). Un único valor para
+  /// que todos los mensajes al operador se lean al mismo ritmo.
   static const Duration avisoDuration = Duration(seconds: 8);
 
   /// Multiplicador de tamaño de texto de la app. Los operadores son personas

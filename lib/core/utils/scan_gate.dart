@@ -6,7 +6,7 @@ import '../../domain/entities/evento.dart';
 ///
 /// Prioridad: catálogo → evento → plan → puerta; se muestra solo la primera
 /// carencia para no saturar el overlay. Con evento, puerta o plan pendientes
-/// `_registrarScan` descartaría el código, por eso la UI bloquea el ingreso
+/// `registrarScan` descartaría el código, por eso la UI bloquea el ingreso
 /// en vez de dejar que la cámara siga detectando y perdiendo solapines.
 /// Motivo del bloqueo: la UI lo usa para ofrecer la acción que lo resuelve.
 enum MotivoBloqueo { catalogo, evento, plan, puerta }

@@ -132,7 +132,7 @@ class ScanRecord {
   }
 
   /// Cantidad de intentos DENEGADOS del mismo evento en el mismo día que
-  /// [intento]: es el número que anuncia el banner ("Acceso Denegado, 1ª vez").
+  /// [intento]: es el número que muestra la tarjeta ("Acceso múltiple x2").
   /// A diferencia de [vecesEnDiaDe], el primer pase válido no suma.
   int denegadosEnDiaDe(EventoScan intento) {
     return eventos

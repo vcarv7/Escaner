@@ -305,7 +305,7 @@ class _HomePageState extends State<HomePage> {
             );
 
             // Cámara e ingreso manual comparten el bloqueo: sin catálogo,
-            // evento, plan o puerta, `_registrarScan` descartaría el código.
+            // evento, plan o puerta, `registrarScan` descartaría el código.
             final bloqueo = bloqueoEscaneo(
               catalogoListo: personaProvider.puedeEscanear,
               eventoListo: eventoProvider.tieneEventoSeleccionado,
@@ -439,7 +439,7 @@ class _HomePageState extends State<HomePage> {
     final evento = eventoProvider.eventoActual;
     final hoy = DateTime.now();
 
-    // Feed del día: los mismos registros que antes veía el panel deslizante.
+    // Feed del día: escaneos de HOY del evento seleccionado, últimos primero.
     final feed =
         provider.records
             .where(
