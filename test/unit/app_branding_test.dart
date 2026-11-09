@@ -141,7 +141,7 @@ void main() {
                 value: FakeAuthProvider(),
               ),
             ],
-            child: Scaffold(appBar: const HomeAppBar(showActions: false)),
+            child: Scaffold(appBar: const HomeAppBar()),
           ),
         ),
       );
@@ -177,7 +177,7 @@ void main() {
                 value: FakeAuthProvider(),
               ),
             ],
-            child: Scaffold(appBar: const HomeAppBar(showActions: true)),
+            child: Scaffold(appBar: const HomeAppBar(showContext: true)),
           ),
         ),
       );
@@ -186,9 +186,9 @@ void main() {
       expect(find.text('SIGA'), findsOneWidget);
       expect(find.byIcon(Icons.restaurant), findsOneWidget);
       expect(find.byIcon(Icons.door_front_door), findsOneWidget);
-      // La selección concreta vive en el panel, no en la barra.
-      expect(find.text('Desayuno'), findsNothing);
-      expect(find.text('111'), findsNothing);
+      // Los chips muestran la selección concreta del operador.
+      expect(find.text('Desayuno'), findsOneWidget);
+      expect(find.text('111'), findsOneWidget);
       expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isFalse);
     });
 
@@ -225,7 +225,7 @@ void main() {
                 value: FakeAuthProvider(),
               ),
             ],
-            child: Scaffold(appBar: const HomeAppBar(showActions: true)),
+            child: Scaffold(appBar: const HomeAppBar(showContext: true)),
           ),
         ),
       );
@@ -233,7 +233,7 @@ void main() {
 
       expect(find.byIcon(Icons.restaurant), findsOneWidget);
       expect(find.byIcon(Icons.door_front_door), findsOneWidget);
-      expect(find.text('Doble desayuno'), findsNothing);
+      expect(find.text('Doble desayuno'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -259,7 +259,7 @@ void main() {
                   value: FakeAuthProvider(),
                 ),
               ],
-              child: Scaffold(appBar: const HomeAppBar(showActions: false)),
+              child: Scaffold(appBar: const HomeAppBar()),
             ),
           ),
         );
@@ -292,7 +292,6 @@ void main() {
             ],
             child: Scaffold(
               appBar: HomeAppBar(
-                showActions: false,
                 extraActions: const [
                   Icon(Icons.calendar_today),
                   Icon(Icons.restaurant),
@@ -308,7 +307,7 @@ void main() {
       expect(find.byIcon(Icons.restaurant), findsOneWidget);
     });
 
-    testWidgets('la navegación muestra Escáner y no Scans', (tester) async {
+    testWidgets('la navegación muestra Cajero y no Scans', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -321,7 +320,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Escáner'), findsOneWidget);
+      expect(find.text('Cajero'), findsOneWidget);
       expect(find.text('Reporte'), findsOneWidget);
       expect(find.text('Ajustes'), findsOneWidget);
       expect(find.text('Scans'), findsNothing);

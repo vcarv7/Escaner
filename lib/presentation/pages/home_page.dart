@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/scanner_theme.dart';
 import '../../core/utils/scan_gate.dart';
 import '../../data/services/auto_delete_service.dart';
+import '../../domain/entities/evento.dart';
+import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
 import '../providers/scan_feedback_provider.dart';
 import '../providers/evento_provider.dart';
@@ -13,9 +15,9 @@ import '../providers/settings_provider.dart';
 import '../providers/puerta_provider.dart';
 import '../providers/plan_provider.dart';
 import '../widgets/scanner/scanner_widget.dart';
-import '../widgets/scanner/scanner_overlay.dart';
-import '../widgets/scanner/scan_result_panel.dart';
 import '../widgets/scanner/scan_flow.dart';
+import '../widgets/scanner/scanner_metrics_bar.dart';
+import '../widgets/scan_item/scan_feed_card.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_nav_bar.dart';
 import '../widgets/dialogs/add_manual_dialog.dart';
@@ -24,6 +26,7 @@ import '../widgets/dialogs/puerta_selector_dialog.dart';
 import '../widgets/dialogs/filtro_seccion_dialog.dart';
 import '../widgets/plan/plan_dialog.dart';
 import '../widgets/common/akar_icon.dart';
+import '../widgets/common/empty_state.dart';
 import '../widgets/common/siga_dots_loader.dart';
 import '../widgets/filtros/filtro_eventos_section.dart';
 import '../widgets/filtros/filtro_fecha_section.dart';
@@ -42,15 +45,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  /// Parada máxima del panel del escáner (expandido). El reposo se calcula en
-  /// píxeles para que siempre entre una tarjeta.
-  static const double _scannerSheetMax = 0.85;
-
-  /// Alto de reposo del panel: handle + header del plan + una tarjeta. En
-  /// pantallas muy bajas se limita al 55% para no comerse la cámara.
-  static double _panelReposo(double altoDisponible) =>
-      math.min(310, altoDisponible * 0.55);
-
   /// Mínimo que se muestra el loader de arranque: con el caché local la carga
   /// dura menos de un frame y el spinner parpadearía sin llegar a verse.
   static const Duration _minLoader = Duration(milliseconds: 600);
@@ -201,7 +195,7 @@ class _HomePageState extends State<HomePage> {
         label: 'Filtrar por fecha',
         child: IconButton(
           icon: const Icon(Icons.calendar_today),
-          iconSize: 26,
+          iconSize: HomeAppBar.actionIconSize,
           tooltip: 'Filtrar por fecha',
           onPressed: () => FiltroSeccionDialog.show(
             context,
@@ -219,7 +213,7 @@ class _HomePageState extends State<HomePage> {
         label: 'Filtrar por evento',
         child: IconButton(
           icon: const Icon(Icons.restaurant),
-          iconSize: 26,
+          iconSize: HomeAppBar.actionIconSize,
           tooltip: 'Filtrar por evento',
           onPressed: () => FiltroSeccionDialog.show(
             context,
@@ -237,7 +231,7 @@ class _HomePageState extends State<HomePage> {
         label: 'Filtrar por puerta',
         child: IconButton(
           icon: const Icon(Icons.door_front_door),
-          iconSize: 26,
+          iconSize: HomeAppBar.actionIconSize,
           tooltip: 'Filtrar por puerta',
           onPressed: () => FiltroSeccionDialog.show(
             context,
@@ -255,7 +249,7 @@ class _HomePageState extends State<HomePage> {
         label: 'Filtrar por acceso denegado',
         child: IconButton(
           icon: const Icon(Icons.contact_page),
-          iconSize: 26,
+          iconSize: HomeAppBar.actionIconSize,
           tooltip: 'Acceso denegado',
           onPressed: () => FiltroSeccionDialog.show(
             context,
@@ -336,11 +330,14 @@ class _HomePageState extends State<HomePage> {
                     provider,
                   );
 
+            final enEscanner = _selectedIndex == 0;
+
             return Scaffold(
-              extendBodyBehindAppBar: _selectedIndex == 0,
+              backgroundColor: enEscanner ? ScannerTheme.background : null,
+              // Una sola barra para las tres pestañas: la marca y el alto son
+              // idénticos; cada página aporta sus acciones o sus chips.
               appBar: HomeAppBar(
-                showActions: _selectedIndex == 0,
-                transparent: _selectedIndex == 0,
+                showContext: enEscanner,
                 extraActions: _selectedIndex == 1
                     ? _accionesReporte(context)
                     : const [],
@@ -363,6 +360,7 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
               floatingActionButton: switch (_selectedIndex) {
+                0 => _manualFab(mensajeBloqueo),
                 1 => _reporteFabs(context),
                 _ => null,
               },
@@ -378,7 +376,8 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Tab de escaneo: cámara de fondo y el feed en un panel deslizante.
+  /// Tab de escaneo del rediseño: banda de cámara, métricas del turno y el
+  /// feed de escaneos de HOY.
   ///
   /// [activo] indica si el tab está visible. El IndexedStack mantiene el
   /// ScannerWidget montado: apagamos la cámara cuando el operador está en
@@ -393,126 +392,110 @@ class _HomePageState extends State<HomePage> {
     required String? puertaActual,
     required bool activo,
   }) {
-    final pantalla = LayoutBuilder(
-      builder: (context, constraints) {
-        // El panel arranca cubriendo este alto: handle + header + una tarjeta.
-        // El visor se centra solo en la parte que queda de cámara.
-        final panelAlto = _panelReposo(constraints.maxHeight);
-        final panelFraccion = panelAlto / constraints.maxHeight;
+    final evento = eventoProvider.eventoActual;
+    final hoy = DateTime.now();
 
-        return Stack(
-          key: const ValueKey(0),
-          children: [
-            Positioned.fill(
-              child: ScannerWidget(
-                onSolapineScanned: _onItemScanned,
-                enabled: activo && mensajeBloqueo == null,
-                disabledMessage: mensajeBloqueo,
-                fullBleed: true,
-                onManualEntry: _showAddManualDialog,
-                blockedActionLabel: accionBloqueo?.label,
-                onBlockedAction: accionBloqueo?.onTap,
-                blockedIconOnly: bloqueoIconoOnly,
-                railBottom: panelAlto,
-              ),
-            ),
-            Positioned.fill(
-              bottom: panelAlto,
-              child: ScannerOverlay(visible: activo && mensajeBloqueo == null),
-            ),
-            DraggableScrollableSheet(
-              initialChildSize: panelFraccion,
-              // No baja del reposo: al arrastrar hacia abajo no queda un hueco
-              // entre el visor y el panel. Solo se expande (media o completa).
-              minChildSize: panelFraccion,
-              maxChildSize: _scannerSheetMax,
-              snap: true,
-              snapSizes: [panelFraccion, _scannerSheetMax],
-              builder: (context, scrollController) => _scannerSheet(
-                context,
-                provider,
-                eventoProvider,
-                puertaActual,
-                scrollController,
-              ),
-            ),
-          ],
-        );
-      },
+    // Feed del día: los mismos registros que antes veía el panel deslizante.
+    final feed =
+        provider.records
+            .where(
+              (r) =>
+                  r.tieneActividadEnDia(hoy) &&
+                  (evento == null || r.tieneEventoEnDia(evento, hoy)),
+            )
+            .toList()
+          ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
+
+    final consumidas = evento == null
+        ? 0
+        : provider.pasesValidosLocales(evento, hoy);
+    final limite = evento == null
+        ? null
+        : context.watch<PlanProvider>().limiteDe(evento, hoy);
+
+    final contenido = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: ScannerWidget(
+            band: true,
+            onSolapineScanned: _onItemScanned,
+            enabled: activo && mensajeBloqueo == null,
+            disabledMessage: mensajeBloqueo,
+            blockedActionLabel: accionBloqueo?.label,
+            onBlockedAction: accionBloqueo?.onTap,
+            blockedIconOnly: bloqueoIconoOnly,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: ScannerMetricsBar(
+            personas: feed.length,
+            consumidas: consumidas,
+            limite: limite,
+            onEditarPlan: evento == null
+                ? null
+                : () => PlanDialog.show(
+                    context,
+                    evento: evento,
+                    consumidas: consumidas,
+                  ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Expanded(child: _feedEscaneos(feed, evento, puertaActual)),
+      ],
     );
 
-    // En tablet/escritorio la cámara a pantalla completa se estira sin
-    // sentido: se centra con el mismo ancho que usa Reporte.
-    if (!isLargeScreen) return pantalla;
+    // En tablet/escritorio la lista se estira sin sentido: mismo ancho que
+    // Reporte.
+    if (!isLargeScreen) return contenido;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
-        child: pantalla,
+        child: contenido,
       ),
     );
   }
 
-  /// Panel del feed: handle + lista. El alto lo maneja el
-  /// `DraggableScrollableSheet`; la lista lleva el mismo controller para que
-  /// arrastrarla mueva el panel.
-  Widget _scannerSheet(
-    BuildContext context,
-    ScanProvider provider,
-    EventoProvider eventoProvider,
-    String? puertaActual,
-    ScrollController scrollController,
-  ) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final evento = eventoProvider.eventoActual;
-    final ultimo = context.watch<ScanFeedbackProvider>().ultimo;
-    final consumidas = evento == null
-        ? 0
-        : provider.pasesValidosLocales(evento, DateTime.now());
-    // La foto se resuelve por id; en registros viejos o importados el id puede
-    // faltar y el código sigue estando, así que se busca en el catálogo.
-    final persona = ultimo?.record == null
-        ? null
-        : context.read<PersonaProvider>().findPersona(ultimo!.record!.code);
+  /// Tarjeta única del Cajero: el último escaneo ocupa todo el alto que queda
+  /// bajo la barra de métricas, hasta el nav. El FAB flota encima de la
+  /// esquina inferior derecha, sobre el espacio libre de la tarjeta.
+  Widget _feedEscaneos(List<ScanRecord> feed, Evento? evento, String? puerta) {
+    if (feed.isEmpty) {
+      return const EmptyState(
+        title: 'Sin escaneos de hoy',
+        subtitle: 'Los escaneos aparecerán acá',
+      );
+    }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 4),
-            child: Container(
-              width: 44,
-              height: 5,
-              decoration: BoxDecoration(
-                color: colorScheme.onSurface.withValues(alpha: 0.22),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              controller: scrollController,
-              child: ScanResultPanel(
-                evento: evento,
-                puerta: puertaActual,
-                consumidas: consumidas,
-                ultimo: ultimo,
-                personaId: persona?.idPersona,
-              ),
-            ),
-          ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: ScanFeedCard(record: feed.first, evento: evento, puerta: puerta),
+    );
+  }
+
+  /// FAB del Cajero: ingreso manual de un solapín. Bloqueado se apaga porque
+  /// la banda ya ofrece la acción que resuelve el bloqueo.
+  Widget _manualFab(String? mensajeBloqueo) {
+    final habilitado = mensajeBloqueo == null;
+
+    return Semantics(
+      label: mensajeBloqueo ?? 'Agregar Solapín manualmente',
+      button: true,
+      enabled: habilitado,
+      child: FloatingActionButton(
+        key: const ValueKey('fab_manual'),
+        heroTag: 'fab_manual',
+        onPressed: habilitado ? _showAddManualDialog : null,
+        backgroundColor: habilitado
+            ? ScannerTheme.brand700
+            : ScannerTheme.brand700.withValues(alpha: 0.38),
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ScannerTheme.radiusCard),
+        ),
+        child: const Icon(Icons.person_add_alt_1_rounded, size: 28),
       ),
     );
   }

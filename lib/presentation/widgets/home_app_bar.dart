@@ -1,117 +1,128 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../core/theme/app_theme.dart';
+
+import '../../core/theme/scanner_theme.dart';
 import '../providers/evento_provider.dart';
 import '../providers/puerta_provider.dart';
 import 'dialogs/evento_selector_dialog.dart';
 import 'dialogs/puerta_selector_dialog.dart';
 
-/// Barra superior de la app.
+/// Barra superior única de la app: la misma marca, alto y espaciado en las tres
+/// pestañas (Cajero, Reporte y Ajustes).
 ///
-/// La marca (logo + SIGA) es fija y se muestra en todas las páginas. En el
-/// escáner, los selectores de evento y puerta se pegan al extremo derecho,
-/// igual que las acciones propias de cada página. El login no vive acá: se
-/// entra desde Ajustes → Cuenta.
+/// La marca (logo + SIGA) es fija. En el Cajero, la derecha muestra los chips
+/// de evento y puerta; Reporte aporta sus filtros por [extraActions] y Ajustes
+/// queda solo con la marca. Así la barra se siente igual al cambiar de pestaña
+/// aunque cada página tenga sus propias acciones.
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
-  /// Muestra los selectores de evento y puerta (solo en el escáner).
-  final bool showActions;
+  /// Muestra los chips de evento y puerta (solo en el Cajero).
+  final bool showContext;
 
   /// Acciones propias de la página actual (p. ej. los filtros de Reporte).
   final List<Widget> extraActions;
 
-  /// Barra flotante sobre la cámara (tab Escáner): fondo transparente, marca
-  /// en blanco y chips "glass" para que se lean sobre cualquier escena.
-  final bool transparent;
-
   const HomeAppBar({
     super.key,
-    this.showActions = true,
+    this.showContext = false,
     this.extraActions = const [],
-    this.transparent = false,
   });
 
+  static const double _height = 64;
+
+  /// Tamaño único de los íconos de acción del AppBar (chips del Cajero y
+  /// filtros de Reporte) para que las pestañas se vean iguales.
+  static const double actionIconSize = 28;
+
   @override
-  Size get preferredSize => const Size.fromHeight(AppTheme.appBarHeight);
+  Size get preferredSize => const Size.fromHeight(_height);
 
   @override
   Widget build(BuildContext context) {
-    final eventoProvider = context.watch<EventoProvider>();
-    final puertaProvider = context.watch<PuertaProvider>();
-    final eventoActual = eventoProvider.eventoActual;
-    final puertaActual = puertaProvider.puertaSeleccionada;
+    final evento = context.watch<EventoProvider>().eventoActual;
+    final puerta = context.watch<PuertaProvider>();
+
+    // Con chips, la marca conserva su ancho y los chips usan el resto (con
+    // desplazamiento propio si la letra del sistema está al máximo). Sin chips,
+    // el título es la marca y se puede encoger para dejar sitio a las acciones.
+    final titulo = showContext
+        ? Row(
+            children: [
+              const _Marca(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ChipContexto(
+                        key: const ValueKey('chip_evento'),
+                        icono: Icons.restaurant,
+                        texto: evento?.displayName ?? 'Evento',
+                        etiqueta: evento == null
+                            ? 'Seleccionar evento'
+                            : 'Cambiar evento: ${evento.displayName}',
+                        onTap: () => EventoSelectorDialog.show(context),
+                      ),
+                      const SizedBox(width: 8),
+                      _ChipContexto(
+                        key: const ValueKey('chip_puerta'),
+                        icono: Icons.door_front_door,
+                        texto: puerta.puertaSeleccionada ?? '—',
+                        etiqueta: puerta.puertaSeleccionada == null
+                            ? 'Seleccionar puerta'
+                            : 'Cambiar puerta: ${puerta.puertaSeleccionada}',
+                        onTap: () async {
+                          final seleccion = await PuertaSelectorDialog.show(
+                            context,
+                            initialPuerta: puerta.puertaSeleccionada,
+                          );
+                          if (seleccion != null) {
+                            puerta.seleccionarPuerta(seleccion);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              // Aire a la derecha: el último chip no debe tocar el borde.
+              const SizedBox(width: 8),
+            ],
+          )
+        : const _Marca();
 
     return AppBar(
       centerTitle: false,
-      titleSpacing: 8,
-      backgroundColor: transparent ? Colors.transparent : null,
-      systemOverlayStyle: transparent ? SystemUiOverlayStyle.light : null,
-      title: _Marca(
-        foreground: transparent ? Colors.white : null,
-        glass: transparent,
-      ),
-      actions: [
-        if (showActions)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _SelectorIcono(
-                  icono: Icons.restaurant,
-                  semantica: eventoActual == null
-                      ? 'Seleccionar evento'
-                      : 'Cambiar evento: ${eventoActual.displayName}',
-                  onTap: () => EventoSelectorDialog.show(context),
-                ),
-                const SizedBox(width: 8),
-                _SelectorIcono(
-                  icono: Icons.door_front_door,
-                  semantica: puertaActual == null
-                      ? 'Seleccionar puerta'
-                      : 'Cambiar puerta: $puertaActual',
-                  onTap: () async {
-                    final puerta = await PuertaSelectorDialog.show(
-                      context,
-                      initialPuerta: puertaActual,
-                    );
-                    if (puerta != null) {
-                      puertaProvider.seleccionarPuerta(puerta);
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-        ...extraActions,
-      ],
+      titleSpacing: 16,
+      toolbarHeight: _height,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      backgroundColor: ScannerTheme.background,
+      surfaceTintColor: Colors.transparent,
+      title: titulo,
+      actions: [...extraActions, const SizedBox(width: 4)],
     );
   }
 }
 
 /// Marca fija de la app: logo + "SIGA".
 class _Marca extends StatelessWidget {
-  /// Color del texto. `null` = color de superficie del tema (barra blanca).
-  final Color? foreground;
-
-  /// Sobre la cámara: fondo oscuro semitransparente para asegurar contraste.
-  final bool glass;
-
-  const _Marca({this.foreground, this.glass = false});
+  const _Marca();
 
   @override
   Widget build(BuildContext context) {
-    final marca = FittedBox(
+    return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // El PNG tiene fondo blanco opaco: el círculo blanco lo funde y el
-          // recorte ovalado elimina las esquinas cuadradas sobre la cámara.
+          // El PNG tiene fondo blanco opaco: el círculo blanco lo funde.
           Container(
-            width: 30,
-            height: 30,
+            width: 32,
+            height: 32,
             decoration: const BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
@@ -125,59 +136,81 @@ class _Marca extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
+          const Text(
             'SIGA',
             style: TextStyle(
-              fontSize: 20,
+              fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: foreground ?? Theme.of(context).colorScheme.onSurface,
-              // Sobre la cámara la marca no lleva fondo: la sombra le da el
-              // contraste que antes aportaba la píldora.
-              shadows: glass
-                  ? const [
-                      Shadow(color: Colors.black54, blurRadius: 6),
-                    ]
-                  : null,
+              letterSpacing: -0.4,
+              color: ScannerTheme.ink,
             ),
           ),
         ],
       ),
     );
-
-    return marca;
   }
 }
 
-/// Botón circular "glass" de evento/puerta. En el home la barra muestra solo
-/// el icono: la selección concreta vive en el panel del escáner.
-class _SelectorIcono extends StatelessWidget {
+/// Chip de contexto: fondo transparente, ícono de 28 dp y altura mínima de
+/// 44 dp. Al no tener relleno se lee como una acción más del AppBar y el ícono
+/// iguala visualmente a los del nav (los glifos de cubiertos/puerta son más
+/// angostos que los estándar).
+class _ChipContexto extends StatelessWidget {
   final IconData icono;
-  final String semantica;
+  final String texto;
+  final String etiqueta;
   final VoidCallback onTap;
 
-  const _SelectorIcono({
+  const _ChipContexto({
+    super.key,
     required this.icono,
-    required this.semantica,
+    required this.texto,
+    required this.etiqueta,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: semantica,
       button: true,
-      child: Tooltip(
-        message: semantica,
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Icon(icono, size: 22, color: Colors.white),
+      label: etiqueta,
+      child: Material(
+        // Sin fondo ni borde: se leen como acciones planas del AppBar, igual
+        // que los filtros de Reporte.
+        color: Colors.transparent,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icono,
+                    size: HomeAppBar.actionIconSize,
+                    color: ScannerTheme.brand700,
+                  ),
+                  const SizedBox(width: 6),
+                  // El nombre del evento se recorta antes de empujar la barra.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Text(
+                      texto,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
