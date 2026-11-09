@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/plan_utils.dart';
 import '../../../domain/entities/evento.dart';
 import '../../providers/plan_provider.dart';
 import '../common/akar_icon.dart';
@@ -74,7 +75,7 @@ class PlanStrip extends StatelessWidget {
     }
 
     final agotado = restantes == 0;
-    final pocas = restantes > 0 && restantes < 10;
+    final pocas = hayPocasComidas(restantes);
     final colorScheme = Theme.of(context).colorScheme;
     final colorDisp = agotado
         ? colorScheme.error
@@ -167,9 +168,7 @@ class PlanStrip extends StatelessWidget {
                 Container(
                   key: pocas
                       ? const ValueKey('plan_disp_alerta')
-                      : (agotado
-                            ? const ValueKey('plan_disp_agotado')
-                            : null),
+                      : (agotado ? const ValueKey('plan_disp_agotado') : null),
                   padding: pocas || agotado
                       ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
                       : EdgeInsets.zero,
