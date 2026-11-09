@@ -102,7 +102,7 @@ class _LoginPageState extends State<LoginPage> {
         context,
         'Bienvenido, ${_usernameController.text}',
       );
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      Navigator.of(context).pop(true);
     } else {
       OverlayMessage.error(context, result.error ?? 'Error al iniciar sesión');
     }
