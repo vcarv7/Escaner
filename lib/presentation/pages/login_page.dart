@@ -153,7 +153,7 @@ class _LoginPageState extends State<LoginPage> {
                               children: [
                                 _buildForm(),
                                 const SizedBox(height: 24),
-                                _buildLoginButton(colorScheme, authProvider),
+                                _buildLoginButton(authProvider),
                               ],
                             ),
                           ),
@@ -319,22 +319,30 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildLoginButton(ColorScheme colorScheme, AuthProvider authProvider) {
+  Widget _buildLoginButton(AuthProvider authProvider) {
     return FilledButton.icon(
       onPressed: authProvider.isLoading ? null : _handleLogin,
       icon: authProvider.isLoading
           ? const SizedBox(
               width: 20,
               height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
             )
-          : const Icon(Icons.login_rounded),
+          : const Icon(Icons.login_rounded, size: 20),
       label: Text(
         authProvider.isLoading ? 'Iniciando sesión...' : 'Iniciar sesión',
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       style: FilledButton.styleFrom(
+        backgroundColor: AppTheme.primary,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        shadowColor: AppTheme.primary.withValues(alpha: 0.35),
         padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: const StadiumBorder(),
       ),
     );
   }
