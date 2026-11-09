@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../../core/theme/settings_theme.dart';
+import '../../pages/login_page.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/persona_provider.dart';
 import '../sync_progress_inline.dart';
 import 'settings_card.dart';
+import 'settings_progress_bar.dart';
 import 'sync_action.dart';
 import 'sync_error_visual.dart';
+import 'sync_status_chip.dart';
 
-/// Tarjeta SINCRONIZACIÓN: lista de personas, botón/progreso y último sync.
+/// Tarjeta SINCRONIZACIÓN: estado de la lista, acción y último sync.
 ///
 /// La sincronización es la ÚNICA operación que exige sesión: es la única que
 /// habla con el servidor. El escaneo es local y sigue funcionando sin token.
@@ -16,78 +23,97 @@ class SyncCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final personaProvider = context.watch<PersonaProvider>();
     final haySesion = context.watch<AuthProvider>().isAuthenticated;
-    final errorVisual = personaProvider.error == null
+    final error = personaProvider.error;
+    final errorVisual = error == null
         ? null
-        : syncErrorVisual(personaProvider.error!, colorScheme);
+        : syncErrorVisual(error, Theme.of(context).colorScheme);
+    final status = _statusFor(personaProvider);
 
     return SettingsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Lista de personas',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-              color: colorScheme.onSurface,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Lista de personas',
+                  style: SettingsTheme.cardTitle,
+                ),
+              ),
+              SyncStatusChip(
+                label: status.label,
+                background: status.background,
+                foreground: status.foreground,
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: personaProvider.isSyncing
-                ? const SyncProgressInline()
-                : OutlinedButton.icon(
-                    key: const ValueKey('settings_sync_button'),
-                    onPressed: !haySesion
-                        ? null
-                        : () => sincronizarPersonas(context, personaProvider),
-                    icon: const Icon(Icons.sync_rounded),
-                    label: Text(
-                      haySesion
-                          ? 'Sincronizar ahora'
-                          : 'Inicia sesión para sincronizar',
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ),
-          ),
+          if (personaProvider.isSyncing)
+            const SyncProgressInline()
+          else
+            _SyncStatusPanel(
+              haySesion: haySesion,
+              percent: personaProvider.hasPersonas ? '100%' : '0%',
+              value: personaProvider.hasPersonas ? 1.0 : 0.0,
+              onTap: () => _onSyncTap(context, haySesion, personaProvider),
+            ),
           const SizedBox(height: 12),
           if (personaProvider.lastSync != null) ...[
-            const SettingsDivider(),
-            const SizedBox(height: 8),
-            Text(
-              'Última sincronización: ${_formatDateTime(personaProvider.lastSync!)}',
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
+            Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(
+                    text: 'Última sincronización: ',
+                    style: SettingsTheme.meta,
+                  ),
+                  TextSpan(
+                    text: _formatDateTime(personaProvider.lastSync!),
+                    style: SettingsTheme.metaStrong,
+                  ),
+                ],
               ),
             ),
-            Text(
-              '${personaProvider.totalCount} personas cargadas',
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
-          ] else if (personaProvider.hasPersonas) ...[
-            const SettingsDivider(),
-            const SizedBox(height: 8),
-            Text(
-              '${personaProvider.totalCount} personas en caché local',
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
+            const SizedBox(height: 2),
           ],
+          if (personaProvider.hasPersonas)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(
+                    color: SettingsTheme.successDot,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${personaProvider.totalCount}',
+                          style: SettingsTheme.metaCount,
+                        ),
+                        TextSpan(
+                          text: personaProvider.lastSync != null
+                              ? ' personas cargadas correctamente'
+                              : ' personas en caché local',
+                          style: SettingsTheme.meta,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            const Text('Sin personas cargadas', style: SettingsTheme.meta),
           if (errorVisual != null) ...[
             const SizedBox(height: 8),
             Row(
@@ -96,8 +122,8 @@ class SyncCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    personaProvider.error!,
-                    style: TextStyle(fontSize: 13, color: errorVisual.color),
+                    error!,
+                    style: TextStyle(fontSize: 12, color: errorVisual.color),
                   ),
                 ),
               ],
@@ -108,7 +134,128 @@ class SyncCard extends StatelessWidget {
     );
   }
 
+  void _onSyncTap(
+    BuildContext context,
+    bool haySesion,
+    PersonaProvider personaProvider,
+  ) {
+    if (!haySesion) {
+      unawaited(
+        Navigator.of(
+          context,
+        ).push<bool>(MaterialPageRoute(builder: (_) => const LoginPage())),
+      );
+      return;
+    }
+    unawaited(sincronizarPersonas(context, personaProvider));
+  }
+
+  ({String label, Color background, Color foreground}) _statusFor(
+    PersonaProvider provider,
+  ) {
+    if (provider.isSyncing) {
+      return (
+        label: 'Sincronizando',
+        background: SettingsTheme.brandSoft,
+        foreground: SettingsTheme.brand,
+      );
+    }
+    if (provider.error != null) {
+      return (
+        label: 'Error',
+        background: SettingsTheme.dangerSoft,
+        foreground: SettingsTheme.danger,
+      );
+    }
+    if (!provider.hasPersonas) {
+      return (
+        label: 'Sin datos',
+        background: SettingsTheme.neutralSoft,
+        foreground: SettingsTheme.muted,
+      );
+    }
+    if (provider.lastSync == null) {
+      return (
+        label: 'Sin sincronizar',
+        background: SettingsTheme.warningSoft,
+        foreground: SettingsTheme.warning,
+      );
+    }
+    return (
+      label: 'Al día',
+      background: SettingsTheme.successSoft,
+      foreground: SettingsTheme.success,
+    );
+  }
+
   String _formatDateTime(DateTime dt) {
     return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+class _SyncStatusPanel extends StatelessWidget {
+  final bool haySesion;
+  final String percent;
+  final double value;
+  final VoidCallback onTap;
+
+  const _SyncStatusPanel({
+    required this.haySesion,
+    required this.percent,
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = haySesion
+        ? 'Estado de base de datos'
+        : 'Inicia sesión para sincronizar';
+    final accion = haySesion ? 'Sincronizar ahora' : 'Iniciar sesión';
+
+    return Semantics(
+      button: true,
+      label: accion,
+      child: Tooltip(
+        message: accion,
+        child: Material(
+          color: SettingsTheme.panel,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SettingsTheme.radiusPanel),
+            side: const BorderSide(color: SettingsTheme.panelBorder),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.sync_rounded,
+                        size: 14,
+                        color: SettingsTheme.brand,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(label, style: SettingsTheme.panelLabel),
+                      ),
+                      Text(percent, style: SettingsTheme.panelValue),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SettingsProgressBar(
+                    value: value,
+                    barKey: const ValueKey('settings_sync_progress_bar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

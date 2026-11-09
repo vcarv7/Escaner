@@ -5,7 +5,7 @@ import '../overlay/overlay_message.dart';
 
 /// Ejecuta la sincronización y muestra su resultado.
 ///
-/// Lo usan el botón manual de Ajustes y el arranque automático después de un
+/// Lo usan el panel manual de Configuración y el arranque automático después de un
 /// login correcto, para que ambos caminos tengan el mismo progreso, cancelar
 /// y mensajes.
 Future<void> sincronizarPersonas(
