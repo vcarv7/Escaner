@@ -21,6 +21,9 @@ class _LoginPageState extends State<LoginPage> {
   /// se veía pegado a los bordes. En pantallas más angostas se recorta solo.
   static const double _formWidth = 280;
 
+  /// Fondo de la pantalla, más limpio que el rosado del tema general.
+  static const Color _background = Color(0xFFFAF8F8);
+
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -114,44 +117,53 @@ class _LoginPageState extends State<LoginPage> {
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
+      backgroundColor: _background,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildHeader(colorScheme),
-                    const SizedBox(height: 32),
-                    // `Center` relaja las constraints del `stretch` de arriba;
-                    // sin él el `SizedBox` se ignoraría y los campos volverían
-                    // a ocupar todo el ancho.
-                    Center(
-                      child: SizedBox(
-                        width: _formWidth,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildForm(colorScheme),
-                            const SizedBox(height: 24),
-                            _buildLoginButton(colorScheme, authProvider),
-                          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // El Form envuelve marca, formulario y footer para que la validación
+            // siga funcionando; `spaceBetween` deja la marca arriba, el acceso
+            // al centro y el pie al fondo. Si no entra, el scroll lo resuelve.
+            const verticalPadding = 32.0 + 24.0;
+            final minHeight = constraints.maxHeight > verticalPadding
+                ? constraints.maxHeight - verticalPadding
+                : 0.0;
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(colorScheme),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: SizedBox(
+                            width: _formWidth,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildForm(colorScheme),
+                                const SizedBox(height: 24),
+                                _buildLoginButton(colorScheme, authProvider),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    _buildFooter(colorScheme),
-                  ],
+                      _buildFooter(colorScheme),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
