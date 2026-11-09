@@ -240,7 +240,7 @@ class AppTheme {
         color: color,
       ),
       labelSmall: TextStyle(
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: FontWeight.w500,
         color: color.withValues(alpha: 0.7),
       ),

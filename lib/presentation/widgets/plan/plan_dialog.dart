@@ -5,12 +5,12 @@ import '../../../domain/entities/evento.dart';
 import '../../providers/plan_provider.dart';
 import '../overlay/overlay_message.dart';
 
-/// Diálogo para agregar o quitar comidas al plan de un evento.
+/// Diálogo para agregar o quitar unidades al plan de un evento.
 ///
 /// Un solo paso —sin cartel de confirmación—: el operador escribe cuántas
-/// comidas sumar (o restar, con un número negativo) y el total se actualiza al
-/// guardar. Valida que la cantidad no sea cero y que el total resultante no
-/// quede negativo ni por debajo de lo ya escaneado ese día.
+/// unidades del evento sumar (o restar, con un número negativo) y el total se
+/// actualiza al guardar. Los textos usan la unidad del evento ("desayunos",
+/// "almuerzos", "comidas") en singular o plural según la cantidad.
 class PlanDialog extends StatefulWidget {
   final Evento evento;
   final int? limiteActual;
@@ -23,7 +23,7 @@ class PlanDialog extends StatefulWidget {
     required this.consumidas,
   });
 
-  /// Abre el diálogo y, si el operador guarda, ajusta las comidas al plan.
+  /// Abre el diálogo y, si el operador guarda, ajusta las unidades al plan.
   static Future<void> show(
     BuildContext context, {
     required Evento evento,
@@ -48,7 +48,8 @@ class PlanDialog extends StatefulWidget {
     if (!context.mounted) return;
     OverlayMessage.success(
       context,
-      'Plan de ${evento.displayName} $nuevoTotal comensales',
+      'Plan de ${evento.displayName}: $nuevoTotal '
+      '${evento.unidadPlanPara(nuevoTotal)}',
     );
   }
 
@@ -76,7 +77,9 @@ class _PlanDialogState extends State<PlanDialog> {
     final cantidad = _cantidad;
     if (cantidad == 0) {
       setState(
-        () => _error = 'Escribe cuántos comensales agregar o quitar',
+        () => _error =
+            'Escribe la cantidad de ${widget.evento.unidadPlanPlural} '
+            'a agregar o quitar',
       );
       return;
     }
@@ -103,6 +106,8 @@ class _PlanDialogState extends State<PlanDialog> {
     final nuevoTotal = _limiteActual + cantidad;
     final totalInvalido = nuevoTotal < 0 || nuevoTotal < widget.consumidas;
     final puedeGuardar = cantidad != 0 && !totalInvalido;
+    final unidadActual = widget.evento.unidadPlanPara(_limiteActual);
+    final unidadNuevo = widget.evento.unidadPlanPara(nuevoTotal);
     final estiloSecundario = TextStyle(
       fontSize: 18,
       color: colorScheme.onSurface.withValues(alpha: 0.8),
@@ -130,6 +135,7 @@ class _PlanDialogState extends State<PlanDialog> {
               ),
             ],
             decoration: InputDecoration(
+              labelText: 'Cantidad de ${widget.evento.unidadPlanPlural}',
               errorStyle: const TextStyle(fontSize: 14),
               errorText: _error,
             ),
@@ -137,9 +143,12 @@ class _PlanDialogState extends State<PlanDialog> {
             onSubmitted: (_) => _guardar(),
           ),
           const SizedBox(height: 10),
-          Text('Total actual: $_limiteActual', style: estiloSecundario),
           Text(
-            'Nuevo total: $nuevoTotal',
+            'Total actual: $_limiteActual $unidadActual',
+            style: estiloSecundario,
+          ),
+          Text(
+            'Nuevo total: $nuevoTotal $unidadNuevo',
             style: estiloSecundario.copyWith(
               fontSize: 20,
               fontWeight: FontWeight.w700,
@@ -147,7 +156,7 @@ class _PlanDialogState extends State<PlanDialog> {
             ),
           ),
           const SizedBox(height: 10),
-          Text('Ya escaneadas: ${widget.consumidas}', style: estiloSecundario),
+          Text('Ya escaneados: ${widget.consumidas}', style: estiloSecundario),
         ],
       ),
       actions: [
