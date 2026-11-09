@@ -269,7 +269,7 @@ void main() {
     expect(find.text('Versión'), findsOneWidget);
     expect(find.text('${AppConstants.appVersion} (2)'), findsOneWidget);
     expect(find.text('Buscar actualización'), findsOneWidget);
-    expect(find.text(AppConstants.universidad), findsOneWidget);
+    expect(find.text(AppConstants.aboutUniversidad), findsOneWidget);
   });
 
   testWidgets('sin canal nativo la versión queda solo con el nombre', (

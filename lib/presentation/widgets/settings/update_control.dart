@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/settings_theme.dart';
 import '../../../data/services/app_update_service.dart';
-import '../common/siga_progress_bar.dart';
+import 'settings_progress_bar.dart';
 
 /// Control de actualización de la app, dentro de la tarjeta ACERCA DE.
 ///
@@ -235,7 +236,7 @@ class _UpdateControlState extends State<UpdateControl> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildHeader(colorScheme),
+        _buildHeader(),
         AnimatedSize(
           duration: const Duration(milliseconds: 180),
           alignment: Alignment.topCenter,
@@ -248,35 +249,39 @@ class _UpdateControlState extends State<UpdateControl> {
     );
   }
 
-  /// Título tenue de la sección con el botón que revela el servidor.
-  Widget _buildHeader(ColorScheme colorScheme) {
+  /// Título tenue de la sección y acceso al servidor de actualizaciones.
+  ///
+  /// El servidor se edita a mano por ahora; por eso el «(beta)» queda visible
+  /// junto al icono incluso con el panel cerrado.
+  Widget _buildHeader() {
     return Row(
       children: [
-        Expanded(
-          child: Text(
-            'ACTUALIZACIÓN',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-              color: colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
+        const Expanded(
+          child: Text('ACTUALIZACIÓN', style: SettingsTheme.sectionLabel),
+        ),
+        const Text(
+          '(beta)',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: SettingsTheme.muted,
           ),
         ),
+        const SizedBox(width: 2),
         IconButton(
           key: const ValueKey('settings_update_advanced_button'),
           onPressed: _toggleAdvanced,
-          tooltip: 'Opciones avanzadas',
+          tooltip: 'Servidor de actualizaciones (beta)',
           visualDensity: VisualDensity.compact,
           icon: Badge(
             key: const ValueKey('settings_update_custom_badge'),
             isLabelVisible: _isCustom,
             smallSize: 6,
-            backgroundColor: colorScheme.tertiary,
-            child: Icon(
+            backgroundColor: SettingsTheme.brand,
+            child: const Icon(
               Icons.tune_rounded,
               size: 20,
-              color: colorScheme.onSurface.withValues(alpha: 0.7),
+              color: SettingsTheme.body,
             ),
           ),
         ),
@@ -285,14 +290,18 @@ class _UpdateControlState extends State<UpdateControl> {
   }
 
   /// Panel colapsado: URL del servidor, validación y restablecer.
+  ///
+  /// La edición manual de la IP es la parte beta: en producción se
+  /// reemplazará por un DNS fijo.
   Widget _buildAdvancedPanel(ColorScheme colorScheme) {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(12),
+        color: SettingsTheme.panel,
+        borderRadius: BorderRadius.circular(SettingsTheme.radiusPanel),
+        border: Border.all(color: SettingsTheme.panelBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,7 +313,7 @@ class _UpdateControlState extends State<UpdateControl> {
             textInputAction: TextInputAction.done,
             autocorrect: false,
             decoration: InputDecoration(
-              labelText: 'Servidor de actualizaciones',
+              labelText: 'Servidor de actualizaciones (beta)',
               errorText: _urlError,
               isDense: true,
               prefixIcon: const Icon(Icons.dns_outlined, size: 18),
@@ -317,18 +326,16 @@ class _UpdateControlState extends State<UpdateControl> {
             },
           ),
           const SizedBox(height: 4),
-          Text(
+          const Text(
             'Se guarda al buscar actualización.',
-            style: TextStyle(
-              fontSize: 12,
-              color: colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
+            style: SettingsTheme.meta,
           ),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
               key: const ValueKey('settings_update_reset_button'),
               onPressed: _reset,
+              style: TextButton.styleFrom(foregroundColor: SettingsTheme.brand),
               child: const Text('Restablecer'),
             ),
           ),
@@ -343,17 +350,29 @@ class _UpdateControlState extends State<UpdateControl> {
       case _Phase.upToDate:
       case _Phase.error:
         return [
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              key: const ValueKey('settings_update_check_button'),
-              onPressed: _check,
-              icon: const Icon(Icons.system_update_alt_rounded),
-              label: const Text('Buscar actualización'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+          Center(
+            child: ConstrainedBox(
+              // El mock usa 210 dp; con la escala 1.18 de la app el texto
+              // necesita un poco más de aire para no desbordar.
+              constraints: const BoxConstraints(maxWidth: 240),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('settings_update_check_button'),
+                  onPressed: _check,
+                  icon: const Icon(Icons.download_rounded, size: 16),
+                  label: const Text('Buscar actualización'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: SettingsTheme.brand,
+                    side: const BorderSide(color: SettingsTheme.brand),
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    textStyle: SettingsTheme.updateButton,
+                    shape: const StadiumBorder(),
+                  ),
                 ),
               ),
             ),
@@ -389,10 +408,10 @@ class _UpdateControlState extends State<UpdateControl> {
           Text(
             'Nueva versión: ${check.manifest.versionName} '
             '(${check.versionCode})',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: colorScheme.onSurface,
+              color: SettingsTheme.title,
             ),
           ),
           if (_message.isNotEmpty) ...[
@@ -422,10 +441,6 @@ class _UpdateControlState extends State<UpdateControl> {
         ];
       case _Phase.downloading:
         final value = _progress;
-        final textStyle = TextStyle(
-          fontSize: 13,
-          color: colorScheme.onSurface.withValues(alpha: 0.6),
-        );
         return [
           Semantics(
             label: 'Progreso de actualización',
@@ -433,9 +448,8 @@ class _UpdateControlState extends State<UpdateControl> {
                 ? 'Descargando la actualización'
                 : 'Descargando la actualización, '
                       '${(value * 100).toStringAsFixed(0)}%',
-            child: SigaProgressBar(
+            child: SettingsProgressBar(
               value: value,
-              color: colorScheme.primary,
               barKey: const ValueKey('settings_update_progress_bar'),
             ),
           ),
@@ -447,7 +461,7 @@ class _UpdateControlState extends State<UpdateControl> {
                   ? 'Descargando la actualización...'
                   : 'Descargando la actualización… '
                         '${(value * 100).toStringAsFixed(0)}%',
-              style: textStyle,
+              style: SettingsTheme.meta,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -512,7 +526,7 @@ class _InfoRow extends StatelessWidget {
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(text, style: TextStyle(fontSize: 13, color: color)),
+          child: Text(text, style: TextStyle(fontSize: 12, color: color)),
         ),
       ],
     );

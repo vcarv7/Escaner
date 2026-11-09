@@ -22,6 +22,7 @@ import '../widgets/scan_item/scan_feed_card.dart';
 import '../widgets/settings/sync_action.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_nav_bar.dart';
+import '../widgets/session/session_menu_button.dart';
 import '../widgets/dialogs/add_manual_dialog.dart';
 import '../widgets/dialogs/evento_selector_dialog.dart';
 import '../widgets/dialogs/puerta_selector_dialog.dart';
@@ -93,7 +94,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Cualquier login correcto (chip, Cuenta o restauración) deja al operador
-  /// en Ajustes → Sincronización y dispara la sincronización automática.
+  /// en Configuración → Sincronización y dispara la sincronización automática.
   void _onAuthChanged() {
     final autenticado = _auth!.isAuthenticated;
     if (autenticado && !_eraAutenticado) {
@@ -381,9 +382,11 @@ class _HomePageState extends State<HomePage> {
               // idénticos; cada página aporta sus acciones o sus chips.
               appBar: HomeAppBar(
                 showContext: enEscanner,
-                extraActions: _selectedIndex == 1
-                    ? _accionesReporte(context)
-                    : const [],
+                extraActions: switch (_selectedIndex) {
+                  1 => _accionesReporte(context),
+                  2 => const <Widget>[SessionMenuButton()],
+                  _ => const <Widget>[],
+                },
               ),
               body: IndexedStack(
                 index: _selectedIndex,
@@ -423,7 +426,7 @@ class _HomePageState extends State<HomePage> {
   ///
   /// [activo] indica si el tab está visible. El IndexedStack mantiene el
   /// ScannerWidget montado: apagamos la cámara cuando el operador está en
-  /// Reporte o Ajustes, y la reanudamos al volver.
+  /// Reporte o Configuración, y la reanudamos al volver.
   Widget _scannerTab(
     ScanProvider provider,
     EventoProvider eventoProvider,

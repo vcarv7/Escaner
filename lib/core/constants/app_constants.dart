@@ -11,6 +11,14 @@ class AppConstants {
   static const String desarrolladoPor =
       'Producto desarrollado por: Dirección de Informatización';
 
+  /// Las tres líneas legales de Configuración → Acerca de, partidas como en
+  /// el diseño: «XABAL.» cierra la primera línea y «SIGA» abre la segunda.
+  static const String aboutUniversidad = '$universidad XABAL.';
+  static const String aboutDerechos = 'SIGA Todos los derechos reservados.';
+  static const String desarrolladoPorEtiqueta =
+      'Producto desarrollado por: ';
+  static const String desarrolladoPorValor = 'Dirección de Informatización';
+
   /// Avisos al operador cuando no hay Personas sincronizadas. Al operador no
   /// le corresponde la palabra "catálogo": solo necesita saber qué hacer.
   /// El escaneo queda bloqueado porque `processScan` marcaría cualquier

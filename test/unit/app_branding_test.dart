@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:escaner_1/core/constants/app_constants.dart';
@@ -149,8 +150,7 @@ void main() {
       expect(find.text('SIGA'), findsOneWidget);
       expect(find.byKey(const ValueKey('app_brand_logo')), findsOneWidget);
       expect(find.text('Escáner'), findsNothing);
-      // El login vive solo en Ajustes → Cuenta.
-      expect(find.byKey(const ValueKey('session_login_button')), findsNothing);
+      // El login vive en el menú de cuenta que Configuración agrega al AppBar.
       expect(find.byKey(const ValueKey('session_avatar')), findsNothing);
     });
 
@@ -237,7 +237,7 @@ void main() {
     });
 
     testWidgets(
-      'en Ajustes la barra muestra SIGA a la izquierda y sin botón de sesión',
+      'la barra base muestra SIGA a la izquierda y sin botón de cuenta',
       (tester) async {
         final eventoProvider = EventoProvider()
           ..seleccionarEvento(Evento.desayuno);
@@ -267,10 +267,7 @@ void main() {
         expect(find.text('SIGA'), findsOneWidget);
         expect(find.text('Desayuno'), findsNothing);
         expect(find.text('111'), findsNothing);
-        expect(
-          find.byKey(const ValueKey('session_login_button')),
-          findsNothing,
-        );
+        expect(find.byKey(const ValueKey('session_avatar')), findsNothing);
         expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isFalse);
       },
     );
@@ -321,8 +318,38 @@ void main() {
 
       expect(find.text('Cajero'), findsOneWidget);
       expect(find.text('Reporte'), findsOneWidget);
-      expect(find.text('Ajustes'), findsOneWidget);
+      expect(find.text('Configuración'), findsOneWidget);
       expect(find.text('Scans'), findsNothing);
+    });
+
+    testWidgets('Configuración entra completa en el nav a 320 dp', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.18)),
+            child: child!,
+          ),
+          home: Scaffold(
+            bottomNavigationBar: HomeNavBar(
+              selectedIndex: 2,
+              onDestinationSelected: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final etiqueta = tester.renderObject<RenderParagraph>(
+        find.text('Configuración'),
+      );
+      expect(etiqueta.didExceedMaxLines, isFalse);
     });
   });
 

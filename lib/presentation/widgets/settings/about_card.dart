@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/settings_theme.dart';
 import '../../../data/services/app_update_service.dart';
 import 'settings_card.dart';
 import 'update_control.dart';
@@ -41,56 +43,61 @@ class _AboutCardState extends State<AboutCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    // Misma marca que el login, centrada bajo la fila de versión.
-    final estiloMarca = TextStyle(
-      fontSize: 13,
-      color: colorScheme.onSurface.withValues(alpha: 0.7),
-    );
-
     final version = _versionCode == null
         ? AppConstants.appVersion
         : '${AppConstants.appVersion} ($_versionCode)';
 
     return SettingsCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Versión',
-                style: TextStyle(fontSize: 16, color: colorScheme.onSurface),
-              ),
-              Text(
-                version,
-                style: TextStyle(fontSize: 16, color: colorScheme.onSurface),
+              const Text('Versión', style: SettingsTheme.versionLabel),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: SettingsTheme.neutralSoft,
+                  borderRadius: BorderRadius.circular(
+                    SettingsTheme.radiusVersion,
+                  ),
+                ),
+                child: Text(version, style: SettingsTheme.versionValue),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           UpdateControl(service: widget.service),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           const SettingsDivider(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                AppConstants.universidad,
-                style: estiloMarca,
+                AppConstants.aboutUniversidad,
+                style: SettingsTheme.legal,
                 textAlign: TextAlign.center,
               ),
               Text(
-                AppConstants.copyright,
-                style: estiloMarca,
+                AppConstants.aboutDerechos,
+                style: SettingsTheme.legal,
                 textAlign: TextAlign.center,
               ),
-              Text(
-                AppConstants.desarrolladoPor,
-                style: estiloMarca,
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: AppConstants.desarrolladoPorEtiqueta,
+                      style: SettingsTheme.legal,
+                    ),
+                    TextSpan(
+                      text: AppConstants.desarrolladoPorValor,
+                      style: SettingsTheme.legalStrong,
+                    ),
+                  ],
+                ),
                 textAlign: TextAlign.center,
               ),
             ],

@@ -22,7 +22,7 @@ void main() {
       ScannerBlocker(
         icono: Icons.people_outline,
         etiqueta: 'Sin personas',
-        semantica: 'Ir a Ajustes para sincronizar',
+        semantica: 'Ir a Configuración para sincronizar',
         onTap: () => tocados++,
       ),
       ScannerBlocker(

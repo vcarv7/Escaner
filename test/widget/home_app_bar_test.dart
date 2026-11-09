@@ -81,7 +81,7 @@ void main() {
     );
   });
 
-  testWidgets('sin contexto solo queda la marca (pestañas Reporte/Ajustes)', (
+  testWidgets('sin contexto solo queda la marca (pestañas Reporte/Configuración)', (
     tester,
   ) async {
     await montar(
