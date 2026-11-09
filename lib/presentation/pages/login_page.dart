@@ -115,7 +115,6 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
@@ -159,7 +158,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                       ),
-                      _buildFooter(colorScheme),
+                      _buildFooter(),
                     ],
                   ),
                 ),
@@ -347,37 +346,33 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildFooter(ColorScheme colorScheme) {
-    // Bloque de marca centrado bajo el formulario: acompaña la simetría del
-    // login (logo, título y campos también van centrados).
-    final estilo = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant);
-
+  Widget _buildFooter() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Divider(color: colorScheme.outlineVariant),
-        const SizedBox(height: 12),
+      children: const [
         Text(
           'Versión ${AppConstants.appVersion}',
-          style: estilo,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: _muted,
+          ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Text(
           AppConstants.universidad,
-          style: estilo,
+          style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
           textAlign: TextAlign.center,
         ),
         Text(
           AppConstants.copyright,
-          style: estilo,
+          style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
           textAlign: TextAlign.center,
         ),
         Text(
           AppConstants.desarrolladoPor,
-          style: estilo,
+          style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
           textAlign: TextAlign.center,
         ),
       ],
