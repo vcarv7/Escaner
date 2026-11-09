@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../providers/settings_provider.dart';
+import 'fecha_calendario.dart';
 
 /// Sección de fecha del filtro, en vivo: cada cambio llama [onChanged] con el
 /// filtro actualizado. Vive en la página Reporte.
+///
+/// La fecha se elige en un calendario embebido, sin abrir pickers a pantalla
+/// completa. En Rango, el primer toque marca el inicio y el segundo el fin.
 class FiltroFechaSection extends StatelessWidget {
   final FiltroData filtro;
   final ValueChanged<FiltroData> onChanged;
@@ -20,7 +25,7 @@ class FiltroFechaSection extends StatelessWidget {
       children: [
         _buildTipoRangoSelector(),
         const SizedBox(height: 12),
-        _buildFechaSelector(context),
+        _buildFechaSelector(),
       ],
     );
   }
@@ -52,7 +57,9 @@ class FiltroFechaSection extends StatelessWidget {
           selected: filtro.tipoRango == TipoRangoFecha.personalizado,
           onSelected: (selected) {
             if (selected) {
-              onChanged(filtro.copyWith(tipoRango: TipoRangoFecha.personalizado));
+              onChanged(
+                filtro.copyWith(tipoRango: TipoRangoFecha.personalizado),
+              );
             }
           },
         ),
@@ -60,17 +67,22 @@ class FiltroFechaSection extends StatelessWidget {
     );
   }
 
-  Widget _buildFechaSelector(BuildContext context) {
+  Widget _buildFechaSelector() {
     switch (filtro.tipoRangoEffective) {
       case TipoRangoFecha.unico:
-        return ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Fecha'),
-          subtitle: Text(
-            '${filtro.fecha.day}/${filtro.fecha.month}/${filtro.fecha.year}',
-          ),
-          trailing: const Icon(Icons.calendar_today),
-          onTap: () => _seleccionarFechaUnica(context),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildCalendario(rango: false),
+            const SizedBox(height: 8),
+            Text(
+              'Fecha seleccionada: ${_fecha(filtro.fecha)}',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppTheme.lightOnSurface,
+              ),
+            ),
+          ],
         );
       case TipoRangoFecha.predefinido:
         return DropdownButton<RangoPredefinido>(
@@ -103,33 +115,18 @@ class FiltroFechaSection extends StatelessWidget {
           },
         );
       case TipoRangoFecha.personalizado:
-        return Row(
+        final completo = filtro.fechaInicio != null && filtro.fechaFin != null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Inicio', style: TextStyle(fontSize: 12)),
-                subtitle: Text(
-                  filtro.fechaInicio != null
-                      ? '${filtro.fechaInicio!.day}/${filtro.fechaInicio!.month}/${filtro.fechaInicio!.year}'
-                      : 'Seleccionar',
-                ),
-                trailing: const Icon(Icons.calendar_today, size: 20),
-                onTap: () => _seleccionarExtremo(context, esInicio: true),
-              ),
-            ),
-            const Text(' - '),
-            Expanded(
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Fin', style: TextStyle(fontSize: 12)),
-                subtitle: Text(
-                  filtro.fechaFin != null
-                      ? '${filtro.fechaFin!.day}/${filtro.fechaFin!.month}/${filtro.fechaFin!.year}'
-                      : 'Seleccionar',
-                ),
-                trailing: const Icon(Icons.calendar_today, size: 20),
-                onTap: () => _seleccionarExtremo(context, esInicio: false),
+            _buildCalendario(rango: true),
+            const SizedBox(height: 8),
+            Text(
+              _instruccionRango(),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: completo ? FontWeight.w600 : FontWeight.normal,
+                color: completo ? AppTheme.primary : AppTheme.textDescription,
               ),
             ),
           ],
@@ -137,45 +134,60 @@ class FiltroFechaSection extends StatelessWidget {
     }
   }
 
-  Future<void> _seleccionarFechaUnica(BuildContext context) async {
-    final fecha = await showDatePicker(
-      context: context,
-      initialDate: filtro.fecha,
+  Widget _buildCalendario({required bool rango}) {
+    final mesInicial = rango
+        ? (filtro.fechaInicio ?? filtro.fechaFin ?? filtro.fecha)
+        : filtro.fecha;
+    return FechaCalendario(
+      key: ValueKey(rango ? 'calendario_rango' : 'calendario_unico'),
+      rango: rango,
+      seleccion: rango ? null : filtro.fecha,
+      inicio: rango ? filtro.fechaInicio : null,
+      fin: rango ? filtro.fechaFin : null,
+      mesInicial: mesInicial,
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
+      onDia: _onDia,
     );
-    if (fecha != null) {
-      onChanged(filtro.copyWith(fecha: fecha));
-    }
   }
 
-  Future<void> _seleccionarExtremo(
-    BuildContext context, {
-    required bool esInicio,
-  }) async {
-    final fecha = await showDatePicker(
-      context: context,
-      initialDate: esInicio
-          ? (filtro.fechaInicio ?? DateTime.now())
-          : (filtro.fechaFin ?? DateTime.now()),
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-    );
-    if (fecha == null) return;
+  void _onDia(DateTime dia) {
+    if (filtro.tipoRangoEffective == TipoRangoFecha.unico) {
+      onChanged(filtro.copyWith(fecha: dia));
+      return;
+    }
 
-    var inicio = filtro.fechaInicio;
-    var fin = filtro.fechaFin;
-    if (esInicio) {
-      inicio = fecha;
-    } else {
-      fin = fecha;
+    final inicio = filtro.fechaInicio;
+    final fin = filtro.fechaFin;
+
+    // Sin inicio o con un rango ya completo: este toque arranca un rango
+    // nuevo. Con inicio y sin fin: este toque cierra el rango.
+    if (inicio == null || fin != null) {
+      onChanged(filtro.copyWith(fechaInicio: dia, fechaFin: null));
+      return;
     }
-    // Normaliza: si el rango quedó invertido, se intercambia.
-    if (inicio != null && fin != null && inicio.isAfter(fin)) {
-      final tmp = inicio;
-      inicio = fin;
-      fin = tmp;
+
+    var nuevoInicio = inicio;
+    var nuevoFin = dia;
+    if (nuevoFin.isBefore(nuevoInicio)) {
+      final tmp = nuevoInicio;
+      nuevoInicio = nuevoFin;
+      nuevoFin = tmp;
     }
-    onChanged(filtro.copyWith(fechaInicio: inicio, fechaFin: fin));
+    onChanged(filtro.copyWith(fechaInicio: nuevoInicio, fechaFin: nuevoFin));
   }
+
+  String _instruccionRango() {
+    final inicio = filtro.fechaInicio;
+    final fin = filtro.fechaFin;
+    if (inicio == null) {
+      return 'Tocá el día de inicio y después el día de fin.';
+    }
+    if (fin == null) {
+      return 'Ahora tocá el día de fin.';
+    }
+    return 'Del ${_fecha(inicio)} al ${_fecha(fin)}';
+  }
+
+  String _fecha(DateTime fecha) => '${fecha.day}/${fecha.month}/${fecha.year}';
 }
