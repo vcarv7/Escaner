@@ -39,14 +39,14 @@ class ScanItemConstants {
   static const String solapinesPlural = 'Solapines';
   static const String tarjetasPlural = 'Tarjetas';
 
-  static const double cardMargin = 10.0;
+  static const double cardMargin = 12.0;
   static const double avatarRadius = 20.0;
 
-  static const double nombreFontSize = 20.0;
-  static const double infoFontSize = 17.0;
-  static const double badgeFontSize = 16.0;
-  static const double cardPadding = 20.0;
-  static const double badgeIconSize = 56.0;
+  static const double nombreFontSize = 18.5;
+  static const double infoFontSize = 14.5;
+  static const double badgeFontSize = 13.5;
+  static const double cardPadding = 16.0;
+  static const double badgeIconSize = 52.0;
 
   static IconData getSolapineIcon() => Icons.tag;
   static IconData getTarjetaIcon() => Icons.credit_card;
@@ -83,7 +83,7 @@ class ScanItemConstants {
   /// Etiqueta humana del estado del escaneo.
   static String statusLabel(ScanStatus status) {
     return switch (status) {
-      ScanStatus.reserved => 'Reservado',
+      ScanStatus.reserved => 'Acceso Exitoso',
       ScanStatus.inactive => 'Usuario Inactivo',
       ScanStatus.denied => 'Acceso Denegado',
       ScanStatus.notReserved => 'No reservado',
@@ -131,7 +131,8 @@ class ScanItemConstants {
     }
 
     final eventosText = partes.isEmpty ? '' : ', ${partes.join(', ')}';
-    return '${record.personaNombre ?? statusText}, solapín '
+    final credencial = record.type == ScanType.tarjeta ? 'tarjeta' : 'solapín';
+    return '${record.personaNombre ?? statusText}, $credencial '
         '${record.personaSolapine ?? record.code}, $categoriaText'
         '$eventosText, $statusText';
   }

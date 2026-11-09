@@ -16,22 +16,47 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: FiltroPuertasSection(
-              filtro: inicial,
-              onChanged: capturar,
-            ),
+            child: FiltroPuertasSection(filtro: inicial, onChanged: capturar),
           ),
         ),
       ),
     );
   }
 
-  testWidgets('tocar una puerta emite el filtro con esa puerta',
-      (tester) async {
-    FiltroData? emitido;
-    await montar(tester, FiltroData(fecha: DateTime(2026, 10, 9)),
-        (f) => emitido = f);
+  Future<void> elegirComplejo(WidgetTester tester, String complejo) async {
+    await tester.tap(find.byKey(const ValueKey('filtro_puertas_complejo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(complejo).last);
+    await tester.pumpAndSettle();
+  }
 
+  testWidgets('sin complejo no muestra puertas', (tester) async {
+    await montar(tester, FiltroData(fecha: DateTime(2026, 10, 9)), (_) {});
+
+    expect(find.text('Elegí un complejo para ver sus puertas'), findsOneWidget);
+    expect(find.text('111'), findsNothing);
+  });
+
+  testWidgets('al elegir un complejo muestra solo sus puertas', (tester) async {
+    await montar(tester, FiltroData(fecha: DateTime(2026, 10, 9)), (_) {});
+
+    await elegirComplejo(tester, 'Complejo 2');
+
+    expect(find.text('221'), findsOneWidget);
+    expect(find.text('111'), findsNothing);
+  });
+
+  testWidgets('tocar una puerta emite el filtro con esa puerta', (
+    tester,
+  ) async {
+    FiltroData? emitido;
+    await montar(
+      tester,
+      FiltroData(fecha: DateTime(2026, 10, 9)),
+      (f) => emitido = f,
+    );
+
+    await elegirComplejo(tester, 'Complejo 1');
     await tester.tap(find.text('111'));
     await tester.pump();
 
@@ -42,10 +67,7 @@ void main() {
     FiltroData? emitido;
     await montar(
       tester,
-      FiltroData(
-        fecha: DateTime(2026, 10, 9),
-        puertas: ['111'],
-      ),
+      FiltroData(fecha: DateTime(2026, 10, 9), puertas: ['111']),
       (f) => emitido = f,
     );
 

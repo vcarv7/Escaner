@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/scanner_theme.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
 import 'scan_item_constants.dart';
@@ -33,14 +34,12 @@ class ScanCardEvents extends StatelessWidget {
       children: [
         for (final denegado in denegados)
           _buildEventoRow(
-            context,
             evento: denegado.evento,
             puerta: denegado.ultimo.puerta,
             denegado: true,
           ),
         if (!denegados.any((d) => d.evento == ref.evento))
           _buildEventoRow(
-            context,
             evento: ref.evento,
             puerta: ref.puerta,
             denegado: ref.status == ScanStatus.denied,
@@ -49,17 +48,14 @@ class ScanCardEvents extends StatelessWidget {
     );
   }
 
-  Widget _buildEventoRow(
-    BuildContext context, {
+  Widget _buildEventoRow({
     required Evento evento,
     String? puerta,
     required bool denegado,
   }) {
-    final color = denegado
-        ? Colors.red.shade700
-        : Theme.of(context).colorScheme.primary;
+    final color = denegado ? ScannerTheme.dangerFg : ScannerTheme.brand700;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 2),
       child: Row(
         children: [
           Icon(
@@ -82,11 +78,18 @@ class ScanCardEvents extends StatelessWidget {
           ),
           if (puerta != null) ...[
             const SizedBox(width: 8),
-            Icon(Icons.door_front_door, size: 18, color: Colors.grey.shade600),
+            const Icon(
+              Icons.door_front_door,
+              size: 15,
+              color: ScannerTheme.inkMuted,
+            ),
             const SizedBox(width: 4),
             Text(
               puerta,
-              style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: ScannerTheme.inkSoft,
+              ),
             ),
           ],
         ],

@@ -25,44 +25,46 @@ void main() {
       repository: mockRepository,
       cacheService: mockCacheService,
     );
-    when(mockRepository.getAllPersonas()).thenAnswer((_) async => const [
-          Persona(
-            idPersona: '1',
-            codigoSolapin: 'ABC001',
-            solapin: '001',
-            nombreCompleto: 'Uno',
-          ),
-          Persona(
-            idPersona: '2',
-            codigoSolapin: 'ABC002',
-            solapin: '002',
-            nombreCompleto: 'Dos',
-          ),
-          Persona(
-            idPersona: '3',
-            codigoSolapin: 'ABC003',
-            solapin: '003',
-            nombreCompleto: 'Tres',
-          ),
-          Persona(
-            idPersona: '4',
-            codigoSolapin: 'ABC004',
-            solapin: '004',
-            nombreCompleto: 'Cuatro',
-          ),
-          Persona(
-            idPersona: '5',
-            codigoSolapin: 'ABC005',
-            solapin: '005',
-            nombreCompleto: 'Cinco',
-          ),
-          Persona(
-            idPersona: '6',
-            codigoSolapin: 'ABC006',
-            solapin: '006',
-            nombreCompleto: 'Seis',
-          ),
-        ]);
+    when(mockRepository.getAllPersonas()).thenAnswer(
+      (_) async => const [
+        Persona(
+          idPersona: '1',
+          codigoSolapin: 'ABC001',
+          solapin: '001',
+          nombreCompleto: 'Uno',
+        ),
+        Persona(
+          idPersona: '2',
+          codigoSolapin: 'ABC002',
+          solapin: '002',
+          nombreCompleto: 'Dos',
+        ),
+        Persona(
+          idPersona: '3',
+          codigoSolapin: 'ABC003',
+          solapin: '003',
+          nombreCompleto: 'Tres',
+        ),
+        Persona(
+          idPersona: '4',
+          codigoSolapin: 'ABC004',
+          solapin: '004',
+          nombreCompleto: 'Cuatro',
+        ),
+        Persona(
+          idPersona: '5',
+          codigoSolapin: 'ABC005',
+          solapin: '005',
+          nombreCompleto: 'Cinco',
+        ),
+        Persona(
+          idPersona: '6',
+          codigoSolapin: 'ABC006',
+          solapin: '006',
+          nombreCompleto: 'Seis',
+        ),
+      ],
+    );
     when(mockRepository.hasCache()).thenAnswer((_) async => true);
     when(mockCacheService.loadMeta()).thenAnswer((_) async => null);
     await personaProvider.loadFromCache();
@@ -112,15 +114,17 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('el feed del escáner muestra como máximo el límite',
-      (tester) async {
+  testWidgets('el feed del escáner muestra como máximo el límite', (
+    tester,
+  ) async {
     await montar(tester, filtro: null, limite: 3);
 
     expect(find.byType(ScanRecordCard), findsNWidgets(3));
   });
 
-  testWidgets('el feed del escáner cambia el contador por la franja del plan',
-      (tester) async {
+  testWidgets('el feed del escáner cambia el contador por la franja del plan', (
+    tester,
+  ) async {
     await montar(
       tester,
       filtro: null,
@@ -138,8 +142,13 @@ void main() {
 
   testWidgets('el feed solo muestra los escaneos de HOY', (tester) async {
     final ayer = DateTime.now().subtract(const Duration(days: 1));
-    scanProvider.processScan('ABC005', Evento.desayuno, '111', personaProvider,
-        timestamp: ayer);
+    scanProvider.processScan(
+      'ABC005',
+      Evento.desayuno,
+      '111',
+      personaProvider,
+      timestamp: ayer,
+    );
 
     await montar(tester, filtro: null, limite: 3);
     expect(find.byType(ScanRecordCard), findsNWidgets(3));
@@ -153,23 +162,38 @@ void main() {
 
   testWidgets('el feed se filtra por el evento seleccionado', (tester) async {
     // Los 4 sembrados son desayuno de HOY.
-    await montar(tester, filtro: null, limite: 3, eventoActual: Evento.desayuno);
+    await montar(
+      tester,
+      filtro: null,
+      limite: 3,
+      eventoActual: Evento.desayuno,
+    );
     expect(find.byType(ScanRecordCard), findsNWidgets(3));
 
     // Cambiar de evento arranca vacío hasta que se escanee de ese evento.
     await montar(
-        tester, filtro: null, limite: 3, eventoActual: Evento.desayunoDoble);
+      tester,
+      filtro: null,
+      limite: 3,
+      eventoActual: Evento.desayunoDoble,
+    );
     expect(find.byType(ScanRecordCard), findsNothing);
     expect(find.text('Sin resultados'), findsOneWidget);
 
     scanProvider.processScan('ABC005', Evento.almuerzo, '111', personaProvider);
-    await montar(tester, filtro: null, limite: 3, eventoActual: Evento.almuerzo);
+    await montar(
+      tester,
+      filtro: null,
+      limite: 3,
+      eventoActual: Evento.almuerzo,
+    );
     expect(find.byType(ScanRecordCard), findsOneWidget);
     expect(find.text('Cinco'), findsOneWidget);
   });
 
-  testWidgets('en Reporte (limite null) se ven todos los resultados',
-      (tester) async {
+  testWidgets('en Reporte (limite null) se ven todos los resultados', (
+    tester,
+  ) async {
     await montar(
       tester,
       filtro: FiltroData(fecha: DateTime.now()),
@@ -177,8 +201,23 @@ void main() {
     );
 
     expect(find.byType(ScanRecordCard), findsNWidgets(4));
-    // El contador de Reporte refleja el conjunto filtrado.
-    expect(find.text('4 Solapines'), findsOneWidget);
+    // El resumen de Reporte refleja el conjunto filtrado.
+    final resumenSolapines = find.byKey(
+      const ValueKey('reporte_resumen_solapines'),
+    );
+    expect(resumenSolapines, findsOneWidget);
+    expect(
+      find.descendant(of: resumenSolapines, matching: find.text('4')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: resumenSolapines, matching: find.text('Solapines')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('reporte_resumen_tarjetas')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('sin coincidencias muestra el EmptyState', (tester) async {

@@ -28,7 +28,6 @@ import '../widgets/dialogs/evento_selector_dialog.dart';
 import '../widgets/dialogs/puerta_selector_dialog.dart';
 import '../widgets/dialogs/filtro_seccion_dialog.dart';
 import '../widgets/plan/plan_dialog.dart';
-import '../widgets/common/akar_icon.dart';
 import '../widgets/common/empty_state.dart';
 import '../widgets/common/siga_dots_loader.dart';
 import '../widgets/filtros/filtro_eventos_section.dart';
@@ -36,7 +35,7 @@ import '../widgets/filtros/filtro_fecha_section.dart';
 import '../widgets/filtros/filtro_puertas_section.dart';
 import '../widgets/filtros/filtro_denegados_section.dart';
 import '../widgets/reporte/exportar_solapines.dart';
-import '../widgets/reporte/importar_solapines.dart';
+import '../widgets/reporte/reporte_export_fab.dart';
 import 'login_page.dart';
 import 'reporte_page.dart';
 import 'settings_page.dart';
@@ -404,9 +403,12 @@ class _HomePageState extends State<HomePage> {
                   SettingsPage(syncKey: _syncKey),
                 ],
               ),
+              // Reporte solo conserva Exportar, en un FAB compacto.
               floatingActionButton: switch (_selectedIndex) {
                 0 => _manualFab(mensajeBloqueo),
-                1 => _reporteFabs(context),
+                1 => ReporteExportFab(
+                  onPressed: () => exportarSolapines(context),
+                ),
                 _ => null,
               },
               bottomNavigationBar: HomeNavBar(
@@ -537,40 +539,6 @@ class _HomePageState extends State<HomePage> {
         ),
         child: const Icon(Icons.person_add_alt_1_rounded, size: 28),
       ),
-    );
-  }
-
-  Widget _reporteFabs(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Semantics(
-          label: 'Importar lista de accesos desde Excel',
-          child: FloatingActionButton.extended(
-            key: const ValueKey('fab_importar'),
-            heroTag: 'fab_importar',
-            onPressed: () => importarSolapines(context),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            icon: const AkarIcon(nombre: 'download', tamano: 24),
-            label: const Text('Importar'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Semantics(
-          label: 'Exportar escaneos a Excel',
-          child: FloatingActionButton.extended(
-            key: const ValueKey('fab_exportar'),
-            heroTag: 'fab_exportar',
-            onPressed: () => exportarSolapines(context),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            icon: const AkarIcon(nombre: 'share-box', tamano: 24),
-            label: const Text('Exportar'),
-          ),
-        ),
-      ],
     );
   }
 }

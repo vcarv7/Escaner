@@ -5,8 +5,9 @@ import 'package:escaner_1/domain/entities/scan_record.dart';
 import 'package:escaner_1/presentation/widgets/scan_item/scan_record_card.dart';
 
 void main() {
-  testWidgets('muestra solo el último evento, no el acumulado del día',
-      (tester) async {
+  testWidgets('muestra solo el último evento, no el acumulado del día', (
+    tester,
+  ) async {
     final record = ScanRecord(
       id: '1',
       code: 'ABC123',
@@ -29,12 +30,14 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.text('Desayuno'), findsNothing);
-    expect(find.text('Reservado'), findsOneWidget);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
   });
 
   testWidgets('sin eventos no desborda', (tester) async {
@@ -50,15 +53,18 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.text('Ana Lopez'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('sin filtro: el denegado del día se lista sin chip',
-      (tester) async {
+  testWidgets('sin filtro: el denegado del día se lista sin chip', (
+    tester,
+  ) async {
     final record = ScanRecord(
       id: '3',
       code: 'ABC001',
@@ -85,12 +91,14 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.text('Desayuno'), findsOneWidget);
     expect(find.text('Doble desayuno'), findsOneWidget);
-    expect(find.text('Reservado'), findsOneWidget);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
     // El contador chiquito ya no existe.
     expect(find.textContaining('Denegado ×'), findsNothing);
   });
@@ -123,15 +131,18 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.text('Acceso múltiple ×2'), findsOneWidget);
     expect(find.text('Denegado ×3'), findsNothing);
   });
 
-  testWidgets('con filtro de desayuno el primer denegado muestra ×1',
-      (tester) async {
+  testWidgets('con filtro de desayuno el primer denegado muestra ×1', (
+    tester,
+  ) async {
     final record = ScanRecord(
       id: '5',
       code: 'ABC001',
@@ -171,11 +182,12 @@ void main() {
     expect(find.text('Desayuno'), findsOneWidget);
     expect(find.text('Acceso múltiple ×1'), findsOneWidget);
     expect(find.text('Doble desayuno'), findsNothing);
-    expect(find.text('Reservado'), findsNothing);
+    expect(find.text('Acceso Exitoso'), findsNothing);
   });
 
-  testWidgets('con filtro de doble desayuno no se cuela el denegado',
-      (tester) async {
+  testWidgets('con filtro de doble desayuno no se cuela el denegado', (
+    tester,
+  ) async {
     final record = ScanRecord(
       id: '6',
       code: 'ABC001',
@@ -213,52 +225,55 @@ void main() {
     );
 
     expect(find.text('Doble desayuno'), findsOneWidget);
-    expect(find.text('Reservado'), findsOneWidget);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
     expect(find.textContaining('Acceso Denegado'), findsNothing);
     expect(find.textContaining('Denegado ×'), findsNothing);
   });
 
-  testWidgets('la referencia contextual manda: muestra ese escaneo y su fecha',
-      (tester) async {
-    final record = ScanRecord(
-      id: '7',
-      code: 'ABC001',
-      type: ScanType.solapine,
-      scannedAt: DateTime(2026, 10, 8, 8),
-      personaNombre: 'Pedro',
-      personaSolapine: '1234',
-      eventos: [
-        EventoScan(
-          evento: Evento.desayuno,
-          timestamp: DateTime(2026, 10, 8, 8),
-        ),
-        EventoScan(
-          evento: Evento.almuerzo,
-          timestamp: DateTime(2026, 10, 9, 12),
-          puerta: '222',
-        ),
-      ],
-      status: ScanStatus.reserved,
-    );
+  testWidgets(
+    'la referencia contextual manda: muestra ese escaneo y su fecha',
+    (tester) async {
+      final record = ScanRecord(
+        id: '7',
+        code: 'ABC001',
+        type: ScanType.solapine,
+        scannedAt: DateTime(2026, 10, 8, 8),
+        personaNombre: 'Pedro',
+        personaSolapine: '1234',
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 8, 8),
+          ),
+          EventoScan(
+            evento: Evento.almuerzo,
+            timestamp: DateTime(2026, 10, 9, 12),
+            puerta: '222',
+          ),
+        ],
+        status: ScanStatus.reserved,
+      );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ScanRecordCard(
-            record: record,
-            referencia: record.eventos.first,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ScanRecordCard(
+              record: record,
+              referencia: record.eventos.first,
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('Desayuno'), findsOneWidget);
-    expect(find.text('Almuerzo'), findsNothing);
-    expect(find.textContaining('08/10/26'), findsOneWidget);
-  });
+      expect(find.text('Desayuno'), findsOneWidget);
+      expect(find.text('Almuerzo'), findsNothing);
+      expect(find.textContaining('08/10/26'), findsOneWidget);
+    },
+  );
 
-  testWidgets('un código fuera del catálogo se muestra como Usuario Inactivo',
-      (tester) async {
+  testWidgets('un código fuera del catálogo se muestra como Usuario Inactivo', (
+    tester,
+  ) async {
     final record = ScanRecord(
       id: '8',
       code: 'XYZ999',
@@ -275,7 +290,9 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.text('Usuario Inactivo'), findsOneWidget);
@@ -300,7 +317,9 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.text('VC'), findsOneWidget);
@@ -324,14 +343,17 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.byIcon(Icons.tag), findsOneWidget);
   });
 
-  testWidgets('dos puertas el mismo día muestran "Acceso cruzado"',
-      (tester) async {
+  testWidgets('dos puertas el mismo día muestran "Acceso cruzado"', (
+    tester,
+  ) async {
     final record = ScanRecord(
       id: '11',
       code: 'ABC001',
@@ -356,14 +378,17 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.text('Acceso cruzado ×1'), findsOneWidget);
   });
 
-  testWidgets('puerta repetida más otra puerta muestran ambos tipos',
-      (tester) async {
+  testWidgets('puerta repetida más otra puerta muestran ambos tipos', (
+    tester,
+  ) async {
     final record = ScanRecord(
       id: '12',
       code: 'ABC001',
@@ -394,14 +419,44 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.text('Acceso múltiple y cruzado ×2'), findsOneWidget);
   });
 
-  testWidgets('un registro manual sin persona muestra solo el solapín',
-      (tester) async {
+  testWidgets('una tarjeta muestra "Tarjeta: <code>"', (tester) async {
+    final record = ScanRecord(
+      id: '14',
+      code: 'ABCDEF',
+      type: ScanType.tarjeta,
+      scannedAt: DateTime(2026, 11, 9, 8),
+      personaSolapine: 'ABCDEF',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 11, 9, 8),
+          puerta: '111',
+        ),
+      ],
+      status: ScanStatus.reserved,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
+    );
+
+    expect(find.text('Tarjeta: ABCDEF'), findsOneWidget);
+    expect(find.text('Solapín: ABCDEF'), findsNothing);
+  });
+
+  testWidgets('un registro manual sin persona muestra solo el solapín', (
+    tester,
+  ) async {
     final record = ScanRecord(
       id: '13',
       code: 'T99999',
@@ -419,11 +474,13 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ScanRecordCard(record: record))),
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
     );
 
     expect(find.text('Solapín: T99999'), findsOneWidget);
-    expect(find.text('Reservado'), findsOneWidget);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
     // Sin persona no hay categoría que mostrar.
     expect(find.text('Interno'), findsNothing);
     expect(find.text('Externo'), findsNothing);

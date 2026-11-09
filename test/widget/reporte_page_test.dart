@@ -44,4 +44,18 @@ void main() {
     expect(find.text('Fecha'), findsNothing);
     expect(find.text('Evento y Puerta'), findsNothing);
   });
+
+  testWidgets('sin registros no muestra resumen ni acciones en el body', (
+    tester,
+  ) async {
+    await montar(tester);
+
+    expect(
+      find.byKey(const ValueKey('reporte_resumen_solapines')),
+      findsNothing,
+    );
+    // Importar vive en Configuración y Exportar es el FAB del HomePage.
+    expect(find.text('Importar'), findsNothing);
+    expect(find.text('Exportar'), findsNothing);
+  });
 }
