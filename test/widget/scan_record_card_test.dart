@@ -37,7 +37,7 @@ void main() {
 
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.text('Desayuno'), findsNothing);
-    expect(find.text('Reservado'), findsOneWidget);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
   });
 
   testWidgets('sin eventos no desborda', (tester) async {
@@ -98,7 +98,7 @@ void main() {
 
     expect(find.text('Desayuno'), findsOneWidget);
     expect(find.text('Doble desayuno'), findsOneWidget);
-    expect(find.text('Reservado'), findsOneWidget);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
     // El contador chiquito ya no existe.
     expect(find.textContaining('Denegado ×'), findsNothing);
   });
@@ -182,7 +182,7 @@ void main() {
     expect(find.text('Desayuno'), findsOneWidget);
     expect(find.text('Acceso múltiple ×1'), findsOneWidget);
     expect(find.text('Doble desayuno'), findsNothing);
-    expect(find.text('Reservado'), findsNothing);
+    expect(find.text('Acceso Exitoso'), findsNothing);
   });
 
   testWidgets('con filtro de doble desayuno no se cuela el denegado', (
@@ -225,7 +225,7 @@ void main() {
     );
 
     expect(find.text('Doble desayuno'), findsOneWidget);
-    expect(find.text('Reservado'), findsOneWidget);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
     expect(find.textContaining('Acceso Denegado'), findsNothing);
     expect(find.textContaining('Denegado ×'), findsNothing);
   });
@@ -480,7 +480,7 @@ void main() {
     );
 
     expect(find.text('Solapín: T99999'), findsOneWidget);
-    expect(find.text('Reservado'), findsOneWidget);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
     // Sin persona no hay categoría que mostrar.
     expect(find.text('Interno'), findsNothing);
     expect(find.text('Externo'), findsNothing);

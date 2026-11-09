@@ -63,7 +63,7 @@ class ScanCardFooter extends StatelessWidget {
         return const SizedBox.shrink();
       case ScanStatus.reserved:
         return _badge(
-          texto: 'Reservado',
+          texto: 'Acceso Exitoso',
           icono: Icons.check_rounded,
           fondo: ScannerTheme.okBg,
           borde: ScannerTheme.okBorder,

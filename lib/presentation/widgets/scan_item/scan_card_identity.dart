@@ -64,7 +64,7 @@ class ScanCardIdentity extends StatelessWidget {
       height: ScanItemConstants.badgeIconSize,
       decoration: BoxDecoration(
         color: ScanItemColors.getBackgroundColor(isSolapine),
-        borderRadius: BorderRadius.circular(14),
+        shape: BoxShape.circle,
       ),
       child: Icon(
         isSolapine

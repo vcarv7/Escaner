@@ -43,7 +43,7 @@ void main() {
           referencia: null,
           eventosFiltrados: const [],
         ),
-        'Victor Cardoso, solapín 001, Interno, Reservado',
+        'Victor Cardoso, solapín 001, Interno, Acceso Exitoso',
       );
     });
 
@@ -147,13 +147,16 @@ void main() {
         eventosFiltrados: const [],
       );
 
-      expect(label, contains(', Comida, Reservado'));
+      expect(label, contains(', Comida, Acceso Exitoso'));
     });
   });
 
   group('ScanItemConstants.statusLabel', () {
     test('etiqueta cada estado', () {
-      expect(ScanItemConstants.statusLabel(ScanStatus.reserved), 'Reservado');
+      expect(
+        ScanItemConstants.statusLabel(ScanStatus.reserved),
+        'Acceso Exitoso',
+      );
       expect(
         ScanItemConstants.statusLabel(ScanStatus.denied),
         'Acceso Denegado',

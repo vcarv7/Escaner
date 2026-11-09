@@ -83,7 +83,7 @@ class ScanItemConstants {
   /// Etiqueta humana del estado del escaneo.
   static String statusLabel(ScanStatus status) {
     return switch (status) {
-      ScanStatus.reserved => 'Reservado',
+      ScanStatus.reserved => 'Acceso Exitoso',
       ScanStatus.inactive => 'Usuario Inactivo',
       ScanStatus.denied => 'Acceso Denegado',
       ScanStatus.notReserved => 'No reservado',
