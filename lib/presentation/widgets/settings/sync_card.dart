@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/persona_provider.dart';
-import '../overlay/overlay_message.dart';
 import '../sync_progress_inline.dart';
 import 'settings_card.dart';
+import 'sync_action.dart';
 import 'sync_error_visual.dart';
 
 /// Tarjeta SINCRONIZACIÓN: lista de personas, botón/progreso y último sync.
@@ -44,7 +44,7 @@ class SyncCard extends StatelessWidget {
                     key: const ValueKey('settings_sync_button'),
                     onPressed: !haySesion
                         ? null
-                        : () => _startSync(context, personaProvider),
+                        : () => sincronizarPersonas(context, personaProvider),
                     icon: const Icon(Icons.sync_rounded),
                     label: Text(
                       haySesion
@@ -110,41 +110,5 @@ class SyncCard extends StatelessWidget {
 
   String _formatDateTime(DateTime dt) {
     return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-  }
-
-  /// Inicia la sincronización. El progreso es inline (la card muestra la
-  /// barra en lugar del botón), así que aquí solo se espera el resultado y
-  /// se muestra el mensaje que corresponda: éxito, cancelación (neutro) o
-  /// error (rojo + fila inline en la card).
-  Future<void> _startSync(
-    BuildContext context,
-    PersonaProvider personaProvider,
-  ) async {
-    final success = await personaProvider.syncPersonas();
-    if (!context.mounted) return;
-
-    if (success) {
-      final fotos = personaProvider.syncFotosTotal;
-      final pendientes = personaProvider.syncFotosFallidas;
-      final detalleFotos = fotos == 0
-          ? ''
-          : ' y ${personaProvider.syncFotosGuardadas} fotos guardadas'
-                '${pendientes > 0 ? ' ($pendientes pendientes para la próxima)' : ''}';
-      OverlayMessage.success(
-        context,
-        'Sincronización completa: ${personaProvider.totalCount} personas'
-        '$detalleFotos',
-      );
-    } else if (personaProvider.syncWasCancelled) {
-      OverlayMessage.info(
-        context,
-        'Sincronización cancelada. Se conserva lo que ya estaba guardado.',
-      );
-    } else {
-      OverlayMessage.error(
-        context,
-        personaProvider.error ?? 'Error al sincronizar',
-      );
-    }
   }
 }

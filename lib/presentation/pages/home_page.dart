@@ -8,16 +8,18 @@ import '../../data/services/auto_delete_service.dart';
 import '../../domain/entities/evento.dart';
 import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
-import '../providers/scan_feedback_provider.dart';
 import '../providers/evento_provider.dart';
 import '../providers/persona_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/puerta_provider.dart';
 import '../providers/plan_provider.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/scanner/scanner_widget.dart';
 import '../widgets/scanner/scan_flow.dart';
+import '../widgets/scanner/scanner_blockers.dart';
 import '../widgets/scanner/scanner_metrics_bar.dart';
 import '../widgets/scan_item/scan_feed_card.dart';
+import '../widgets/settings/sync_action.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_nav_bar.dart';
 import '../widgets/dialogs/add_manual_dialog.dart';
@@ -34,6 +36,7 @@ import '../widgets/filtros/filtro_puertas_section.dart';
 import '../widgets/filtros/filtro_denegados_section.dart';
 import '../widgets/reporte/exportar_solapines.dart';
 import '../widgets/reporte/importar_solapines.dart';
+import 'login_page.dart';
 import 'reporte_page.dart';
 import 'settings_page.dart';
 
@@ -53,6 +56,9 @@ class _HomePageState extends State<HomePage> {
   bool _minLoaderCumplido = false;
   Timer? _minLoaderTimer;
   StreamSubscription<AutoDeleteNotification>? _cleanupSubscription;
+  final GlobalKey _syncKey = GlobalKey(debugLabel: 'sync_section');
+  AuthProvider? _auth;
+  bool _eraAutenticado = false;
 
   @override
   void initState() {
@@ -78,7 +84,51 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_auth != null) return;
+    _auth = context.read<AuthProvider>();
+    _eraAutenticado = _auth!.isAuthenticated;
+    _auth!.addListener(_onAuthChanged);
+  }
+
+  /// Cualquier login correcto (chip, Cuenta o restauración) deja al operador
+  /// en Ajustes → Sincronización y dispara la sincronización automática.
+  void _onAuthChanged() {
+    final autenticado = _auth!.isAuthenticated;
+    if (autenticado && !_eraAutenticado) {
+      _eraAutenticado = true;
+      _irASincronizar(autoSync: true);
+    } else {
+      _eraAutenticado = autenticado;
+    }
+  }
+
+  void _irASincronizar({bool autoSync = false}) {
+    if (!mounted) return;
+    setState(() => _selectedIndex = 2);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _syncKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 250),
+          alignment: 0,
+        );
+      }
+      if (autoSync) {
+        final persona = context.read<PersonaProvider>();
+        if (!persona.isSyncing) {
+          unawaited(sincronizarPersonas(context, persona));
+        }
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _auth?.removeListener(_onAuthChanged);
     _minLoaderTimer?.cancel();
     _cleanupSubscription?.cancel();
     super.dispose();
@@ -121,70 +171,12 @@ class _HomePageState extends State<HomePage> {
 
   /// El escaneo (cámara o manual) vive en `scan_flow.dart`; acá solo se
   /// conecta con los widgets de la página.
-  void _onItemScanned(String code) => registrarScan(
-    context,
-    code,
-    feedback: context.read<ScanFeedbackProvider>(),
-  );
+  void _onItemScanned(String code) => registrarScan(context, code);
 
   void _showAddManualDialog() => AddManualDialog.show(
     context,
-    (code) => registrarScan(
-      context,
-      code,
-      manual: true,
-      feedback: context.read<ScanFeedbackProvider>(),
-    ),
+    (code) => registrarScan(context, code, manual: true),
   );
-
-  /// Acción que resuelve el bloqueo, según lo que falte. Sin evento o puerta
-  /// abre el mismo selector del AppBar; sin plan, el diálogo del plan.
-  ({String label, VoidCallback onTap})? _accionBloqueo(
-    BloqueoEscaneo bloqueo,
-    EventoProvider eventoProvider,
-    PuertaProvider puertaProvider,
-    PlanProvider planProvider,
-    ScanProvider scanProvider,
-  ) {
-    switch (bloqueo.motivo) {
-      case MotivoBloqueo.catalogo:
-        return (
-          label: 'Ir a Ajustes',
-          onTap: () => setState(() => _selectedIndex = 2),
-        );
-      case MotivoBloqueo.evento:
-        return (
-          label: 'Seleccionar evento',
-          onTap: () => EventoSelectorDialog.show(context),
-        );
-      case MotivoBloqueo.puerta:
-        return (
-          label: 'Seleccionar puerta',
-          onTap: () async {
-            final puerta = await PuertaSelectorDialog.show(
-              context,
-              initialPuerta: puertaProvider.puertaSeleccionada,
-            );
-            if (puerta != null) {
-              puertaProvider.seleccionarPuerta(puerta);
-            }
-          },
-        );
-      case MotivoBloqueo.plan:
-        final evento = eventoProvider.eventoActual;
-        if (evento == null) return null;
-        final hoy = DateTime.now();
-        final sinPlan = planProvider.limiteDe(evento, hoy) == null;
-        return (
-          label: sinPlan ? 'Crear plan' : 'Ajustar plan',
-          onTap: () => PlanDialog.show(
-            context,
-            evento: evento,
-            consumidas: scanProvider.pasesValidosLocales(evento, hoy),
-          ),
-        );
-    }
-  }
 
   /// Iconos del AppBar de Reporte: fecha, evento y puerta abren sus diálogos
   /// de filtro (aplican en vivo). Quitar filtros se hace desde los chips de
@@ -320,15 +312,66 @@ class _HomePageState extends State<HomePage> {
               planMensaje: planMensaje,
             );
             final mensajeBloqueo = bloqueo?.mensaje;
-            final accionBloqueo = bloqueo == null
-                ? null
-                : _accionBloqueo(
-                    bloqueo,
-                    eventoProvider,
-                    puertaProvider,
-                    planProvider,
-                    provider,
-                  );
+
+            // Un chip por cada motivo real que impide escanear. No se usa la
+            // prioridad de `bloqueoEscaneo`: el operador ve todo lo que falta.
+            final blockers = <ScannerBlocker>[
+              if (!personaProvider.puedeEscanear)
+                ScannerBlocker(
+                  icono: Icons.people_outline,
+                  etiqueta: 'Sin personas',
+                  semantica: 'Iniciar sesión y sincronizar',
+                  onTap: () async {
+                    final auth = context.read<AuthProvider>();
+                    if (auth.isAuthenticated) {
+                      _irASincronizar();
+                      return;
+                    }
+                    await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(builder: (_) => const LoginPage()),
+                    );
+                    if (!context.mounted) return;
+                    if (context.read<AuthProvider>().isAuthenticated) {
+                      _irASincronizar();
+                    }
+                  },
+                ),
+              if (!eventoProvider.tieneEventoSeleccionado)
+                ScannerBlocker(
+                  icono: Icons.restaurant,
+                  etiqueta: 'Sin evento',
+                  semantica: 'Seleccionar evento',
+                  onTap: () => EventoSelectorDialog.show(context),
+                ),
+              if (eventoActual != null && planMensaje != null)
+                ScannerBlocker(
+                  icono: Icons.inventory_2_outlined,
+                  etiqueta: planProvider.limiteDe(eventoActual, hoy) == null
+                      ? 'Sin plan'
+                      : 'Plan agotado',
+                  semantica: 'Ajustar plan',
+                  onTap: () => PlanDialog.show(
+                    context,
+                    evento: eventoActual,
+                    consumidas: provider.pasesValidosLocales(eventoActual, hoy),
+                  ),
+                ),
+              if (!puertaProvider.tienePuertaSeleccionada)
+                ScannerBlocker(
+                  icono: Icons.door_front_door,
+                  etiqueta: 'Sin puerta',
+                  semantica: 'Seleccionar puerta',
+                  onTap: () async {
+                    final puerta = await PuertaSelectorDialog.show(
+                      context,
+                      initialPuerta: puertaProvider.puertaSeleccionada,
+                    );
+                    if (puerta != null) {
+                      puertaProvider.seleccionarPuerta(puerta);
+                    }
+                  },
+                ),
+            ];
 
             final enEscanner = _selectedIndex == 0;
 
@@ -350,13 +393,12 @@ class _HomePageState extends State<HomePage> {
                     eventoProvider,
                     isLargeScreen,
                     mensajeBloqueo,
-                    accionBloqueo,
-                    bloqueo?.motivo == MotivoBloqueo.plan,
+                    blockers,
                     puertaActual: puertaProvider.puertaSeleccionada,
                     activo: _selectedIndex == 0,
                   ),
                   const ReportePage(),
-                  const SettingsPage(),
+                  SettingsPage(syncKey: _syncKey),
                 ],
               ),
               floatingActionButton: switch (_selectedIndex) {
@@ -387,8 +429,7 @@ class _HomePageState extends State<HomePage> {
     EventoProvider eventoProvider,
     bool isLargeScreen,
     String? mensajeBloqueo,
-    ({String label, VoidCallback onTap})? accionBloqueo,
-    bool bloqueoIconoOnly, {
+    List<ScannerBlocker> blockers, {
     required String? puertaActual,
     required bool activo,
   }) {
@@ -418,13 +459,9 @@ class _HomePageState extends State<HomePage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: ScannerWidget(
-            band: true,
             onSolapineScanned: _onItemScanned,
             enabled: activo && mensajeBloqueo == null,
-            disabledMessage: mensajeBloqueo,
-            blockedActionLabel: accionBloqueo?.label,
-            onBlockedAction: accionBloqueo?.onTap,
-            blockedIconOnly: bloqueoIconoOnly,
+            blockedContent: ScannerBlockers(blockers: blockers),
           ),
         ),
         Padding(

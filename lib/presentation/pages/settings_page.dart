@@ -8,7 +8,11 @@ import '../widgets/settings/sync_card.dart';
 ///
 /// Cada tarjeta lee su propio provider del contexto; la página solo compone.
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+  /// Key de la sección SINCRONIZACIÓN para que el home pueda desplazarse
+  /// hasta ella después de un login correcto.
+  final GlobalKey? syncKey;
+
+  const SettingsPage({super.key, this.syncKey});
 
   @override
   Widget build(BuildContext context) {
@@ -19,9 +23,15 @@ class SettingsPage extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _buildSectionTitle('SINCRONIZACIÓN', colorScheme),
-            const SizedBox(height: 8),
-            const SyncCard(),
+            Column(
+              key: syncKey,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildSectionTitle('SINCRONIZACIÓN', colorScheme),
+                const SizedBox(height: 8),
+                const SyncCard(),
+              ],
+            ),
             const SizedBox(height: 24),
             _buildSectionTitle('AL ESCANEAR', colorScheme),
             const SizedBox(height: 8),

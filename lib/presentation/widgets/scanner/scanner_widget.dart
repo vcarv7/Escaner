@@ -5,45 +5,21 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/route_observer.dart';
 import '../../../core/utils/validation_utils.dart';
 import '../overlay/overlay_message.dart';
-import 'scanner_viewport.dart';
+import 'scanner_band.dart';
 
 class ScannerWidget extends StatefulWidget {
   final void Function(String) onSolapineScanned;
   final bool enabled;
-  final String? disabledMessage;
 
-  /// Ocupa toda la pantalla (home rediseñado) en vez del preview compacto.
-  final bool fullBleed;
-
-  /// Banda compacta del rediseño: la cámara vive en una franja de 112 dp en
-  /// lugar de cubrir la pantalla.
-  final bool band;
-
-  /// Ingreso manual desde el rail de acciones; null lo oculta.
-  final VoidCallback? onManualEntry;
-
-  /// Acción y etiqueta para resolver el bloqueo desde la tarjeta del visor.
-  final String? blockedActionLabel;
-  final VoidCallback? onBlockedAction;
-
-  /// Bloqueo por plan: solo el ícono, sin tarjeta (el panel ya trae la acción).
-  final bool blockedIconOnly;
-
-  /// Alto del panel del home: el rail se centra por encima de él.
-  final double railBottom;
+  /// Chips con los motivos de bloqueo; se muestran en la banda cuando
+  /// [enabled] es false.
+  final Widget? blockedContent;
 
   const ScannerWidget({
     super.key,
     required this.onSolapineScanned,
     this.enabled = true,
-    this.disabledMessage,
-    this.fullBleed = false,
-    this.band = false,
-    this.onManualEntry,
-    this.blockedActionLabel,
-    this.onBlockedAction,
-    this.blockedIconOnly = false,
-    this.railBottom = 0,
+    this.blockedContent,
   });
 
   @override
@@ -211,20 +187,13 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    return ScannerViewport(
+    return ScannerBand(
       controller: _controller,
       onDetect: _handleDetect,
       enabled: widget.enabled,
-      disabledMessage: widget.disabledMessage,
       isProcessing: _isProcessing,
       onToggleTorch: _toggleTorch,
-      fullBleed: widget.fullBleed,
-      band: widget.band,
-      onManualEntry: widget.onManualEntry,
-      blockedActionLabel: widget.blockedActionLabel,
-      onBlockedAction: widget.onBlockedAction,
-      blockedIconOnly: widget.blockedIconOnly,
-      railBottom: widget.railBottom,
+      blockedContent: widget.blockedContent,
     );
   }
 }

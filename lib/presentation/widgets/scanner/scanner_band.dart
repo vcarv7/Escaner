@@ -12,29 +12,26 @@ class ScannerBand extends StatefulWidget {
   final MobileScannerController controller;
   final void Function(BarcodeCapture) onDetect;
 
-  /// false: la cámara se tapa con el aviso de bloqueo.
+  /// false: la cámara se detiene y se muestran los chips de bloqueo.
   final bool enabled;
-  final String? disabledMessage;
+
+  /// Contenido que reemplaza la vista de cámara cuando está bloqueada. El home
+  /// pasa los chips de [ScannerBlockers].
+  final Widget? blockedContent;
 
   /// Mientras se procesa un código se muestra el loader sobre el preview.
   final bool isProcessing;
 
   final VoidCallback onToggleTorch;
 
-  /// Acción para resolver el bloqueo (crear plan, elegir puerta…).
-  final String? blockedActionLabel;
-  final VoidCallback? onBlockedAction;
-
   const ScannerBand({
     super.key,
     required this.controller,
     required this.onDetect,
     required this.enabled,
-    required this.disabledMessage,
     required this.isProcessing,
     required this.onToggleTorch,
-    this.blockedActionLabel,
-    this.onBlockedAction,
+    this.blockedContent,
   });
 
   @override
@@ -84,16 +81,16 @@ class _ScannerBandState extends State<ScannerBand>
             controller: widget.controller,
             onDetect: widget.onDetect,
           ),
-          // Viñeta: sube el contraste del texto y del marco sobre la imagen.
+          // La viñeta sube el contraste del texto y del marco sobre la imagen.
           const DecoratedBox(
             decoration: BoxDecoration(color: Color(0x47000000)),
           ),
-          _Viewport(beam: _beam),
-          // La linterna solo tiene sentido con la cámara encendida: en el
-          // bloqueo se oculta para no tapar el aviso.
+          if (widget.enabled) _Viewport(beam: _beam),
+          // Linterna y marco solo con la cámara encendida; en el bloqueo se
+          // muestran los chips que explican qué falta.
           if (widget.enabled)
             Positioned(top: 8, right: 8, child: _buildTorch()),
-          if (!widget.enabled) _buildDisabled(context),
+          if (!widget.enabled) _buildBlocked(context),
           if (widget.isProcessing) _buildProcessing(),
         ],
       ),
@@ -117,56 +114,13 @@ class _ScannerBandState extends State<ScannerBand>
     );
   }
 
-  Widget _buildDisabled(BuildContext context) {
-    final etiqueta = widget.blockedActionLabel;
-    final mensaje = widget.disabledMessage ?? 'Escaneo deshabilitado';
-
+  Widget _buildBlocked(BuildContext context) {
     return Positioned.fill(
       child: Container(
-        color: const Color(0xCC000000),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        color: const Color(0xE6000000),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                label: mensaje,
-                child: Text(
-                  mensaje,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    height: 1.25,
-                  ),
-                ),
-              ),
-              if (etiqueta != null && widget.onBlockedAction != null) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 44,
-                  child: FilledButton(
-                    key: const ValueKey('scanner_band_blocked_action'),
-                    onPressed: widget.onBlockedAction,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: ScannerTheme.brand700,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      minimumSize: const Size(44, 44),
-                      textStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    child: Text(etiqueta),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          child: widget.blockedContent ?? const SizedBox.shrink(),
         ),
       ),
     );
