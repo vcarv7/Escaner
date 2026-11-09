@@ -124,11 +124,11 @@ void main() {
       find.byKey(const ValueKey('plan_cantidad')),
     );
     expect(campo.controller!.text, isEmpty);
-    expect(find.text('Total actual: 500'), findsOneWidget);
+    expect(find.text('Total actual: 500 desayunos'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '100');
     await tester.pump();
-    expect(find.text('Nuevo total: 600'), findsOneWidget);
+    expect(find.text('Nuevo total: 600 desayunos'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('plan_guardar')));
     await tester.pumpAndSettle();
@@ -150,7 +150,7 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-50');
     await tester.pump();
-    expect(find.text('Nuevo total: 450'), findsOneWidget);
+    expect(find.text('Nuevo total: 450 desayunos'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('plan_guardar')));
     await tester.pumpAndSettle();
