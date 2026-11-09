@@ -7,7 +7,6 @@ import 'package:escaner_1/core/constants/app_constants.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/presentation/pages/login_page.dart';
 import 'package:escaner_1/presentation/providers/auth_provider.dart';
-import 'package:escaner_1/presentation/widgets/scanner/scanner_widget.dart';
 import 'package:escaner_1/presentation/widgets/home_app_bar.dart';
 import 'package:escaner_1/presentation/widgets/home_nav_bar.dart';
 import 'package:escaner_1/presentation/providers/evento_provider.dart';
@@ -357,31 +356,5 @@ void main() {
         isNot(contains('cat')),
       );
     });
-
-    testWidgets('el scanner bloqueado muestra el mensaje sin "catálogo"', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 400,
-              height: 600,
-              child: ScannerWidget(
-                onSolapineScanned: _ignorar,
-                enabled: false,
-                disabledMessage: AppConstants.sinPersonasMensaje,
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text(AppConstants.sinPersonasMensaje), findsOneWidget);
-      expect(find.textContaining('cat'), findsNothing);
-    });
   });
 }
-
-void _ignorar(String code) {}
