@@ -33,7 +33,9 @@ class ScanFeedCard extends StatelessWidget {
     final intento = _intento();
     final nombre = record.personaNombre?.trim();
     final sinPersona = record.sinPersona || (nombre == null || nombre.isEmpty);
-    final titulo = sinPersona ? 'Solapín ${record.code}' : nombre;
+    // Un ingreso manual no tiene persona: no hay nombre que mostrar. El
+    // código queda solo en el campo SOLAPÍN.
+    final titulo = sinPersona ? null : nombre;
     final tipo = record.categoriaResidente == 1 ? 'Interno' : 'Externo';
     final status = intento?.status ?? record.status;
     final estado = _estado(status);
@@ -68,7 +70,7 @@ class ScanFeedCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       ScanAvatar(
-                        texto: sinPersona ? record.code : titulo,
+                        texto: titulo ?? record.code,
                         semilla: record.code,
                         personaId: record.personaId,
                         tamano: 160,
@@ -112,8 +114,12 @@ class ScanFeedCard extends StatelessWidget {
                           ),
                         ),
                       ],
-                      const SizedBox(height: 6),
-                      _BadgeTipo(texto: tipo),
+                      // Sin persona no hay categoría: no se inventa
+                      // Interno/Externo para un ingreso manual.
+                      if (!sinPersona) ...[
+                        const SizedBox(height: 6),
+                        _BadgeTipo(texto: tipo),
+                      ],
                     ],
                   );
 
@@ -123,26 +129,33 @@ class ScanFeedCard extends StatelessWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Nombre en una sola línea: si no entra, elipsis.
-                      Text(
-                        titulo,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: ScannerTheme.ink,
-                          height: 1.1,
+                      // Nombre en una sola línea: si no entra, elipsis. El
+                      // ingreso manual no tiene nombre.
+                      if (titulo != null) ...[
+                        Text(
+                          titulo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: ScannerTheme.ink,
+                            height: 1.1,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
+                        const SizedBox(height: 6),
+                      ],
                       if (vertical) ...[
                         foto,
                         const SizedBox(height: 10),
                         datos,
                       ] else
                         Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          // Sin título, el bloque SOLAPÍN se centra contra
+                          // el avatar para no quedar pegado arriba.
+                          crossAxisAlignment: sinPersona
+                              ? CrossAxisAlignment.center
+                              : CrossAxisAlignment.start,
                           children: [
                             foto,
                             const SizedBox(width: 16),

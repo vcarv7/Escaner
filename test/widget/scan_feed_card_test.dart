@@ -96,10 +96,18 @@ void main() {
     expect(find.text('Acceso múltiple x2'), findsOneWidget);
   });
 
-  testWidgets('ingreso manual sin persona muestra el solapín', (tester) async {
+  testWidgets('ingreso manual sin persona no muestra nombre ni categoría', (
+    tester,
+  ) async {
     await montar(tester, record(nombre: null, solapin: null, code: 'TRCBB'));
 
-    expect(find.text('Solapín TRCBB'), findsOneWidget);
+    // El código queda solo en el campo SOLAPÍN, no como nombre.
+    expect(find.text('Solapín TRCBB'), findsNothing);
+    expect(find.text('TRCBB'), findsOneWidget);
+    expect(find.text('SOLAPÍN'), findsOneWidget);
+    // Sin persona no se inventa una categoría.
+    expect(find.text('Interno'), findsNothing);
+    expect(find.text('Externo'), findsNothing);
     expect(find.text('Acceso Exitoso'), findsOneWidget);
   });
 

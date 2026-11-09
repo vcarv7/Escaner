@@ -47,7 +47,7 @@ void main() {
       );
     });
 
-    test('sin nombre usa el estado como nombre y el código de solapín', () {
+    test('sin persona usa solo la credencial y el estado', () {
       final r = record();
 
       expect(
@@ -57,7 +57,21 @@ void main() {
           referencia: null,
           eventosFiltrados: const [],
         ),
-        'Usuario Inactivo, solapín ABC123, Externo, Usuario Inactivo',
+        'solapín ABC123, Usuario Inactivo',
+      );
+    });
+
+    test('un ingreso manual reservado no anuncia categoría', () {
+      final r = record(personaSolapine: 'XYZ999');
+
+      expect(
+        ScanItemConstants.scanSemanticsLabel(
+          record: r,
+          statusMostrado: ScanStatus.reserved,
+          referencia: null,
+          eventosFiltrados: const [],
+        ),
+        'solapín XYZ999, Acceso Exitoso',
       );
     });
 

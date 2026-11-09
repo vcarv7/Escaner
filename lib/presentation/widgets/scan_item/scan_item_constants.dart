@@ -112,9 +112,6 @@ class ScanItemConstants {
     required List<Evento> eventosFiltrados,
   }) {
     final statusText = statusLabel(statusMostrado);
-    final categoriaText = record.categoriaResidente == 1
-        ? 'Interno'
-        : 'Externo';
 
     final denegados = referencia == null
         ? const <IntentoDenegado>[]
@@ -132,8 +129,20 @@ class ScanItemConstants {
 
     final eventosText = partes.isEmpty ? '' : ', ${partes.join(', ')}';
     final credencial = record.type == ScanType.tarjeta ? 'tarjeta' : 'solapín';
-    return '${record.personaNombre ?? statusText}, $credencial '
-        '${record.personaSolapine ?? record.code}, $categoriaText'
+    final numero = record.personaSolapine ?? record.code;
+
+    // Un ingreso manual no tiene persona: la identidad es la credencial y no
+    // hay nombre ni categoría que anunciar.
+    if (record.sinPersona) {
+      return '$credencial $numero$eventosText, $statusText';
+    }
+
+    final categoriaText = record.categoriaResidente == 1
+        ? 'Interno'
+        : 'Externo';
+    final nombre = record.personaNombre?.trim();
+    final nombreText = nombre == null || nombre.isEmpty ? statusText : nombre;
+    return '$nombreText, $credencial $numero, $categoriaText'
         '$eventosText, $statusText';
   }
 }
