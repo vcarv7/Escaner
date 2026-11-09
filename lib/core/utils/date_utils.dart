@@ -24,12 +24,16 @@ class DateUtils {
     return '$hour:$minute:$second';
   }
 
-  /// Nombre base del archivo exportado: dd-MM-yyyy-lista_de_accesos, el mismo
-  /// patrón del reporte oficial.
-  static String getListaAccesosFileName() {
+  /// Nombre base del archivo exportado: dd-MM-yyyy-[evento]-lista_de_accesos,
+  /// el mismo patrón del reporte oficial con el evento opcional.
+  static String getListaAccesosFileName({String? evento}) {
     final now = DateTime.now();
     final day = now.day.toString().padLeft(2, '0');
     final month = now.month.toString().padLeft(2, '0');
-    return '$day-$month-${now.year}-lista_de_accesos';
+    return [
+      '$day-$month-${now.year}',
+      if (evento != null && evento.isNotEmpty) evento,
+      'lista_de_accesos',
+    ].join('-');
   }
 }

@@ -1,24 +1,40 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import '../../../core/utils/date_utils.dart' as app_date;
+
+import '../../../core/utils/export_filename_utils.dart';
 import '../../../data/services/excel_service.dart';
 import '../../../data/services/filter_service.dart';
+import '../../../data/services/pdf_service.dart';
 import '../../providers/scan_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../overlay/overlay_message.dart';
+import 'export_format_sheet.dart';
 
-/// Exporta a Excel la lista de accesos (los escaneos concedidos del filtro
-/// activo) y la comparte.
-///
-/// Antes vivía en el drawer; ahora es la acción del FAB de la página Reporte.
-Future<void> exportarSolapines(BuildContext context) async {
+/// Pregunta el formato y exporta la lista de accesos del filtro activo.
+Future<void> elegirYExportar(BuildContext context) async {
+  final formato = await showExportFormatSheet(context);
+  if (formato == null || !context.mounted) return;
+  await exportarSolapines(context, formato: formato);
+}
+
+/// Exporta a Excel o PDF la lista de accesos (los escaneos del filtro activo)
+/// y la comparte.
+Future<void> exportarSolapines(
+  BuildContext context, {
+  required FormatoExportacion formato,
+}) async {
   final scanProvider = context.read<ScanProvider>();
   final settings = context.read<SettingsProvider>();
   final filtro = settings.filtro;
-  final itemsFiltrados =
-      FilterService.aplicarFiltros(scanProvider.records, filtro);
+  final itemsFiltrados = FilterService.aplicarFiltros(
+    scanProvider.records,
+    filtro,
+  );
 
   if (itemsFiltrados.isEmpty) {
     if (!context.mounted) return;
@@ -26,36 +42,60 @@ Future<void> exportarSolapines(BuildContext context) async {
     return;
   }
 
-  _showLoadingDialog(context);
+  _showLoadingDialog(context, formato);
 
-  final bytes = await ExcelService.generateExcelBytes(itemsFiltrados);
+  Uint8List? bytes;
+  try {
+    bytes = switch (formato) {
+      FormatoExportacion.excel => await ExcelService.generateExcelBytes(
+        itemsFiltrados,
+      ),
+      FormatoExportacion.pdf => await PdfService.generatePdfBytes(
+        records: itemsFiltrados,
+        filtroResumen: ExportFilenameUtils.resumenFiltros(filtro),
+      ),
+    };
+  } catch (_) {
+    bytes = null;
+  }
 
   if (!context.mounted) return;
   Navigator.of(context).pop();
 
   if (bytes == null) {
-    OverlayMessage.error(context, 'Error al generar Excel');
+    OverlayMessage.error(context, 'Error al generar ${formato.label}');
     return;
   }
 
-  // Guardar en un directorio escribible por la app (no content:// de SAF),
-  // y luego compartir con share_plus (Android 11+ no acepta File sobre
-  // URIs devueltas por FilePicker.saveFile).
   final dir = await getApplicationDocumentsDirectory();
-  final fileName = '${app_date.DateUtils.getListaAccesosFileName()}.xlsx';
+  final fileName = ExportFilenameUtils.nombreListaAccesos(
+    filtro,
+    extension: formato.extension,
+  );
   final filePath = '${dir.path}/$fileName';
 
-  final success = await ExcelService.saveExcel(bytes, filePath);
+  final success = await _saveBytes(bytes, filePath);
 
   if (!context.mounted) return;
   if (success) {
-    await Share.shareXFiles([XFile(filePath)], text: 'Lista de accesos exportada');
+    await Share.shareXFiles([
+      XFile(filePath, mimeType: formato.mimeType),
+    ], text: 'Lista de accesos exportada');
   } else {
     OverlayMessage.error(context, 'Error al guardar');
   }
 }
 
-void _showLoadingDialog(BuildContext context) {
+Future<bool> _saveBytes(Uint8List bytes, String filePath) async {
+  try {
+    await File(filePath).writeAsBytes(bytes);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+void _showLoadingDialog(BuildContext context, FormatoExportacion formato) {
   showDialog(
     context: context,
     barrierDismissible: false,
@@ -71,7 +111,7 @@ void _showLoadingDialog(BuildContext context) {
               const CircularProgressIndicator(),
               const SizedBox(height: 16),
               Text(
-                'Generando Excel...',
+                'Generando ${formato.label}...',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ],

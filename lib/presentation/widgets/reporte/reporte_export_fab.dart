@@ -16,7 +16,7 @@ class ReporteExportFab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Exportar escaneos a Excel',
+      label: 'Exportar escaneos',
       child: ExcludeSemantics(
         child: Material(
           key: const ValueKey('fab_exportar'),
