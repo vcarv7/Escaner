@@ -52,9 +52,8 @@ Widget _montar({double textScale = 1.0}) {
     ],
     child: MaterialApp(
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
       home: const Scaffold(body: SettingsPage()),
@@ -83,6 +82,8 @@ void main() {
     await tester.scrollUntilVisible(find.text('ACCESOS'), 200);
     expect(find.text('ACCESOS'), findsOneWidget);
     expect(find.text('Importar lista de accesos'), findsOneWidget);
+    expect(find.textContaining('desde un Excel'), findsOneWidget);
+    expect(find.textContaining('JSON'), findsNothing);
     expect(find.byKey(const ValueKey('settings_importar')), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('ACERCA DE'), 200);

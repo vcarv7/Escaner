@@ -1,8 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../../data/services/excel_import_service.dart';
-import '../../../data/services/json_import_service.dart';
 import '../../providers/persona_provider.dart';
 import '../../providers/scan_provider.dart';
 import '../overlay/overlay_message.dart';
@@ -10,15 +10,15 @@ import '../overlay/overlay_message.dart';
 /// Importa una lista de accesos exportada por otro operador y la unifica con
 /// los escaneos locales (caso de dos operadores en puertas distintas).
 ///
-/// Vive en Configuración → Accesos. Todo offline: el archivo se elige del
-/// dispositivo y se lee localmente. Las filas quedan como escaneos normales:
-/// entran a la lista, a los filtros y a la exportación.
+/// Vive en Configuración → Accesos. Todo offline: el archivo Excel se elige
+/// del dispositivo y se lee localmente. Las filas quedan como escaneos
+/// normales: entran a la lista, a los filtros y a la exportación.
 Future<void> importarSolapines(BuildContext context) async {
   FilePickerResult? picked;
   try {
     picked = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['xlsx', 'json'],
+      allowedExtensions: ['xlsx'],
       withData: true,
     );
   } catch (_) {
@@ -39,10 +39,7 @@ Future<void> importarSolapines(BuildContext context) async {
     return;
   }
 
-  final nombre = picked.files.first.name.toLowerCase();
-  final parse = nombre.endsWith('.json')
-      ? JsonImportService.parse(bytes)
-      : ExcelImportService.parse(bytes);
+  final parse = ExcelImportService.parse(bytes);
   if (!context.mounted) return;
 
   if (parse == null) {
