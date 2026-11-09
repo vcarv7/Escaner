@@ -48,7 +48,7 @@ class ImportCard extends StatelessWidget {
           const SizedBox(height: 8),
           const Text(
             'Unificá los accesos exportados por otro operador desde un '
-            'Excel o JSON. Los vas a ver en Reporte.',
+            'Excel. Los vas a ver en Reporte.',
             style: SettingsTheme.meta,
           ),
           const SizedBox(height: 12),
