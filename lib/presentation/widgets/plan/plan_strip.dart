@@ -8,8 +8,8 @@ import '../common/akar_icon.dart';
 import '../common/siga_progress_bar.dart';
 import 'plan_dialog.dart';
 
-/// Cabecera del panel del escáner: contexto del evento, pases consumidos del
-/// día, barra del plan y total.
+/// Cabecera del contexto del evento: pases consumidos del día, barra del plan
+/// y total.
 ///
 /// Jerarquía: el número grande (consumidos) es lo que el operador mira de
 /// reojo; la barra traduce el plan a algo visual; el total es lo único tocable

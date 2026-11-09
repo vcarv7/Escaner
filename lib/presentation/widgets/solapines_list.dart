@@ -34,8 +34,8 @@ class SolapinesList extends StatelessWidget {
   final String? puertaActual;
 
   /// Cuando se pasa, la lista se dibuja como un único scroll (header + chips +
-  /// tarjetas) atado a este controller. Es el modo que usa el panel deslizante
-  /// del home: arrastrar la lista mueve el panel.
+  /// tarjetas) atado a este controller. El Cajero ya no tiene panel deslizante,
+  /// así que hoy ninguna pantalla lo pasa.
   final ScrollController? scrollController;
 
   const SolapinesList({
@@ -102,8 +102,7 @@ class SolapinesList extends StatelessWidget {
             ? const SizedBox.shrink()
             : _buildFiltroChips(context, filtroActual);
 
-        // Modo panel deslizante: un solo scroll para que el gesto de arrastre
-        // mueva el panel aunque el dedo caiga sobre una tarjeta o el vacío.
+        // Modo scroll único: header, chips y tarjetas comparten controller.
         if (scrollController != null) {
           return _buildScrollable(context, visibles, filtroActual, header, chips);
         }
@@ -160,8 +159,9 @@ class SolapinesList extends StatelessWidget {
     );
   }
 
-  /// Franja del plan del feed: sin evento no muestra nada; el consumo sale de
-  /// los pases válidos locales del evento/día.
+  /// Franja del plan: sin evento no muestra nada; el consumo sale de los
+  /// pases válidos locales del evento/día. El Cajero usa su barra de métricas,
+  /// así que este header solo aparece si se lista el feed sin filtro.
   Widget _buildPlanStrip(ScanProvider provider) {
     final evento = eventoActual;
     if (evento == null) return const SizedBox.shrink();
