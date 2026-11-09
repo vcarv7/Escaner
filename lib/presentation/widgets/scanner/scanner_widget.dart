@@ -15,6 +15,10 @@ class ScannerWidget extends StatefulWidget {
   /// Ocupa toda la pantalla (home rediseñado) en vez del preview compacto.
   final bool fullBleed;
 
+  /// Banda compacta del rediseño: la cámara vive en una franja de 112 dp en
+  /// lugar de cubrir la pantalla.
+  final bool band;
+
   /// Ingreso manual desde el rail de acciones; null lo oculta.
   final VoidCallback? onManualEntry;
 
@@ -34,6 +38,7 @@ class ScannerWidget extends StatefulWidget {
     this.enabled = true,
     this.disabledMessage,
     this.fullBleed = false,
+    this.band = false,
     this.onManualEntry,
     this.blockedActionLabel,
     this.onBlockedAction,
@@ -214,6 +219,7 @@ class _ScannerWidgetState extends State<ScannerWidget> with RouteAware {
       isProcessing: _isProcessing,
       onToggleTorch: _toggleTorch,
       fullBleed: widget.fullBleed,
+      band: widget.band,
       onManualEntry: widget.onManualEntry,
       blockedActionLabel: widget.blockedActionLabel,
       onBlockedAction: widget.onBlockedAction,

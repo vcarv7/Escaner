@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../core/theme/app_theme.dart';
 import '../common/siga_dots_loader.dart';
 import 'live_indicator.dart';
+import 'scanner_band.dart';
 
 /// Parte visual del escáner: preview de la cámara, capas de bloqueo/pausa y
 /// botón de linterna.
@@ -48,6 +49,11 @@ class ScannerViewport extends StatelessWidget {
   /// para el rediseño del home donde la cámara es el fondo de la pantalla.
   final bool fullBleed;
 
+  /// Banda compacta del rediseño (112 dp) con el marco de QR y la línea
+  /// animada. Reemplaza al preview grande sin cambiar el ciclo de vida de la
+  /// cámara, que sigue viviendo en `ScannerWidget`.
+  final bool band;
+
   const ScannerViewport({
     super.key,
     required this.controller,
@@ -62,6 +68,7 @@ class ScannerViewport extends StatelessWidget {
     this.blockedIconOnly = false,
     this.railBottom = 0,
     this.fullBleed = false,
+    this.band = false,
   });
 
   /// Alto del preview según la altura de la pantalla. Se mantiene el cálculo
@@ -75,6 +82,19 @@ class ScannerViewport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (band) {
+      return ScannerBand(
+        controller: controller,
+        onDetect: onDetect,
+        enabled: enabled,
+        disabledMessage: disabledMessage,
+        isProcessing: isProcessing,
+        onToggleTorch: onToggleTorch,
+        blockedActionLabel: blockedActionLabel,
+        onBlockedAction: onBlockedAction,
+      );
+    }
+
     final screenHeight = MediaQuery.of(context).size.height;
     final scannerHeight = heightFor(screenHeight);
 
