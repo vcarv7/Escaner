@@ -10,7 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const iconos = ['consumidas', 'disponibles', 'plan', 'download', 'share-box'];
+  const iconos = [
+    'consumidas',
+    'disponibles',
+    'plan',
+    'download',
+    'share-box',
+    'cajero_barcode',
+  ];
 
   test('los SVG de íconos están en el asset bundle', () async {
     for (final nombre in iconos) {
