@@ -10,25 +10,23 @@ void main() {
     String? personaSolapine,
     int categoriaResidente = 0,
     String code = 'ABC123',
-  }) =>
-      ScanRecord(
-        id: 'id-1',
-        code: code,
-        type: ScanType.solapine,
-        scannedAt: DateTime(2026, 10, 9, 8),
-        eventos: eventos,
-        status: ScanStatus.reserved,
-        personaNombre: personaNombre,
-        personaSolapine: personaSolapine,
-        categoriaResidente: categoriaResidente,
-      );
+  }) => ScanRecord(
+    id: 'id-1',
+    code: code,
+    type: ScanType.solapine,
+    scannedAt: DateTime(2026, 10, 9, 8),
+    eventos: eventos,
+    status: ScanStatus.reserved,
+    personaNombre: personaNombre,
+    personaSolapine: personaSolapine,
+    categoriaResidente: categoriaResidente,
+  );
 
   EventoScan intento(
     Evento evento,
     DateTime timestamp, {
     ScanStatus status = ScanStatus.reserved,
-  }) =>
-      EventoScan(evento: evento, timestamp: timestamp, status: status);
+  }) => EventoScan(evento: evento, timestamp: timestamp, status: status);
 
   group('ScanItemConstants.scanSemanticsLabel', () {
     test('arma nombre, solapín, categoría y estado', () {
@@ -69,10 +67,16 @@ void main() {
         personaSolapine: '002',
         eventos: [
           intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
-          intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 5),
-              status: ScanStatus.denied),
-          intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 9),
-              status: ScanStatus.denied),
+          intento(
+            Evento.desayuno,
+            DateTime(2026, 10, 9, 8, 5),
+            status: ScanStatus.denied,
+          ),
+          intento(
+            Evento.desayuno,
+            DateTime(2026, 10, 9, 8, 9),
+            status: ScanStatus.denied,
+          ),
         ],
       );
 
@@ -91,8 +95,11 @@ void main() {
         personaNombre: 'Ana',
         eventos: [
           intento(Evento.almuerzo, DateTime(2026, 10, 9, 12)),
-          intento(Evento.almuerzo, DateTime(2026, 10, 9, 12, 5),
-              status: ScanStatus.denied),
+          intento(
+            Evento.almuerzo,
+            DateTime(2026, 10, 9, 12, 5),
+            status: ScanStatus.denied,
+          ),
         ],
       );
 
@@ -106,12 +113,31 @@ void main() {
       expect(label, contains('Almuerzo denegado 1 vez'));
     });
 
+    test('una tarjeta usa "tarjeta" en la etiqueta', () {
+      final r = ScanRecord(
+        id: 'id-tarjeta',
+        code: 'ABCDEF',
+        type: ScanType.tarjeta,
+        scannedAt: DateTime(2026, 10, 9, 8),
+        eventos: const [],
+        status: ScanStatus.reserved,
+        categoriaResidente: 0,
+      );
+
+      final label = ScanItemConstants.scanSemanticsLabel(
+        record: r,
+        statusMostrado: ScanStatus.reserved,
+        referencia: null,
+        eventosFiltrados: const [],
+      );
+
+      expect(label, contains('tarjeta ABCDEF'));
+    });
+
     test('la referencia válida agrega su evento si no está denegado', () {
       final r = record(
         personaNombre: 'Ana',
-        eventos: [
-          intento(Evento.comida, DateTime(2026, 10, 9, 13)),
-        ],
+        eventos: [intento(Evento.comida, DateTime(2026, 10, 9, 13))],
       );
 
       final label = ScanItemConstants.scanSemanticsLabel(
@@ -129,11 +155,17 @@ void main() {
     test('etiqueta cada estado', () {
       expect(ScanItemConstants.statusLabel(ScanStatus.reserved), 'Reservado');
       expect(
-          ScanItemConstants.statusLabel(ScanStatus.denied), 'Acceso Denegado');
-      expect(ScanItemConstants.statusLabel(ScanStatus.inactive),
-          'Usuario Inactivo');
-      expect(ScanItemConstants.statusLabel(ScanStatus.notReserved),
-          'No reservado');
+        ScanItemConstants.statusLabel(ScanStatus.denied),
+        'Acceso Denegado',
+      );
+      expect(
+        ScanItemConstants.statusLabel(ScanStatus.inactive),
+        'Usuario Inactivo',
+      );
+      expect(
+        ScanItemConstants.statusLabel(ScanStatus.notReserved),
+        'No reservado',
+      );
     });
   });
 
@@ -151,17 +183,16 @@ void main() {
 
     test('ambos tipos se combinan', () {
       expect(
-        ScanItemConstants.etiquetaDenegado(
-            {TipoDenegado.multiple, TipoDenegado.cruzado}),
+        ScanItemConstants.etiquetaDenegado({
+          TipoDenegado.multiple,
+          TipoDenegado.cruzado,
+        }),
         'Acceso múltiple y cruzado',
       );
     });
 
     test('sin tipo queda el genérico', () {
-      expect(
-        ScanItemConstants.etiquetaDenegado(const {}),
-        'Acceso Denegado',
-      );
+      expect(ScanItemConstants.etiquetaDenegado(const {}), 'Acceso Denegado');
     });
   });
 }

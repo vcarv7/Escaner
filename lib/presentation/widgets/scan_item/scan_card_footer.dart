@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/scanner_theme.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
 import 'scan_item_constants.dart';
@@ -28,14 +29,27 @@ class ScanCardFooter extends StatelessWidget {
     // a la línea siguiente en vez de desbordar.
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
+      spacing: 10,
       runSpacing: 4,
       children: [
-        Text(
-          // La fecha es la del escaneo de referencia (el que matchea el
-          // filtro); sin él, la última actividad del registro.
-          ScanItemConstants.formatDate(ref?.timestamp ?? record.ultimoEscaneo),
-          style: const TextStyle(fontSize: ScanItemConstants.infoFontSize),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.schedule, size: 15, color: ScannerTheme.inkMuted),
+            const SizedBox(width: 4),
+            Text(
+              // La fecha es la del escaneo de referencia (el que matchea el
+              // filtro); sin él, la última actividad del registro.
+              ScanItemConstants.formatDate(
+                ref?.timestamp ?? record.ultimoEscaneo,
+              ),
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+                color: ScannerTheme.inkSoft,
+              ),
+            ),
+          ],
         ),
         _buildStatusBadge(statusMostrado, ref),
       ],
@@ -43,50 +57,70 @@ class ScanCardFooter extends StatelessWidget {
   }
 
   Widget _buildStatusBadge(ScanStatus statusMostrado, EventoScan? ref) {
-    if (statusMostrado == ScanStatus.notReserved ||
-        statusMostrado == ScanStatus.inactive) {
-      return const SizedBox.shrink();
+    switch (statusMostrado) {
+      case ScanStatus.notReserved:
+      case ScanStatus.inactive:
+        return const SizedBox.shrink();
+      case ScanStatus.reserved:
+        return _badge(
+          texto: 'Reservado',
+          icono: Icons.check_rounded,
+          fondo: ScannerTheme.okBg,
+          borde: ScannerTheme.okBorder,
+          color: ScannerTheme.okFg,
+        );
+      case ScanStatus.denied:
+        final baseText = ref == null
+            ? 'Acceso Denegado'
+            : ScanItemConstants.etiquetaDenegado(
+                record.tiposDenegadoEnDia(ref),
+              );
+        var texto = baseText;
+        if (ref != null) {
+          final veces = _vecesDenegado(ref);
+          if (veces > 0) {
+            texto = '$baseText ×$veces';
+          }
+        }
+        return _badge(
+          texto: texto,
+          icono: Icons.block_rounded,
+          fondo: ScannerTheme.dangerBg,
+          borde: ScannerTheme.dangerBorder,
+          color: ScannerTheme.dangerFg,
+        );
     }
+  }
 
-    final (bgColor, textColor, baseText) = switch (statusMostrado) {
-      ScanStatus.reserved =>
-        (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
-      ScanStatus.inactive =>
-        (Colors.orange.shade100, Colors.orange.shade800, 'Usuario Inactivo'),
-      ScanStatus.denied => (
-          Colors.red.shade100,
-          Colors.red.shade800,
-          // El tipo sale de las puertas de la tupla (evento, día).
-          ref == null
-              ? 'Acceso Denegado'
-              : ScanItemConstants.etiquetaDenegado(
-                  record.tiposDenegadoEnDia(ref)),
-        ),
-      ScanStatus.notReserved =>
-        (Colors.green.shade100, Colors.green.shade800, 'Reservado'),
-    };
-
-    var texto = baseText;
-    if (statusMostrado == ScanStatus.denied && ref != null) {
-      final veces = _vecesDenegado(ref);
-      if (veces > 0) {
-        texto = '$baseText ×$veces';
-      }
-    }
-
+  Widget _badge({
+    required String texto,
+    required IconData icono,
+    required Color fondo,
+    required Color borde,
+    required Color color,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(6),
+        color: fondo,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: borde),
       ),
-      child: Text(
-        texto,
-        style: TextStyle(
-          color: textColor,
-          fontSize: ScanItemConstants.badgeFontSize,
-          fontWeight: FontWeight.w600,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 15, color: color),
+          const SizedBox(width: 4),
+          Text(
+            texto,
+            style: TextStyle(
+              color: color,
+              fontSize: ScanItemConstants.badgeFontSize,
+              fontWeight: FontWeight.w700,
+              height: 1,
+            ),
+          ),
+        ],
       ),
     );
   }
