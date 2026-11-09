@@ -7,6 +7,7 @@ import '../providers/persona_provider.dart';
 import '../widgets/overlay/overlay_message.dart';
 import '../../data/services/auth_token_storage.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -23,6 +24,7 @@ class _LoginPageState extends State<LoginPage> {
 
   /// Fondo de la pantalla, más limpio que el rosado del tema general.
   static const Color _background = Color(0xFFFAF8F8);
+  static const Color _muted = Color(0xFF6C757D);
 
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
@@ -139,7 +141,7 @@ class _LoginPageState extends State<LoginPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildHeader(colorScheme),
+                      _buildHeader(),
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Center(
@@ -169,37 +171,51 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildHeader(ColorScheme colorScheme) {
+  Widget _buildHeader() {
     return Column(
       children: [
         Container(
-          width: 80,
-          height: 80,
-          decoration: const BoxDecoration(shape: BoxShape.circle),
+          width: 112,
+          height: 112,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x14000000),
+                blurRadius: 18,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
           clipBehavior: Clip.antiAlias,
           child: Image.asset(
             'assets/images/logo.png',
-            width: 80,
-            height: 80,
+            width: 112,
+            height: 112,
             fit: BoxFit.cover,
             semanticLabel: 'SIGA',
           ),
         ),
-        const SizedBox(height: 24),
-        Text(
+        const SizedBox(height: 20),
+        const Text(
           AppConstants.appName,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+            color: AppTheme.lightOnSurface,
           ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
-        Text(
-          'Sistema de Gestión De Alimentación',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+        const Text(
+          'Sistema de Gestión de Alimentación',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.2,
+            color: _muted,
+          ),
           textAlign: TextAlign.center,
         ),
       ],
