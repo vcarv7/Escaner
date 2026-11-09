@@ -35,7 +35,7 @@ class HomeNavBar extends StatelessWidget {
         NavigationDestination(
           icon: Icon(Icons.settings_outlined),
           selectedIcon: Icon(Icons.settings),
-          label: 'Ajustes',
+          label: 'Configuración',
         ),
       ],
     );

@@ -7,7 +7,7 @@ class ScannerBlocker {
   final IconData icono;
   final String etiqueta;
 
-  /// Texto para lectores de pantalla, p. ej. "Ir a Ajustes".
+  /// Texto para lectores de pantalla, p. ej. "Ir a Configuración".
   final String semantica;
   final VoidCallback onTap;
 
