@@ -8,12 +8,12 @@ import 'dialogs/evento_selector_dialog.dart';
 import 'dialogs/puerta_selector_dialog.dart';
 
 /// Barra superior única de la app: la misma marca, alto y espaciado en las tres
-/// pestañas (Cajero, Reporte y Ajustes).
+/// pestañas (Cajero, Reporte y Configuración).
 ///
 /// La marca (logo + SIGA) es fija. En el Cajero, la derecha muestra los chips
-/// de evento y puerta; Reporte aporta sus filtros por [extraActions] y Ajustes
-/// queda solo con la marca. Así la barra se siente igual al cambiar de pestaña
-/// aunque cada página tenga sus propias acciones.
+/// de evento y puerta; Reporte aporta sus filtros por [extraActions] y
+/// Configuración aporta el avatar de cuenta. Así la barra se siente igual al
+/// cambiar de pestaña aunque cada página tenga sus propias acciones.
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Muestra los chips de evento y puerta (solo en el Cajero).
   final bool showContext;
