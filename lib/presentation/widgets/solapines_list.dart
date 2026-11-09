@@ -8,8 +8,6 @@ import '../providers/scan_provider.dart';
 import '../providers/settings_provider.dart';
 import 'common/empty_state.dart';
 import 'plan/plan_strip.dart';
-import 'reporte/exportar_solapines.dart';
-import 'reporte/importar_solapines.dart';
 import 'reporte/reporte_header.dart';
 import 'scan_item/scan_record_card.dart';
 
@@ -109,35 +107,29 @@ class SolapinesList extends StatelessWidget {
             : ReporteHeader(
                 solapineCount: solapineCount,
                 tarjetaCount: tarjetaCount,
-                onImportar: () => importarSolapines(context),
-                onExportar: () => exportarSolapines(context),
+                filtros: _buildFiltroChips(context, filtroActual),
               );
-        final chips = filtroActual == null
-            ? const SizedBox.shrink()
-            : _buildFiltroChips(context, filtroActual);
 
-        // Scroll único: cabecera, chips y tarjetas. La cabecera se va con el
-        // scroll, así no come alto fijo ni corta la primera card.
-        return _buildScrollable(context, visibles, filtroActual, header, chips);
+        // Scroll único: cabecera y tarjetas. La cabecera se va con el scroll,
+        // así no come alto fijo ni corta la primera card.
+        return _buildScrollable(context, visibles, filtroActual, header);
       },
     );
   }
 
-  /// Lista con cabecera, chips y tarjetas dentro del mismo
-  /// `CustomScrollView`. La cabecera se desplaza con la lista: no queda fija
-  /// ni corta la primera card.
+  /// Lista con cabecera y tarjetas dentro del mismo `CustomScrollView`. La
+  /// cabecera se desplaza con la lista: no queda fija ni corta la primera
+  /// card. El padding inferior deja libre el FAB de Exportar.
   Widget _buildScrollable(
     BuildContext context,
     List<ScanRecord> records,
     FiltroData? filtro,
     Widget header,
-    Widget chips,
   ) {
     return CustomScrollView(
       controller: scrollController,
       slivers: [
         SliverToBoxAdapter(child: header),
-        SliverToBoxAdapter(child: chips),
         if (records.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -151,7 +143,7 @@ class SolapinesList extends StatelessWidget {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 64),
             sliver: SliverList.builder(
               itemCount: records.length,
               itemBuilder: (context, index) =>
@@ -175,7 +167,7 @@ class SolapinesList extends StatelessWidget {
     );
   }
 
-  Widget _buildFiltroChips(BuildContext context, FiltroData filtro) {
+  List<Widget> _buildFiltroChips(BuildContext context, FiltroData filtro) {
     // El chip de fecha es visible siempre que el filtro restrinja algo
     // distinto al default (única = hoy). Antes, una fecha única vieja filtraba
     // en silencio y la lista parecía "vacía" sin ninguna pista.
@@ -195,73 +187,65 @@ class SolapinesList extends StatelessWidget {
         filtro.puertas.isEmpty &&
         filtro.tiposDenegados.isEmpty &&
         !mostrarChipFecha) {
-      return const SizedBox.shrink();
+      return const [];
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          if (mostrarChipFecha)
-            _FiltroChip(
-              label: filtro.fechaDisplayText,
-              semanticsLabel:
-                  'Quitar filtro de fecha: ${filtro.fechaDisplayText}',
-              onDeleted: () {
-                context.read<SettingsProvider>().setFiltro(
-                  filtro.copyWith(
-                    tipoRango: TipoRangoFecha.unico,
-                    fecha: DateTime.now(),
-                    fechaInicio: null,
-                    fechaFin: null,
-                  ),
-                );
-              },
-            ),
-          for (final evento in filtro.eventos)
-            _FiltroChip(
-              label: evento.displayName,
-              semanticsLabel: 'Quitar filtro de evento: ${evento.displayName}',
-              onDeleted: () {
-                context.read<SettingsProvider>().setFiltro(
-                  filtro.copyWith(
-                    eventos: filtro.eventos.where((e) => e != evento).toList(),
-                  ),
-                );
-              },
-            ),
-          for (final puerta in filtro.puertas)
-            _FiltroChip(
-              label: 'Puerta $puerta',
-              semanticsLabel: 'Quitar filtro de puerta: $puerta',
-              onDeleted: () {
-                context.read<SettingsProvider>().setFiltro(
-                  filtro.copyWith(
-                    puertas: filtro.puertas.where((p) => p != puerta).toList(),
-                  ),
-                );
-              },
-            ),
-          for (final tipo in filtro.tiposDenegados)
-            _FiltroChip(
-              label: tipo == TipoDenegado.multiple ? 'Múltiple' : 'Cruzado',
-              semanticsLabel:
-                  'Quitar filtro de acceso: ${tipo == TipoDenegado.multiple ? 'Múltiple' : 'Cruzado'}',
-              onDeleted: () {
-                context.read<SettingsProvider>().setFiltro(
-                  filtro.copyWith(
-                    tiposDenegados: filtro.tiposDenegados
-                        .where((t) => t != tipo)
-                        .toList(),
-                  ),
-                );
-              },
-            ),
-        ],
-      ),
-    );
+    return [
+      if (mostrarChipFecha)
+        _FiltroChip(
+          label: filtro.fechaDisplayText,
+          semanticsLabel: 'Quitar filtro de fecha: ${filtro.fechaDisplayText}',
+          onDeleted: () {
+            context.read<SettingsProvider>().setFiltro(
+              filtro.copyWith(
+                tipoRango: TipoRangoFecha.unico,
+                fecha: DateTime.now(),
+                fechaInicio: null,
+                fechaFin: null,
+              ),
+            );
+          },
+        ),
+      for (final evento in filtro.eventos)
+        _FiltroChip(
+          label: evento.displayName,
+          semanticsLabel: 'Quitar filtro de evento: ${evento.displayName}',
+          onDeleted: () {
+            context.read<SettingsProvider>().setFiltro(
+              filtro.copyWith(
+                eventos: filtro.eventos.where((e) => e != evento).toList(),
+              ),
+            );
+          },
+        ),
+      for (final puerta in filtro.puertas)
+        _FiltroChip(
+          label: 'Puerta $puerta',
+          semanticsLabel: 'Quitar filtro de puerta: $puerta',
+          onDeleted: () {
+            context.read<SettingsProvider>().setFiltro(
+              filtro.copyWith(
+                puertas: filtro.puertas.where((p) => p != puerta).toList(),
+              ),
+            );
+          },
+        ),
+      for (final tipo in filtro.tiposDenegados)
+        _FiltroChip(
+          label: tipo == TipoDenegado.multiple ? 'Múltiple' : 'Cruzado',
+          semanticsLabel:
+              'Quitar filtro de acceso: ${tipo == TipoDenegado.multiple ? 'Múltiple' : 'Cruzado'}',
+          onDeleted: () {
+            context.read<SettingsProvider>().setFiltro(
+              filtro.copyWith(
+                tiposDenegados: filtro.tiposDenegados
+                    .where((t) => t != tipo)
+                    .toList(),
+              ),
+            );
+          },
+        ),
+    ];
   }
 
   /// Tarjeta de un registro con la referencia resuelta por el filtro (o por el
@@ -283,8 +267,7 @@ class SolapinesList extends StatelessWidget {
   }
 }
 
-/// Chip de filtro activo: pill con el lenguaje del rediseño, alto táctil de
-/// 44 dp y una X para quitarlo.
+/// Chip de filtro activo: pill compacta de 32 dp con una X para quitarlo.
 class _FiltroChip extends StatelessWidget {
   final String label;
   final String semanticsLabel;
@@ -299,8 +282,8 @@ class _FiltroChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.only(left: 12, right: 4),
+      constraints: const BoxConstraints(minHeight: 32),
+      padding: const EdgeInsets.only(left: 10, right: 2),
       decoration: BoxDecoration(
         color: ScannerTheme.brand50,
         borderRadius: BorderRadius.circular(999),
@@ -312,7 +295,7 @@ class _FiltroChip extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: ScannerTheme.brand700,
             ),
@@ -323,12 +306,12 @@ class _FiltroChip extends StatelessWidget {
             label: semanticsLabel,
             child: InkResponse(
               onTap: onDeleted,
-              radius: 20,
+              radius: 16,
               child: const Padding(
-                padding: EdgeInsets.all(10),
+                padding: EdgeInsets.all(7),
                 child: Icon(
                   Icons.close,
-                  size: 16,
+                  size: 13,
                   color: ScannerTheme.brand700,
                 ),
               ),

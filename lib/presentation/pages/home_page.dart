@@ -34,6 +34,8 @@ import '../widgets/filtros/filtro_eventos_section.dart';
 import '../widgets/filtros/filtro_fecha_section.dart';
 import '../widgets/filtros/filtro_puertas_section.dart';
 import '../widgets/filtros/filtro_denegados_section.dart';
+import '../widgets/reporte/exportar_solapines.dart';
+import '../widgets/reporte/reporte_export_fab.dart';
 import 'login_page.dart';
 import 'reporte_page.dart';
 import 'settings_page.dart';
@@ -401,11 +403,14 @@ class _HomePageState extends State<HomePage> {
                   SettingsPage(syncKey: _syncKey),
                 ],
               ),
-              // Reporte ya no usa FABs: Importar/Exportar viven en su
-              // cabecera y no tapan las cards.
-              floatingActionButton: _selectedIndex == 0
-                  ? _manualFab(mensajeBloqueo)
-                  : null,
+              // Reporte solo conserva Exportar, en un FAB compacto.
+              floatingActionButton: switch (_selectedIndex) {
+                0 => _manualFab(mensajeBloqueo),
+                1 => ReporteExportFab(
+                  onPressed: () => exportarSolapines(context),
+                ),
+                _ => null,
+              },
               bottomNavigationBar: HomeNavBar(
                 selectedIndex: _selectedIndex,
                 onDestinationSelected: (index) =>
