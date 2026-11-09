@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:escaner_1/domain/entities/evento.dart';
+import 'package:escaner_1/domain/entities/scan_record.dart';
+import 'package:escaner_1/presentation/widgets/scan_item/scan_feed_card.dart';
+
+void main() {
+  ScanRecord record({
+    String? nombre = 'Ana Pérez',
+    String? solapin = 'T123',
+    String? code = 'T123',
+    int categoria = 0,
+    ScanStatus status = ScanStatus.reserved,
+    String? personaId,
+  }) {
+    // Fecha del escaneo en dd/mm/aa; la tarjeta la muestra con la hora.
+    final ahora = DateTime.now();
+    final fecha = DateTime(ahora.year, ahora.month, ahora.day, 12, 30);
+    return ScanRecord(
+      id: 'r1',
+      code: code ?? 'T123',
+      type: ScanType.solapine,
+      scannedAt: fecha,
+      personaId: personaId,
+      personaSolapine: solapin,
+      personaNombre: nombre,
+      personaArea: 'Dirección de Prueba',
+      categoriaResidente: categoria,
+      eventos: [
+        EventoScan(
+          evento: Evento.almuerzo,
+          timestamp: fecha,
+          puerta: '111',
+          status: status,
+        ),
+      ],
+      status: status,
+    );
+  }
+
+  Future<void> montar(WidgetTester tester, ScanRecord r) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScanFeedCard(record: r, evento: Evento.almuerzo, puerta: '111'),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('tarjeta reservada: identidad, estado, área y fecha', (
+    tester,
+  ) async {
+    await montar(tester, record());
+
+    expect(find.text('Ana Pérez'), findsOneWidget);
+    final nombre = tester.widget<Text>(find.text('Ana Pérez'));
+    expect(nombre.maxLines, 1);
+    expect(find.text('T123'), findsOneWidget);
+    expect(find.text('Externo'), findsOneWidget);
+    expect(find.text('Reservado'), findsNothing);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
+    expect(find.text('SOLAPÍN'), findsOneWidget);
+    expect(find.text('ÁREA'), findsOneWidget);
+    expect(find.byKey(const ValueKey('scan_area')), findsOneWidget);
+    expect(find.text('Dirección de Prueba'), findsOneWidget);
+    expect(find.textContaining('12:30'), findsOneWidget);
+  });
+
+  testWidgets('tarjeta denegada muestra el estado en rojo', (tester) async {
+    await montar(tester, record(status: ScanStatus.denied));
+
+    expect(find.text('Denegado'), findsOneWidget);
+    expect(find.text('Acceso Denegado x1'), findsOneWidget);
+  });
+
+  testWidgets('un denegado repetido agrupa motivo y cantidad', (tester) async {
+    final base = record(status: ScanStatus.denied);
+    final intento = base.eventos.first;
+    final repetido = base.copyWith(
+      eventos: [
+        intento,
+        EventoScan(
+          evento: Evento.almuerzo,
+          timestamp: intento.timestamp.add(const Duration(minutes: 1)),
+          puerta: '111',
+          status: ScanStatus.denied,
+        ),
+      ],
+    );
+
+    await montar(tester, repetido);
+
+    expect(find.text('Acceso múltiple x2'), findsOneWidget);
+  });
+
+  testWidgets('ingreso manual sin persona muestra el solapín', (tester) async {
+    await montar(tester, record(nombre: null, solapin: null, code: 'TRCBB'));
+
+    expect(find.text('Solapín TRCBB'), findsOneWidget);
+    expect(find.text('Acceso Exitoso'), findsOneWidget);
+  });
+
+  testWidgets('entra en pantalla angosta con la escala de la app', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.18)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: ScanFeedCard(
+            record: record(nombre: 'Alejandro Rodríguez Martínez'),
+            evento: Evento.almuerzo,
+            puerta: '111',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Alejandro Rodríguez Martínez'), findsOneWidget);
+  });
+}

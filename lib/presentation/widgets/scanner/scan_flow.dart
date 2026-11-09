@@ -186,7 +186,10 @@ void _avisar(
   String? subtitulo,
   ScanRecord? record,
 }) {
-  if (feedback != null) {
+  // La tarjeta del feed es el veredicto del escaneo. Un solapín inactivo no
+  // genera registro, así que no tiene tarjeta: en ese único caso se muestra el
+  // aviso flotante aunque exista el provider.
+  if (feedback != null && record != null) {
     feedback.mostrar(
       tipo: tipo,
       titulo: titulo,
