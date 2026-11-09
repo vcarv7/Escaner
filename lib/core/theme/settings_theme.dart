@@ -76,90 +76,90 @@ class SettingsTheme {
 
   // Tipografía (la familia la aporta el tema global)
   static const TextStyle sectionLabel = TextStyle(
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: FontWeight.w700,
     letterSpacing: 0.8,
     color: muted,
   );
 
   static const TextStyle cardTitle = TextStyle(
-    fontSize: 16,
+    fontSize: 17.5,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.25,
     color: title,
   );
 
   static const TextStyle meta = TextStyle(
-    fontSize: 11.5,
+    fontSize: 13,
     height: 1.5,
     color: muted,
   );
 
   static const TextStyle metaStrong = TextStyle(
-    fontSize: 11.5,
+    fontSize: 13,
     height: 1.5,
     fontWeight: FontWeight.w500,
     color: body,
   );
 
   static const TextStyle metaCount = TextStyle(
-    fontSize: 11.5,
+    fontSize: 13,
     height: 1.5,
     fontWeight: FontWeight.w500,
     color: bodyStrong,
   );
 
   static const TextStyle panelLabel = TextStyle(
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: FontWeight.w500,
     color: body,
   );
 
   static const TextStyle panelValue = TextStyle(
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: FontWeight.w600,
     color: brand,
   );
 
   static const TextStyle option = TextStyle(
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: FontWeight.w500,
     letterSpacing: -0.1,
     color: body,
   );
 
   static const TextStyle optionSelected = TextStyle(
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.1,
     color: brandDark,
   );
 
   static const TextStyle versionLabel = TextStyle(
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: FontWeight.w500,
     color: bodyStrong,
   );
 
   static const TextStyle versionValue = TextStyle(
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: FontWeight.w600,
     color: ink,
   );
 
   static const TextStyle updateButton = TextStyle(
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: FontWeight.w600,
   );
 
   static const TextStyle legal = TextStyle(
-    fontSize: 10,
+    fontSize: 11.5,
     height: 1.25,
     color: muted,
   );
 
   static const TextStyle legalStrong = TextStyle(
-    fontSize: 10,
+    fontSize: 11.5,
     height: 1.25,
     fontWeight: FontWeight.w600,
     color: Color(0xFF737373),
