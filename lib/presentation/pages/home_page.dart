@@ -407,7 +407,7 @@ class _HomePageState extends State<HomePage> {
               floatingActionButton: switch (_selectedIndex) {
                 0 => _manualFab(mensajeBloqueo),
                 1 => ReporteExportFab(
-                  onPressed: () => exportarSolapines(context),
+                  onPressed: () => elegirYExportar(context),
                 ),
                 _ => null,
               },
