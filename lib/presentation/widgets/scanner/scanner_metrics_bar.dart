@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/scanner_theme.dart';
+import '../../../core/utils/plan_utils.dart';
 
 /// Barra de métricas del escáner: personas escaneadas hoy, comensales
 /// disponibles del plan y total del plan.
@@ -38,15 +39,9 @@ class ScannerMetricsBar extends StatelessWidget {
         ? 0
         : (total - consumidas);
     final agotado = restantes == 0;
-    // "Pocas" sigue el criterio de menos de 10, pero además exige que quede
-    // como máximo el 20 % del plan: un plan de 5 con 4 disponibles no es una
-    // alerta; uno de 5 con 1 sí.
-    final pocas =
-        restantes != null &&
-        restantes > 0 &&
-        restantes < 10 &&
-        total != null &&
-        restantes <= total * 0.2;
+    // La alerta es la misma que en la franja del plan: menos de 10 comidas
+    // disponibles. No se mezcla con el porcentaje del plan.
+    final pocas = hayPocasComidas(restantes);
     final alerta = agotado || pocas;
 
     final colorDisponibles = agotado
