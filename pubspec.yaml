@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   mobile_scanner: ^7.0.1
   excel_community: ^1.0.9
   file_picker: ^8.1.7

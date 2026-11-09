@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
@@ -31,6 +32,15 @@ class App extends StatelessWidget {
         title: 'SIGA',
         theme: AppTheme.getTheme(),
         debugShowCheckedModeBanner: false,
+        // La app es solo español: esto traduce los widgets internos de
+        // Flutter (date pickers, menús, tooltips y semántica).
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('es')],
+        locale: const Locale('es'),
         navigatorObservers: [routeObserver],
         builder: (context, child) {
           final media = MediaQuery.of(context);
