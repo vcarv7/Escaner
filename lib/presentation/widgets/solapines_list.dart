@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/scanner_theme.dart';
 import '../../data/services/filter_service.dart';
 import '../../domain/entities/evento.dart';
 import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
 import '../providers/settings_provider.dart';
-import 'scan_item/scan_item_constants.dart';
-import 'scan_item/scan_record_card.dart';
 import 'common/empty_state.dart';
 import 'plan/plan_strip.dart';
+import 'reporte/exportar_solapines.dart';
+import 'reporte/importar_solapines.dart';
+import 'reporte/reporte_header.dart';
+import 'scan_item/scan_record_card.dart';
 
 /// Lista de escaneos.
 ///
@@ -67,9 +70,11 @@ class SolapinesList extends StatelessWidget {
           final hoy = DateTime.now();
           final evento = eventoActual;
           conjunto = provider.records
-              .where((r) =>
-                  r.tieneActividadEnDia(hoy) &&
-                  (evento == null || r.tieneEventoEnDia(evento, hoy)))
+              .where(
+                (r) =>
+                    r.tieneActividadEnDia(hoy) &&
+                    (evento == null || r.tieneEventoEnDia(evento, hoy)),
+              )
               .toList();
           ordenados = List<ScanRecord>.from(conjunto)
             ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
@@ -77,8 +82,10 @@ class SolapinesList extends StatelessWidget {
           // `pasesValidosLocales` y Reporte cuenta el conjunto filtrado.
           paraContar = const <ScanRecord>[];
         } else {
-          conjunto =
-              FilterService.aplicarFiltros(provider.records, filtroActual);
+          conjunto = FilterService.aplicarFiltros(
+            provider.records,
+            filtroActual,
+          );
           ordenados = FilterService.ordenarPorIntentoCoincidente(
             conjunto,
             filtroActual,
@@ -90,39 +97,35 @@ class SolapinesList extends StatelessWidget {
             ? ordenados
             : ordenados.take(limite!).toList();
 
-        final solapineCount =
-            paraContar.where((r) => r.type == ScanType.solapine).length;
-        final tarjetaCount =
-            paraContar.where((r) => r.type == ScanType.tarjeta).length;
+        final solapineCount = paraContar
+            .where((r) => r.type == ScanType.solapine)
+            .length;
+        final tarjetaCount = paraContar
+            .where((r) => r.type == ScanType.tarjeta)
+            .length;
 
         final header = filtroActual == null
             ? _buildPlanStrip(provider)
-            : _buildHeader(context, solapineCount, tarjetaCount);
+            : ReporteHeader(
+                solapineCount: solapineCount,
+                tarjetaCount: tarjetaCount,
+                onImportar: () => importarSolapines(context),
+                onExportar: () => exportarSolapines(context),
+              );
         final chips = filtroActual == null
             ? const SizedBox.shrink()
             : _buildFiltroChips(context, filtroActual);
 
-        // Modo scroll único: header, chips y tarjetas comparten controller.
-        if (scrollController != null) {
-          return _buildScrollable(context, visibles, filtroActual, header, chips);
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // El feed del escáner gestiona el plan de comidas; Reporte
-            // conserva el contador del conjunto filtrado.
-            header,
-            chips,
-            Expanded(child: _buildList(context, visibles, filtroActual)),
-          ],
-        );
+        // Scroll único: cabecera, chips y tarjetas. La cabecera se va con el
+        // scroll, así no come alto fijo ni corta la primera card.
+        return _buildScrollable(context, visibles, filtroActual, header, chips);
       },
     );
   }
 
-  /// Lista embebida en el panel: header, chips y tarjetas dentro del mismo
-  /// `CustomScrollView` atado al controller del panel.
+  /// Lista con cabecera, chips y tarjetas dentro del mismo
+  /// `CustomScrollView`. La cabecera se desplaza con la lista: no queda fija
+  /// ni corta la primera card.
   Widget _buildScrollable(
     BuildContext context,
     List<ScanRecord> records,
@@ -148,7 +151,7 @@ class SolapinesList extends StatelessWidget {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList.builder(
               itemCount: records.length,
               itemBuilder: (context, index) =>
@@ -172,40 +175,18 @@ class SolapinesList extends StatelessWidget {
     );
   }
 
-  /// Contador del conjunto listado (solo Reporte): refleja el filtro
-  /// completo. Se oculta cuando no hay nada: el único mensaje de vacío es el
-  /// EmptyState.
-  Widget _buildHeader(
-    BuildContext context,
-    int solapineCount,
-    int tarjetaCount,
-  ) {
-    if (solapineCount == 0 && tarjetaCount == 0) {
-      return const SizedBox.shrink();
-    }
-
-    final screenHeight = MediaQuery.of(context).size.height;
-    final verticalPadding = screenHeight < 600 ? 4.0 : 8.0;
-
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: verticalPadding),
-      child: Text(
-        ScanItemConstants.getCountText(solapineCount, tarjetaCount),
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-    );
-  }
-
   Widget _buildFiltroChips(BuildContext context, FiltroData filtro) {
     // El chip de fecha es visible siempre que el filtro restrinja algo
     // distinto al default (única = hoy). Antes, una fecha única vieja filtraba
     // en silencio y la lista parecía "vacía" sin ninguna pista.
     final hoy = DateTime.now();
-    final esUnicoHoy = filtro.tipoRangoEffective == TipoRangoFecha.unico &&
+    final esUnicoHoy =
+        filtro.tipoRangoEffective == TipoRangoFecha.unico &&
         filtro.fecha.year == hoy.year &&
         filtro.fecha.month == hoy.month &&
         filtro.fecha.day == hoy.day;
-    final rangoVacio = filtro.tipoRangoEffective == TipoRangoFecha.personalizado &&
+    final rangoVacio =
+        filtro.tipoRangoEffective == TipoRangoFecha.personalizado &&
         filtro.fechaInicio == null &&
         filtro.fechaFin == null;
     final mostrarChipFecha = !esUnicoHoy && !rangoVacio;
@@ -221,13 +202,13 @@ class SolapinesList extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Wrap(
         spacing: 8,
+        runSpacing: 8,
         children: [
           if (mostrarChipFecha)
-            Chip(
-              label: Text(
-                filtro.fechaDisplayText,
-                style: const TextStyle(fontSize: 12),
-              ),
+            _FiltroChip(
+              label: filtro.fechaDisplayText,
+              semanticsLabel:
+                  'Quitar filtro de fecha: ${filtro.fechaDisplayText}',
               onDeleted: () {
                 context.read<SettingsProvider>().setFiltro(
                   filtro.copyWith(
@@ -240,43 +221,34 @@ class SolapinesList extends StatelessWidget {
               },
             ),
           for (final evento in filtro.eventos)
-            Chip(
-              label: Text(
-                evento.displayName,
-                style: const TextStyle(fontSize: 12),
-              ),
+            _FiltroChip(
+              label: evento.displayName,
+              semanticsLabel: 'Quitar filtro de evento: ${evento.displayName}',
               onDeleted: () {
                 context.read<SettingsProvider>().setFiltro(
                   filtro.copyWith(
-                    eventos: filtro.eventos
-                        .where((e) => e != evento)
-                        .toList(),
+                    eventos: filtro.eventos.where((e) => e != evento).toList(),
                   ),
                 );
               },
             ),
           for (final puerta in filtro.puertas)
-            Chip(
-              label: Text(
-                'Puerta $puerta',
-                style: const TextStyle(fontSize: 12),
-              ),
+            _FiltroChip(
+              label: 'Puerta $puerta',
+              semanticsLabel: 'Quitar filtro de puerta: $puerta',
               onDeleted: () {
                 context.read<SettingsProvider>().setFiltro(
                   filtro.copyWith(
-                    puertas: filtro.puertas
-                        .where((p) => p != puerta)
-                        .toList(),
+                    puertas: filtro.puertas.where((p) => p != puerta).toList(),
                   ),
                 );
               },
             ),
           for (final tipo in filtro.tiposDenegados)
-            Chip(
-              label: Text(
-                tipo == TipoDenegado.multiple ? 'Múltiple' : 'Cruzado',
-                style: const TextStyle(fontSize: 12),
-              ),
+            _FiltroChip(
+              label: tipo == TipoDenegado.multiple ? 'Múltiple' : 'Cruzado',
+              semanticsLabel:
+                  'Quitar filtro de acceso: ${tipo == TipoDenegado.multiple ? 'Múltiple' : 'Cruzado'}',
               onDeleted: () {
                 context.read<SettingsProvider>().setFiltro(
                   filtro.copyWith(
@@ -289,30 +261,6 @@ class SolapinesList extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-
-  Widget _buildList(
-    BuildContext context,
-    List<ScanRecord> records,
-    FiltroData? filtro,
-  ) {
-    if (records.isEmpty) {
-      return EmptyState(
-        title: 'Sin resultados',
-        subtitle: filtro == null
-            ? 'Los escaneos aparecerán acá'
-            : 'No hay escaneos para los filtros seleccionados',
-      );
-    }
-
-    final horizontalPadding = MediaQuery.of(context).size.width > 400 ? 16.0 : 8.0;
-
-    return ListView.builder(
-      itemCount: records.length,
-      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      itemBuilder: (context, index) =>
-          _buildCard(context, records[index], filtro),
     );
   }
 
@@ -331,6 +279,63 @@ class SolapinesList extends StatelessWidget {
       referencia: filtro == null
           ? (evento == null ? null : record.ultimoIntentoPara([evento]))
           : FilterService.ultimoIntentoCoincidente(record, filtro),
+    );
+  }
+}
+
+/// Chip de filtro activo: pill con el lenguaje del rediseño, alto táctil de
+/// 44 dp y una X para quitarlo.
+class _FiltroChip extends StatelessWidget {
+  final String label;
+  final String semanticsLabel;
+  final VoidCallback onDeleted;
+
+  const _FiltroChip({
+    required this.label,
+    required this.semanticsLabel,
+    required this.onDeleted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.only(left: 12, right: 4),
+      decoration: BoxDecoration(
+        color: ScannerTheme.brand50,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: ScannerTheme.brand100),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: ScannerTheme.brand700,
+            ),
+          ),
+          const SizedBox(width: 2),
+          Semantics(
+            button: true,
+            label: semanticsLabel,
+            child: InkResponse(
+              onTap: onDeleted,
+              radius: 20,
+              child: const Padding(
+                padding: EdgeInsets.all(10),
+                child: Icon(
+                  Icons.close,
+                  size: 16,
+                  color: ScannerTheme.brand700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

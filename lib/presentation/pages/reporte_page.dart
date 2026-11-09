@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/scanner_theme.dart';
 import '../providers/scan_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/solapines_list.dart';
@@ -15,23 +16,26 @@ class ReportePage extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
     final scanProvider = context.watch<ScanProvider>();
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isLargeScreen = constraints.maxWidth > 600;
+    return ColoredBox(
+      color: ScannerTheme.background,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isLargeScreen = constraints.maxWidth > 600;
 
-        return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: isLargeScreen ? 800 : double.infinity,
+          return Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: isLargeScreen ? 800 : double.infinity,
+              ),
+              child: SolapinesList(
+                provider: scanProvider,
+                filtro: settings.filtro,
+                limite: null,
+              ),
             ),
-            child: SolapinesList(
-              provider: scanProvider,
-              filtro: settings.filtro,
-              limite: null,
-            ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

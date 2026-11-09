@@ -44,4 +44,22 @@ void main() {
     expect(find.text('Fecha'), findsNothing);
     expect(find.text('Evento y Puerta'), findsNothing);
   });
+
+  testWidgets('la cabecera ofrece importar y exportar sin FABs', (
+    tester,
+  ) async {
+    await montar(tester);
+
+    expect(find.byKey(const ValueKey('reporte_importar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reporte_exportar')), findsOneWidget);
+    expect(find.text('Importar'), findsOneWidget);
+    expect(find.text('Exportar'), findsOneWidget);
+
+    // Con la lista vacía no hay resumen, pero las acciones siguen disponibles.
+    expect(
+      find.byKey(const ValueKey('reporte_resumen_solapines')),
+      findsNothing,
+    );
+    expect(find.byType(FloatingActionButton), findsNothing);
+  });
 }
