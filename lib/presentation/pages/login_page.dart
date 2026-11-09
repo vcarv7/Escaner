@@ -18,8 +18,7 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   /// Ancho del bloque de acceso (campos + botón). En un móvil de 360 dp deja
-  /// ~40 dp de margen por lado; sin este tope el formulario llegaba a 312 dp y
-  /// se veía pegado a los bordes. En pantallas más angostas se recorta solo.
+  /// margen suficiente; en pantallas más angostas se recorta solo.
   static const double _formWidth = 300;
 
   /// Fondo de la pantalla, más limpio que el rosado del tema general.
