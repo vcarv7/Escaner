@@ -23,36 +23,42 @@ class FeedbackCard extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: SettingsTheme.muted),
           ),
           const SizedBox(height: 12),
-          Center(
-            child: FeedbackOptionChip(
-              key: const ValueKey('settings_feedback_none'),
-              label: 'Ninguno',
-              isSelected: settings.scanFeedback == ScanFeedback.none,
-              onTap: () => settings.setScanFeedback(ScanFeedback.none),
+          // Las tres opciones comparten fila. `IntrinsicHeight` acota el alto
+          // de la fila para que `stretch` iguale las tres píldoras aunque una
+          // etiqueta ocupe dos líneas en pantallas angostas.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: FeedbackOptionChip(
+                    key: const ValueKey('settings_feedback_none'),
+                    label: 'Ninguno',
+                    isSelected: settings.scanFeedback == ScanFeedback.none,
+                    onTap: () => settings.setScanFeedback(ScanFeedback.none),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FeedbackOptionChip(
+                    key: const ValueKey('settings_feedback_sound'),
+                    label: 'Sonido',
+                    isSelected: settings.scanFeedback == ScanFeedback.sound,
+                    onTap: () => settings.setScanFeedback(ScanFeedback.sound),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FeedbackOptionChip(
+                    key: const ValueKey('settings_feedback_vibration'),
+                    label: 'Vibración',
+                    isSelected: settings.scanFeedback == ScanFeedback.vibration,
+                    onTap: () =>
+                        settings.setScanFeedback(ScanFeedback.vibration),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: FeedbackOptionChip(
-                  key: const ValueKey('settings_feedback_sound'),
-                  label: 'Sonido',
-                  isSelected: settings.scanFeedback == ScanFeedback.sound,
-                  onTap: () => settings.setScanFeedback(ScanFeedback.sound),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: FeedbackOptionChip(
-                  key: const ValueKey('settings_feedback_vibration'),
-                  label: 'Vibración',
-                  isSelected: settings.scanFeedback == ScanFeedback.vibration,
-                  onTap: () => settings.setScanFeedback(ScanFeedback.vibration),
-                ),
-              ),
-            ],
           ),
         ],
       ),
