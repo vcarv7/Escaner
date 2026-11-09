@@ -7,6 +7,7 @@ import '../providers/persona_provider.dart';
 import '../widgets/overlay/overlay_message.dart';
 import '../../data/services/auth_token_storage.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -17,9 +18,12 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   /// Ancho del bloque de acceso (campos + botón). En un móvil de 360 dp deja
-  /// ~40 dp de margen por lado; sin este tope el formulario llegaba a 312 dp y
-  /// se veía pegado a los bordes. En pantallas más angostas se recorta solo.
-  static const double _formWidth = 280;
+  /// margen suficiente; en pantallas más angostas se recorta solo.
+  static const double _formWidth = 300;
+
+  /// Fondo de la pantalla, más limpio que el rosado del tema general.
+  static const Color _background = Color(0xFFFAF8F8);
+  static const Color _muted = Color(0xFF6C757D);
 
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
@@ -110,104 +114,146 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
+      backgroundColor: _background,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildHeader(colorScheme),
-                    const SizedBox(height: 32),
-                    // `Center` relaja las constraints del `stretch` de arriba;
-                    // sin él el `SizedBox` se ignoraría y los campos volverían
-                    // a ocupar todo el ancho.
-                    Center(
-                      child: SizedBox(
-                        width: _formWidth,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildForm(colorScheme),
-                            const SizedBox(height: 24),
-                            _buildLoginButton(colorScheme, authProvider),
-                          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // El Form envuelve marca, formulario y footer para que la validación
+            // siga funcionando; `spaceBetween` deja la marca arriba, el acceso
+            // al centro y el pie al fondo. Si no entra, el scroll lo resuelve.
+            const verticalPadding = 32.0 + 24.0;
+            final minHeight = constraints.maxHeight > verticalPadding
+                ? constraints.maxHeight - verticalPadding
+                : 0.0;
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: SizedBox(
+                            width: _formWidth,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildForm(),
+                                const SizedBox(height: 24),
+                                _buildLoginButton(authProvider),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    _buildFooter(colorScheme),
-                  ],
+                      _buildFooter(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildHeader(ColorScheme colorScheme) {
+  Widget _buildHeader() {
     return Column(
       children: [
         Container(
-          width: 80,
-          height: 80,
-          decoration: const BoxDecoration(shape: BoxShape.circle),
+          width: 112,
+          height: 112,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x14000000),
+                blurRadius: 18,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
           clipBehavior: Clip.antiAlias,
           child: Image.asset(
             'assets/images/logo.png',
-            width: 80,
-            height: 80,
+            width: 112,
+            height: 112,
             fit: BoxFit.cover,
             semanticLabel: 'SIGA',
           ),
         ),
-        const SizedBox(height: 24),
-        Text(
+        const SizedBox(height: 20),
+        const Text(
           AppConstants.appName,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+            color: AppTheme.lightOnSurface,
           ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
-        Text(
-          'Sistema de Gestión De Alimentación',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+        const Text(
+          'Sistema de Gestión de Alimentación',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.2,
+            color: _muted,
+          ),
           textAlign: TextAlign.center,
         ),
       ],
     );
   }
 
-  Widget _buildForm(ColorScheme colorScheme) {
+  Widget _buildForm() {
+    final borde = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppTheme.dividerColor),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextFormField(
           controller: _usernameController,
           focusNode: _usernameFocus,
+          autofillHints: const [AutofillHints.username],
           textInputAction: TextInputAction.next,
+          style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
             labelText: 'Usuario',
             hintText: 'Tu usuario',
-            prefixIcon: const Icon(Icons.person_outline_rounded),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            prefixIcon: const Icon(
+              Icons.person_outline_rounded,
+              color: AppTheme.textDescription,
+            ),
             filled: true,
+            fillColor: AppTheme.lightSurfaceMuted,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+            border: borde,
+            enabledBorder: borde,
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.primary, width: 1.8),
+            ),
           ),
           validator: (value) {
             if (value == null || value.trim().isEmpty) {
@@ -220,25 +266,41 @@ class _LoginPageState extends State<LoginPage> {
           },
           onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         TextFormField(
           controller: _passwordController,
           focusNode: _passwordFocus,
+          autofillHints: const [AutofillHints.password],
           obscureText: _obscurePassword,
           textInputAction: TextInputAction.done,
+          style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
             labelText: 'Contraseña',
             hintText: 'Tu contraseña',
-            prefixIcon: const Icon(Icons.lock_outline_rounded),
+            prefixIcon: const Icon(
+              Icons.lock_outline_rounded,
+              color: AppTheme.textDescription,
+            ),
             suffixIcon: IconButton(
               icon: Icon(
                 _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                color: AppTheme.textDescription,
               ),
               onPressed: () =>
                   setState(() => _obscurePassword = !_obscurePassword),
             ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             filled: true,
+            fillColor: AppTheme.lightSurfaceMuted,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+            border: borde,
+            enabledBorder: borde,
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.primary, width: 1.8),
+            ),
           ),
           validator: (value) {
             if (value == null || value.trim().isEmpty) {
@@ -255,57 +317,61 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildLoginButton(ColorScheme colorScheme, AuthProvider authProvider) {
+  Widget _buildLoginButton(AuthProvider authProvider) {
     return FilledButton.icon(
       onPressed: authProvider.isLoading ? null : _handleLogin,
       icon: authProvider.isLoading
           ? const SizedBox(
               width: 20,
               height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
             )
-          : const Icon(Icons.login_rounded),
+          : const Icon(Icons.login_rounded, size: 20),
       label: Text(
         authProvider.isLoading ? 'Iniciando sesión...' : 'Iniciar sesión',
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       style: FilledButton.styleFrom(
+        backgroundColor: AppTheme.primary,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        shadowColor: AppTheme.primary.withValues(alpha: 0.35),
         padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: const StadiumBorder(),
       ),
     );
   }
 
-  Widget _buildFooter(ColorScheme colorScheme) {
-    // Bloque de marca centrado bajo el formulario: acompaña la simetría del
-    // login (logo, título y campos también van centrados).
-    final estilo = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant);
-
+  Widget _buildFooter() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Divider(color: colorScheme.outlineVariant),
-        const SizedBox(height: 12),
+      children: const [
         Text(
           'Versión ${AppConstants.appVersion}',
-          style: estilo,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: _muted,
+          ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Text(
           AppConstants.universidad,
-          style: estilo,
+          style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
           textAlign: TextAlign.center,
         ),
         Text(
           AppConstants.copyright,
-          style: estilo,
+          style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
           textAlign: TextAlign.center,
         ),
         Text(
           AppConstants.desarrolladoPor,
-          style: estilo,
+          style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
           textAlign: TextAlign.center,
         ),
       ],
