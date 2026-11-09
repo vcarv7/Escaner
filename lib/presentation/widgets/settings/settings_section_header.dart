@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/settings_theme.dart';
 
-/// Título de sección de Configuración: mayúsculas, 11 px y gris tenue.
+/// Título de sección de Configuración: mayúsculas, 12.5 px y gris tenue.
 class SettingsSectionHeader extends StatelessWidget {
   final String title;
 

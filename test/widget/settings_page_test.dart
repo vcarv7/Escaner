@@ -99,6 +99,24 @@ void main() {
     expect(settings.scanFeedback, ScanFeedback.vibration);
   });
 
+  testWidgets('las tres opciones de escaneo van en una sola fila', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_montar());
+    await tester.pump();
+
+    final centros = [
+      'settings_feedback_none',
+      'settings_feedback_sound',
+      'settings_feedback_vibration',
+    ].map((key) => tester.getCenter(find.byKey(ValueKey(key))).dy).toList();
+
+    // Mismo centro vertical: las tres comparten fila, sin importar que una
+    // etiqueta ocupe dos líneas.
+    expect(centros[0], centros[1]);
+    expect(centros[1], centros[2]);
+  });
+
   testWidgets('Acerca de conserva el servidor de actualizaciones (beta)', (
     tester,
   ) async {

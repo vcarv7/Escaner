@@ -4,8 +4,10 @@ import '../../../core/theme/settings_theme.dart';
 
 /// Píldora con radio de la tarjeta AL ESCANEAR.
 ///
-/// Conserva el estilo del mock; el alto mínimo de 44 dp mantiene un objetivo
-/// táctil cómodo para los operadores.
+/// Las tres opciones ocupan una sola fila, así que el chip toma el ancho que
+/// le da su `Expanded` y apila el indicador sobre la etiqueta: en un móvil de
+/// 320 dp cada chip recibe ~80 dp y el texto completo solo entra debajo del
+/// punto. Conserva el alto mínimo de 56 dp para un objetivo táctil cómodo.
 class FeedbackOptionChip extends StatelessWidget {
   final String label;
   final bool isSelected;
@@ -41,16 +43,10 @@ class FeedbackOptionChip extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              // 124 × 2 + 8 de separación = 256: el ancho interno de la
-              // card a 320 dp, con la escala 1.18 de la app.
-              minWidth: 110,
-              maxWidth: 124,
-              minHeight: 44,
-            ),
+            constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -84,16 +80,13 @@ class FeedbackOptionChip extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: isSelected
-                          ? SettingsTheme.optionSelected
-                          : SettingsTheme.option,
-                    ),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: isSelected
+                        ? SettingsTheme.optionSelected
+                        : SettingsTheme.option,
                   ),
                 ],
               ),

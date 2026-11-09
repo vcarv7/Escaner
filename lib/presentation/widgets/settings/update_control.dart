@@ -262,7 +262,7 @@ class _UpdateControlState extends State<UpdateControl> {
         const Text(
           '(beta)',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w500,
             color: SettingsTheme.muted,
           ),
@@ -409,7 +409,7 @@ class _UpdateControlState extends State<UpdateControl> {
             'Nueva versión: ${check.manifest.versionName} '
             '(${check.versionCode})',
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 15.5,
               fontWeight: FontWeight.w600,
               color: SettingsTheme.title,
             ),
@@ -526,7 +526,7 @@ class _InfoRow extends StatelessWidget {
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(text, style: TextStyle(fontSize: 12, color: color)),
+          child: Text(text, style: SettingsTheme.meta.copyWith(color: color)),
         ),
       ],
     );
