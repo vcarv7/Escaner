@@ -20,7 +20,7 @@ class _LoginPageState extends State<LoginPage> {
   /// Ancho del bloque de acceso (campos + botón). En un móvil de 360 dp deja
   /// ~40 dp de margen por lado; sin este tope el formulario llegaba a 312 dp y
   /// se veía pegado a los bordes. En pantallas más angostas se recorta solo.
-  static const double _formWidth = 280;
+  static const double _formWidth = 300;
 
   /// Fondo de la pantalla, más limpio que el rosado del tema general.
   static const Color _background = Color(0xFFFAF8F8);
@@ -151,7 +151,7 @@ class _LoginPageState extends State<LoginPage> {
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _buildForm(colorScheme),
+                                _buildForm(),
                                 const SizedBox(height: 24),
                                 _buildLoginButton(colorScheme, authProvider),
                               ],
@@ -222,20 +222,40 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildForm(ColorScheme colorScheme) {
+  Widget _buildForm() {
+    final borde = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppTheme.dividerColor),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextFormField(
           controller: _usernameController,
           focusNode: _usernameFocus,
+          autofillHints: const [AutofillHints.username],
           textInputAction: TextInputAction.next,
+          style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
             labelText: 'Usuario',
             hintText: 'Tu usuario',
-            prefixIcon: const Icon(Icons.person_outline_rounded),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            prefixIcon: const Icon(
+              Icons.person_outline_rounded,
+              color: AppTheme.textDescription,
+            ),
             filled: true,
+            fillColor: AppTheme.lightSurfaceMuted,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+            border: borde,
+            enabledBorder: borde,
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.primary, width: 1.8),
+            ),
           ),
           validator: (value) {
             if (value == null || value.trim().isEmpty) {
@@ -248,25 +268,41 @@ class _LoginPageState extends State<LoginPage> {
           },
           onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         TextFormField(
           controller: _passwordController,
           focusNode: _passwordFocus,
+          autofillHints: const [AutofillHints.password],
           obscureText: _obscurePassword,
           textInputAction: TextInputAction.done,
+          style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
             labelText: 'Contraseña',
             hintText: 'Tu contraseña',
-            prefixIcon: const Icon(Icons.lock_outline_rounded),
+            prefixIcon: const Icon(
+              Icons.lock_outline_rounded,
+              color: AppTheme.textDescription,
+            ),
             suffixIcon: IconButton(
               icon: Icon(
                 _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                color: AppTheme.textDescription,
               ),
               onPressed: () =>
                   setState(() => _obscurePassword = !_obscurePassword),
             ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             filled: true,
+            fillColor: AppTheme.lightSurfaceMuted,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+            border: borde,
+            enabledBorder: borde,
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.primary, width: 1.8),
+            ),
           ),
           validator: (value) {
             if (value == null || value.trim().isEmpty) {
