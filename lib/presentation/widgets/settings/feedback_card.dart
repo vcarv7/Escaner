@@ -20,7 +20,7 @@ class FeedbackCard extends StatelessWidget {
         children: [
           const Text(
             'Notificación al detectar un código:',
-            style: TextStyle(fontSize: 12, color: SettingsTheme.muted),
+            style: SettingsTheme.meta,
           ),
           const SizedBox(height: 12),
           // Las tres opciones comparten fila. `IntrinsicHeight` acota el alto

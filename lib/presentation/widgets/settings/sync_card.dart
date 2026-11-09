@@ -123,7 +123,9 @@ class SyncCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     error!,
-                    style: TextStyle(fontSize: 12, color: errorVisual.color),
+                    style: SettingsTheme.meta.copyWith(
+                      color: errorVisual.color,
+                    ),
                   ),
                 ),
               ],
