@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_typography.dart';
 import '../../core/theme/scanner_theme.dart';
 import '../providers/evento_provider.dart';
 import '../providers/puerta_provider.dart';
@@ -203,7 +204,7 @@ class _ChipContexto extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: AppTypography.title,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF334155),
                       ),
