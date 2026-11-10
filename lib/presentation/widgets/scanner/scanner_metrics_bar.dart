@@ -202,7 +202,7 @@ class _Metrica extends StatelessWidget {
               Text(
                 valorTexto ?? '$valor',
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: colorValor,
                   height: 1,

@@ -43,7 +43,7 @@ class FiltroSeccionDialog extends StatelessWidget {
       actions: [
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Listo', style: TextStyle(fontSize: 15)),
+          child: const Text('Listo', style: TextStyle(fontSize: 16)),
         ),
       ],
     );

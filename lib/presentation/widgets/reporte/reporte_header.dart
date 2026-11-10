@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/scanner_theme.dart';
 import '../scan_item/scan_item_constants.dart';
 
@@ -137,7 +138,7 @@ class _Metrica extends StatelessWidget {
         Text(
           '$valor',
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: AppTypography.title,
             fontWeight: FontWeight.w700,
             height: 1,
             color: ScannerTheme.ink,
@@ -147,7 +148,7 @@ class _Metrica extends StatelessWidget {
         Text(
           valor == 1 ? singular : plural,
           style: const TextStyle(
-            fontSize: 12.5,
+            fontSize: AppTypography.meta,
             fontWeight: FontWeight.w500,
             height: 1,
             color: ScannerTheme.inkSoft,

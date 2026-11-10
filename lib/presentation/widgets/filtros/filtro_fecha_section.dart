@@ -78,7 +78,7 @@ class FiltroFechaSection extends StatelessWidget {
             Text(
               'Fecha seleccionada: ${_fecha(filtro.fecha)}',
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 color: AppTheme.lightOnSurface,
               ),
             ),
@@ -124,7 +124,7 @@ class FiltroFechaSection extends StatelessWidget {
             Text(
               _instruccionRango(),
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: completo ? FontWeight.w600 : FontWeight.normal,
                 color: completo ? AppTheme.primary : AppTheme.textDescription,
               ),

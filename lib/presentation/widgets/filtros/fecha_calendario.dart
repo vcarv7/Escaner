@@ -231,7 +231,7 @@ class _FechaCalendarioState extends State<FechaCalendario> {
             child: Text(
               '${dia.day}',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: seleccionado || esHoy
                     ? FontWeight.w700
                     : FontWeight.w500,
