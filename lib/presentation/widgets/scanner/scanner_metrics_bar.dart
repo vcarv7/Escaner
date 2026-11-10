@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/scanner_theme.dart';
 import '../../../core/utils/plan_utils.dart';
+import '../common/akar_icon.dart';
 
 /// Barra de métricas del escáner: personas escaneadas hoy, comensales
 /// disponibles del plan y total del plan.
@@ -110,7 +111,7 @@ class ScannerMetricsBar extends StatelessWidget {
           Expanded(
             child: _Metrica(
               alignment: Alignment.centerRight,
-              icono: Icons.inventory_2_outlined,
+              iconoAsset: 'plan',
               colorIcono: ScannerTheme.inkSoft,
               colorFondo: ScannerTheme.neutralBg,
               valor: total,
@@ -129,7 +130,13 @@ class ScannerMetricsBar extends StatelessWidget {
 
 class _Metrica extends StatelessWidget {
   final Alignment alignment;
-  final IconData icono;
+
+  /// Ícono Material. Se ignora cuando se pasa [iconoAsset].
+  final IconData? icono;
+
+  /// Ícono de `assets/images/icons` (Akar). Tiene prioridad sobre [icono]:
+  /// el plan usa el mismo ícono en toda la app.
+  final String? iconoAsset;
   final Color colorIcono;
   final Color colorFondo;
   final int? valor;
@@ -147,7 +154,8 @@ class _Metrica extends StatelessWidget {
 
   const _Metrica({
     required this.alignment,
-    required this.icono,
+    this.icono,
+    this.iconoAsset,
     required this.colorIcono,
     required this.colorFondo,
     required this.valor,
@@ -158,7 +166,10 @@ class _Metrica extends StatelessWidget {
     this.onTap,
     this.mostrarLapiz = false,
     this.claveEstado,
-  });
+  }) : assert(
+         icono != null || iconoAsset != null,
+         'La métrica necesita icono o iconoAsset',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +180,9 @@ class _Metrica extends StatelessWidget {
           width: 34,
           height: 34,
           decoration: BoxDecoration(color: colorFondo, shape: BoxShape.circle),
-          child: Icon(icono, size: 22, color: colorIcono),
+          child: iconoAsset != null
+              ? AkarIcon(nombre: iconoAsset!, tamano: 22, color: colorIcono)
+              : Icon(icono, size: 22, color: colorIcono),
         ),
         const SizedBox(width: 8),
         Container(

@@ -32,7 +32,7 @@ void main() {
         onTap: () {},
       ),
       ScannerBlocker(
-        icono: Icons.inventory_2_outlined,
+        iconoAsset: 'plan',
         etiqueta: 'Sin plan',
         semantica: 'Ajustar plan',
         onTap: () {},
