@@ -71,22 +71,12 @@ void main() {
     await tester.pump();
   }
 
-  /// Cuenta los toasts de OverlayMessage.
+  /// Cuenta los toasts de `OverlayMessage` por su key.
   ///
-  /// No se puede leer `OverlayState._entries` (es privado) y `SlideTransition`
-  /// tampoco sirve porque las transiciones de página de MaterialApp lo usan.
-  /// Lo distintivo del toast es su `Text`: 18px, bold y blanco. Ningún otro texto
-  /// de la pantalla de login combina las tres cosas.
+  /// Antes se identificaban por `fontSize == 18`; con la escala tipográfica
+  /// única ese número cambia, así que el estilo ya no sirve de identificador.
   int toastCount(WidgetTester tester) => tester
-      .widgetList<Text>(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Text &&
-              w.style?.fontSize == 18 &&
-              w.style?.fontWeight == FontWeight.w600 &&
-              w.style?.color == Colors.white,
-        ),
-      )
+      .widgetList<Text>(find.byKey(const ValueKey('overlay_message')))
       .length;
 
   group('LoginPage: un solo intento en vuelo', () {

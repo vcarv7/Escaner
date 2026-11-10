@@ -72,7 +72,7 @@ class SessionMenuButton extends StatelessWidget {
                 Text(
                   'Cerrar sesión',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: SettingsTheme.brand,
                   ),
@@ -151,7 +151,7 @@ class _AccountHeader extends StatelessWidget {
             Text(
               'Iniciar Sesión',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: SettingsTheme.title,
               ),
@@ -169,7 +169,7 @@ class _AccountHeader extends StatelessWidget {
           const Text(
             'Operador SIGA',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: SettingsTheme.title,
             ),
@@ -179,7 +179,7 @@ class _AccountHeader extends StatelessWidget {
             username ?? 'Sesión iniciada',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: SettingsTheme.muted),
+            style: const TextStyle(fontSize: 12, color: SettingsTheme.muted),
           ),
         ],
       ),

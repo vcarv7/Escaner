@@ -71,11 +71,11 @@ class _EventoSelectorDialogState extends State<EventoSelectorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar', style: TextStyle(fontSize: 15)),
+          child: const Text('Cancelar', style: TextStyle(fontSize: 16)),
         ),
         FilledButton(
           onPressed: _eventoSeleccionado != null ? _confirmar : null,
-          child: const Text('Aceptar', style: TextStyle(fontSize: 15)),
+          child: const Text('Aceptar', style: TextStyle(fontSize: 16)),
         ),
       ],
     );
@@ -108,7 +108,7 @@ class _EventoSelectorDialogState extends State<EventoSelectorDialog> {
                   numero,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -119,7 +119,7 @@ class _EventoSelectorDialogState extends State<EventoSelectorDialog> {
               titulo,
               style: const TextStyle(
                 color: AppTheme.primary,
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
             ),

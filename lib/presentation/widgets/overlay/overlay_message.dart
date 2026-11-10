@@ -169,10 +169,11 @@ class _OverlayMessageWidgetState extends State<_OverlayMessageWidget>
                         behavior: HitTestBehavior.opaque,
                         child: Text(
                           widget.message,
+                          key: const ValueKey('overlay_message'),
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
-                            fontSize: 18,
+                            fontSize: 20,
                           ),
                           textAlign: TextAlign.center,
                         ),

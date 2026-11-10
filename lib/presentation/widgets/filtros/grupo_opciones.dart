@@ -39,7 +39,7 @@ class GrupoOpciones extends StatelessWidget {
                   numero,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -50,7 +50,7 @@ class GrupoOpciones extends StatelessWidget {
               titulo,
               style: const TextStyle(
                 color: AppTheme.primary,
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
             ),

@@ -109,7 +109,7 @@ class _PlanDialogState extends State<PlanDialog> {
     final unidadActual = widget.evento.unidadPlanPara(_limiteActual);
     final unidadNuevo = widget.evento.unidadPlanPara(nuevoTotal);
     final estiloSecundario = TextStyle(
-      fontSize: 18,
+      fontSize: 20,
       color: colorScheme.onSurface.withValues(alpha: 0.8),
     );
 
@@ -124,7 +124,7 @@ class _PlanDialogState extends State<PlanDialog> {
             controller: _controller,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(signed: true),
-            style: const TextStyle(fontSize: 22),
+            style: const TextStyle(fontSize: 24),
             inputFormatters: [
               // Opcional: un signo menos al inicio y dígitos.
               TextInputFormatter.withFunction(
@@ -162,12 +162,12 @@ class _PlanDialogState extends State<PlanDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar', style: TextStyle(fontSize: 15)),
+          child: const Text('Cancelar', style: TextStyle(fontSize: 16)),
         ),
         FilledButton(
           key: const ValueKey('plan_guardar'),
           onPressed: puedeGuardar ? _guardar : null,
-          child: const Text('Guardar', style: TextStyle(fontSize: 15)),
+          child: const Text('Guardar', style: TextStyle(fontSize: 16)),
         ),
       ],
     );

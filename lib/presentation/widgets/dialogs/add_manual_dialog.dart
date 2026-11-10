@@ -49,7 +49,7 @@ class _AddManualDialogState extends State<AddManualDialog> {
             child: TextField(
               controller: _controller,
               focusNode: _focusNode,
-              style: const TextStyle(fontSize: 18),
+              style: const TextStyle(fontSize: 20),
               decoration: const InputDecoration(
                 hintText: 'Ingresa el número de solapín',
                 hintStyle: TextStyle(fontSize: 16),

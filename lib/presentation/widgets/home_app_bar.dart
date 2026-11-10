@@ -139,7 +139,7 @@ class _Marca extends StatelessWidget {
           const Text(
             'SIGA',
             style: TextStyle(
-              fontSize: 22,
+              fontSize: 24,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.4,
               color: ScannerTheme.ink,

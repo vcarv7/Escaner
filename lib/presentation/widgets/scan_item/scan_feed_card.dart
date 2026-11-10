@@ -107,7 +107,7 @@ class ScanFeedCard extends StatelessWidget {
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 17,
+                            fontSize: 16,
                             fontWeight: FontWeight.w500,
                             height: 1.25,
                             color: ScannerTheme.ink,
@@ -264,7 +264,7 @@ class _Resultado extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: ScannerTheme.inkSoft,
                   ),
@@ -294,7 +294,7 @@ class _Resultado extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: ScannerTheme.dangerFg,
                   ),
@@ -332,7 +332,7 @@ class _SeccionLabel extends StatelessWidget {
         Text(
           texto,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
             letterSpacing: 1,
             height: 1.2,
@@ -376,7 +376,7 @@ class _BadgeTipo extends StatelessWidget {
           Text(
             texto,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: FontWeight.w600,
               height: 1,
               color: interno ? ScannerTheme.neutralFg : ScannerTheme.warnFg,
