@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:escaner_1/presentation/widgets/common/akar_icon.dart';
 import 'package:escaner_1/presentation/widgets/scanner/scanner_metrics_bar.dart';
 
 void main() {
@@ -43,10 +44,11 @@ void main() {
     expect(find.text('20'), findsOneWidget);
     expect(find.text('/20'), findsNothing);
 
-    // Persona con check a la izquierda, cubiertos en el centro, caja en el plan.
+    // Persona con check a la izquierda, cubiertos en el centro y el ícono de
+    // plan de la app (Akar) en el total.
     expect(find.byIcon(Icons.how_to_reg_rounded), findsOneWidget);
     expect(find.byIcon(Icons.restaurant), findsOneWidget);
-    expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+    expect(find.byType(AkarIcon), findsOneWidget);
 
     expect(
       find.byKey(const ValueKey('metrics_restantes_alerta')),

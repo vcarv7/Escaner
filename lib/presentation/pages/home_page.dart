@@ -345,7 +345,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               if (eventoActual != null && planMensaje != null)
                 ScannerBlocker(
-                  icono: Icons.inventory_2_outlined,
+                  iconoAsset: 'plan',
                   etiqueta: planProvider.limiteDe(eventoActual, hoy) == null
                       ? 'Sin plan'
                       : 'Plan agotado',

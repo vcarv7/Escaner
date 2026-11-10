@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/scanner_theme.dart';
+import '../common/akar_icon.dart';
 
 /// Un motivo que está bloqueando el escaneo y la acción que lo resuelve.
 class ScannerBlocker {
-  final IconData icono;
+  /// Ícono Material. Se ignora cuando se pasa [iconoAsset].
+  final IconData? icono;
+
+  /// Ícono de `assets/images/icons` (Akar), p. ej. `plan`. Tiene prioridad
+  /// sobre [icono] para que el mismo concepto se dibuje igual en toda la app.
+  final String? iconoAsset;
+
   final String etiqueta;
 
   /// Texto para lectores de pantalla, p. ej. "Ir a Configuración".
@@ -12,11 +19,15 @@ class ScannerBlocker {
   final VoidCallback onTap;
 
   const ScannerBlocker({
-    required this.icono,
+    this.icono,
+    this.iconoAsset,
     required this.etiqueta,
     required this.semantica,
     required this.onTap,
-  });
+  }) : assert(
+         icono != null || iconoAsset != null,
+         'El bloqueo necesita icono o iconoAsset',
+       );
 }
 
 /// Chips de bloqueo del escáner.
@@ -73,11 +84,18 @@ class _BlockerChip extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    blocker.icono,
-                    size: 20,
-                    color: ScannerTheme.dangerFg,
-                  ),
+                  if (blocker.iconoAsset != null)
+                    AkarIcon(
+                      nombre: blocker.iconoAsset!,
+                      tamano: 20,
+                      color: ScannerTheme.dangerFg,
+                    )
+                  else
+                    Icon(
+                      blocker.icono,
+                      size: 20,
+                      color: ScannerTheme.dangerFg,
+                    ),
                   const SizedBox(width: 6),
                   Text(
                     blocker.etiqueta,
