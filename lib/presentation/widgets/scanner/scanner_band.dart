@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/theme/scanner_theme.dart';
+import 'scanner_viewport.dart';
 
-/// Banda de cámara del rediseño del escáner: 160 dp, esquinas 16, marco de QR
-/// con línea animada y linterna arriba a la derecha.
+/// Banda de cámara del rediseño del escáner: 160 dp, esquinas 16, marco
+/// horizontal de QR con línea animada.
+///
+/// El marco ocupa casi todo el ancho de la banda y pinta solo tres corchetes
+/// (superior izquierdo, inferior izquierdo e inferior derecho): la linterna se
+/// monta dentro del marco, a ras de su esquina superior derecha.
 ///
 /// Es solo la parte visual: el controller y el ciclo de vida los maneja
 /// `ScannerWidget`, que le pasa los callbacks.
@@ -85,11 +90,11 @@ class _ScannerBandState extends State<ScannerBand>
           const DecoratedBox(
             decoration: BoxDecoration(color: Color(0x47000000)),
           ),
-          if (widget.enabled) _Viewport(beam: _beam),
           // Linterna y marco solo con la cámara encendida; en el bloqueo se
-          // muestran los chips que explican qué falta.
+          // muestran los chips que explican qué falta. La linterna vive dentro
+          // del marco, en su esquina superior derecha.
           if (widget.enabled)
-            Positioned(top: 8, right: 8, child: _buildTorch()),
+            ScannerViewport(beam: _beam, trailing: _buildTorch()),
           if (!widget.enabled) _buildBlocked(context),
           if (widget.isProcessing) _buildProcessing(),
         ],
@@ -145,179 +150,10 @@ class _ScannerBandState extends State<ScannerBand>
   }
 }
 
-/// Marco del QR centrado en la banda, con la línea que barre verticalmente y
-/// la instrucción legible: 12.5 dp sobre una píldora oscura para que el texto
-/// no dependa del brillo de la imagen de la cámara.
-class _Viewport extends StatelessWidget {
-  final Animation<double> beam;
-
-  const _Viewport({required this.beam});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SizedBox.fromSize(
-        size: ScannerTheme.viewportSize,
-        child: Stack(
-          children: [
-            // Esquinas (16x16, borde 2) en los cuatro vértices.
-            const _Corners(),
-            AnimatedBuilder(
-              animation: beam,
-              builder: (context, _) {
-                final alto = ScannerTheme.viewportSize.height;
-                final y = 6 + (alto - 12) * beam.value;
-                return Positioned(
-                  top: y,
-                  left: 6,
-                  right: 6,
-                  child: Container(
-                    height: 2,
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.transparent,
-                          ScannerTheme.brand500,
-                          Colors.transparent,
-                        ],
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color(0x99F43F5E),
-                          blurRadius: 12,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-            const Align(
-              alignment: Alignment.center,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Color(0x80000000),
-                    borderRadius: BorderRadius.all(Radius.circular(8)),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    child: Text(
-                      'Apunta al solapín',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xF2FFFFFF),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                        letterSpacing: 0.2,
-                        shadows: [
-                          Shadow(
-                            color: Color(0xCC000000),
-                            blurRadius: 6,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Corners extends StatelessWidget {
-  const _Corners();
-
-  static const double _lado = 16;
-  static const Color _color = Color(0xB3FFFFFF);
-
-  @override
-  Widget build(BuildContext context) {
-    const radio = Radius.circular(ScannerTheme.radiusCorner);
-    return const Stack(
-      children: [
-        Align(
-          alignment: Alignment.topLeft,
-          child: _Esquina(
-            top: true,
-            left: true,
-            radius: BorderRadius.only(topLeft: radio),
-          ),
-        ),
-        Align(
-          alignment: Alignment.topRight,
-          child: _Esquina(
-            top: true,
-            right: true,
-            radius: BorderRadius.only(topRight: radio),
-          ),
-        ),
-        Align(
-          alignment: Alignment.bottomLeft,
-          child: _Esquina(
-            bottom: true,
-            left: true,
-            radius: BorderRadius.only(bottomLeft: radio),
-          ),
-        ),
-        Align(
-          alignment: Alignment.bottomRight,
-          child: _Esquina(
-            bottom: true,
-            right: true,
-            radius: BorderRadius.only(bottomRight: radio),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Una esquina del marco: solo pinta los dos lados que le tocan, para que el
-/// centro del viewport quede limpio.
-class _Esquina extends StatelessWidget {
-  final bool top;
-  final bool bottom;
-  final bool left;
-  final bool right;
-  final BorderRadius radius;
-
-  const _Esquina({
-    this.top = false,
-    this.bottom = false,
-    this.left = false,
-    this.right = false,
-    this.radius = BorderRadius.zero,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const lado = BorderSide(color: _Corners._color, width: 2);
-    return Container(
-      width: _Corners._lado,
-      height: _Corners._lado,
-      decoration: BoxDecoration(
-        border: Border(
-          top: top ? lado : BorderSide.none,
-          bottom: bottom ? lado : BorderSide.none,
-          left: left ? lado : BorderSide.none,
-          right: right ? lado : BorderSide.none,
-        ),
-        borderRadius: radius,
-      ),
-    );
-  }
-}
-
 /// Botón de linterna de 44 dp: cambia de ícono y color según el estado real de
 /// la cámara y se anuncia a los lectores de pantalla como interruptor.
-class _TorchButton extends StatelessWidget {  final bool encendida;
+class _TorchButton extends StatelessWidget {
+  final bool encendida;
   final bool habilitado;
   final VoidCallback onTap;
 
@@ -351,7 +187,7 @@ class _TorchButton extends StatelessWidget {  final bool encendida;
               width: 44,
               height: 44,
               child: Icon(
-                 encendida ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                encendida ? Icons.flash_on_rounded : Icons.flash_off_rounded,
                 size: 24,
                 color: encendida
                     ? ScannerTheme.brand700
