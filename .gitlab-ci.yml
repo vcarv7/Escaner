@@ -16,14 +16,40 @@ build_apk:
     ANDROID_SDK_ROOT: "C:/Users/vcarv7/AppData/Local/Android/sdk"
   script:
     - $ErrorActionPreference = "Stop"
+    # Guard de firma ANTES de compilar: si el ref no esta protegido, GitLab no
+    # inyecta las variables marcadas como Protected y el keystore queda en 0
+    # bytes (FromBase64String("") no lanza: devuelve un arreglo vacio). Sin este
+    # guard el job muere en Gradle a los ~5 minutos con un mensaje que no dice
+    # nada sobre variables.
+    - |
+      foreach ($nombre in @('KEYSTORE_B64', 'KEY_PROPERTIES_B64')) {
+        if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($nombre, 'Process'))) {
+          throw "Falta la variable $nombre. Si esta marcada Protected, el ref '$env:CI_COMMIT_REF_NAME' debe estar en Settings > Repository > Protected tags (patron v*) o Protected branches."
+        }
+      }
     - $flutter = "C:/flutter/bin/flutter.bat"
     - '& $flutter config --android-sdk $env:ANDROID_SDK_ROOT'
     - '& $flutter pub get --offline; if ($LASTEXITCODE -ne 0) { & $flutter pub get }'
     - |
       $ksDir = Join-Path $env:CI_PROJECT_DIR "android\keystore"
       New-Item -ItemType Directory -Force -Path $ksDir | Out-Null
-      [IO.File]::WriteAllBytes("$ksDir\siga-escaner-release.keystore", [Convert]::FromBase64String($env:KEYSTORE_B64))
-      [IO.File]::WriteAllBytes((Join-Path $env:CI_PROJECT_DIR "android\key.properties"), [Convert]::FromBase64String($env:KEY_PROPERTIES_B64))
+      $ksFile = "$ksDir\siga-escaner-release.keystore"
+      $keyPropsFile = Join-Path $env:CI_PROJECT_DIR "android\key.properties"
+      [IO.File]::WriteAllBytes($ksFile, [Convert]::FromBase64String($env:KEYSTORE_B64))
+      [IO.File]::WriteAllBytes($keyPropsFile, [Convert]::FromBase64String($env:KEY_PROPERTIES_B64))
+      # Un base64 corrupto o truncado tambien deja archivos inservibles: se
+      # valida el tamano y que key.properties traiga las 4 claves de firma.
+      $ksBytes = (Get-Item $ksFile).Length
+      if ($ksBytes -lt 1024) {
+        throw "El keystore decodificado pesa $ksBytes bytes: KEYSTORE_B64 no tiene el .keystore completo en base64."
+      }
+      $keyProps = Get-Content $keyPropsFile -Raw
+      foreach ($clave in @('storeFile', 'storePassword', 'keyAlias', 'keyPassword')) {
+        if ($keyProps -notmatch "(?m)^\s*$clave\s*=") {
+          throw "key.properties no define '$clave': KEY_PROPERTIES_B64 no tiene el archivo completo."
+        }
+      }
+      Write-Output "Firma lista: keystore de $ksBytes bytes y key.properties con las 4 claves."
     # La version vive SOLO en pubspec.yaml (version: X.Y.Z+N): Flutter usa ese
     # +N como versionCode y el manifiesto publica los codigos REALES por ABI.
     - |
