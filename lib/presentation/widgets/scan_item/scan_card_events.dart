@@ -87,7 +87,7 @@ class ScanCardEvents extends StatelessWidget {
             Text(
               puerta,
               style: const TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 color: ScannerTheme.inkSoft,
               ),
             ),

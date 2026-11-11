@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_typography.dart';
 
 /// Tema SIGA.
 ///
@@ -75,7 +76,7 @@ class AppTheme {
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
           color: lightOnSurface,
-          fontSize: 20,
+          fontSize: AppTypography.title,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -87,7 +88,7 @@ class AppTheme {
           return TextStyle(
             fontFamily: fontFamily,
             color: selected ? lightOnSurface : textDescription,
-            fontSize: 14,
+            fontSize: AppTypography.meta,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           );
         }),
@@ -116,7 +117,7 @@ class AppTheme {
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
           color: lightOnSurface,
-          fontSize: 20,
+          fontSize: AppTypography.title,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -168,79 +169,79 @@ class AppTheme {
 
     return TextTheme(
       displayLarge: TextStyle(
-        fontSize: 32,
+        fontSize: AppTypography.display,
         fontWeight: FontWeight.bold,
         color: color,
         letterSpacing: -0.5,
       ),
       displayMedium: TextStyle(
-        fontSize: 28,
+        fontSize: AppTypography.display,
         fontWeight: FontWeight.bold,
         color: color,
         letterSpacing: -0.25,
       ),
       displaySmall: TextStyle(
-        fontSize: 24,
+        fontSize: AppTypography.headline,
         fontWeight: FontWeight.bold,
         color: color,
       ),
       headlineLarge: TextStyle(
-        fontSize: 22,
+        fontSize: AppTypography.headline,
         fontWeight: FontWeight.w600,
         color: color,
       ),
       headlineMedium: TextStyle(
-        fontSize: 20,
+        fontSize: AppTypography.title,
         fontWeight: FontWeight.w600,
         color: color,
       ),
       headlineSmall: TextStyle(
-        fontSize: 18,
+        fontSize: AppTypography.title,
         fontWeight: FontWeight.w600,
         color: color,
       ),
       titleLarge: TextStyle(
-        fontSize: 16,
+        fontSize: AppTypography.body,
         fontWeight: FontWeight.w600,
         color: color,
       ),
       titleMedium: TextStyle(
-        fontSize: 14,
+        fontSize: AppTypography.meta,
         fontWeight: FontWeight.w600,
         color: color,
       ),
       titleSmall: TextStyle(
-        fontSize: 12,
+        fontSize: AppTypography.caption,
         fontWeight: FontWeight.w600,
         color: color,
       ),
       bodyLarge: TextStyle(
-        fontSize: 16,
+        fontSize: AppTypography.body,
         fontWeight: FontWeight.normal,
         color: color,
       ),
       bodyMedium: TextStyle(
-        fontSize: 14,
+        fontSize: AppTypography.meta,
         fontWeight: FontWeight.normal,
         color: color,
       ),
       bodySmall: TextStyle(
-        fontSize: 12,
+        fontSize: AppTypography.caption,
         fontWeight: FontWeight.normal,
         color: color.withValues(alpha: 0.7),
       ),
       labelLarge: TextStyle(
-        fontSize: 14,
+        fontSize: AppTypography.meta,
         fontWeight: FontWeight.w500,
         color: color,
       ),
       labelMedium: TextStyle(
-        fontSize: 12,
+        fontSize: AppTypography.caption,
         fontWeight: FontWeight.w500,
         color: color,
       ),
       labelSmall: TextStyle(
-        fontSize: 12,
+        fontSize: AppTypography.caption,
         fontWeight: FontWeight.w500,
         color: color.withValues(alpha: 0.7),
       ),

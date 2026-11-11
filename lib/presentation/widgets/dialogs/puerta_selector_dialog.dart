@@ -46,7 +46,7 @@ class _PuertaSelectorDialogState extends State<PuertaSelectorDialog> {
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text('Puerta', style: TextStyle(fontSize: 18)),
+          const Text('Puerta', style: TextStyle(fontSize: 20)),
           IconButton(
             icon: const Icon(Icons.close, size: 20),
             onPressed: () => Navigator.of(context).pop(),
@@ -97,13 +97,13 @@ class _PuertaSelectorDialogState extends State<PuertaSelectorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar', style: TextStyle(fontSize: 15)),
+          child: const Text('Cancelar', style: TextStyle(fontSize: 16)),
         ),
         FilledButton(
           onPressed: _puertaSeleccionada != null
               ? () => Navigator.of(context).pop(_puertaSeleccionada)
               : null,
-          child: const Text('Aceptar', style: TextStyle(fontSize: 15)),
+          child: const Text('Aceptar', style: TextStyle(fontSize: 16)),
         ),
       ],
     );

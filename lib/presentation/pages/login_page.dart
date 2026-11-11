@@ -198,7 +198,7 @@ class _LoginPageState extends State<LoginPage> {
         const Text(
           AppConstants.appName,
           style: TextStyle(
-            fontSize: 26,
+            fontSize: 24,
             fontWeight: FontWeight.w800,
             letterSpacing: 1.2,
             color: AppTheme.lightOnSurface,

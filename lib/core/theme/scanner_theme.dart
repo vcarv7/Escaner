@@ -53,9 +53,15 @@ class ScannerTheme {
   /// principal del Cajero, no una franja testigo.
   static const double bandHeight = 160;
 
-  /// Viewport interno del QR: ancho suficiente para que la instrucción se lea
-  /// en una línea sin letra diminuta.
-  static const Size viewportSize = Size(220, 132);
+  /// Ancho máximo del viewport del QR: el marco es horizontal y aprovecha el
+  /// ancho de la banda, pero este tope evita que en tablets quede absurdo.
+  static const double viewportMaxWidth = 360;
+
+  /// Separación del viewport respecto a los bordes laterales de la banda.
+  static const double viewportHorizontalInset = 16;
+
+  /// Separación del viewport respecto a los bordes superior e inferior.
+  static const double viewportVerticalInset = 12;
 
   static const List<BoxShadow> cardShadow = [
     BoxShadow(

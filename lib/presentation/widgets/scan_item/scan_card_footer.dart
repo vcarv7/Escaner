@@ -44,7 +44,7 @@ class ScanCardFooter extends StatelessWidget {
                 ref?.timestamp ?? record.ultimoEscaneo,
               ),
               style: const TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: ScannerTheme.inkSoft,
               ),
