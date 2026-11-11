@@ -43,11 +43,14 @@ class SyncCard extends StatelessWidget {
                   style: SettingsTheme.cardTitle,
                 ),
               ),
-              SyncStatusChip(
-                label: status.label,
-                background: status.background,
-                foreground: status.foreground,
-              ),
+              // Mientras sincroniza, el progreso inline ya avisa del estado:
+              // el chip sobraría y repetiría el aviso.
+              if (!personaProvider.isSyncing)
+                SyncStatusChip(
+                  label: status.label,
+                  background: status.background,
+                  foreground: status.foreground,
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -155,13 +158,6 @@ class SyncCard extends StatelessWidget {
   ({String label, Color background, Color foreground}) _statusFor(
     PersonaProvider provider,
   ) {
-    if (provider.isSyncing) {
-      return (
-        label: 'Sincronizando',
-        background: SettingsTheme.brandSoft,
-        foreground: SettingsTheme.brand,
-      );
-    }
     if (provider.error != null) {
       return (
         label: 'Error',
