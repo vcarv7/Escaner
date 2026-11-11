@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/scanner_theme.dart';
@@ -6,12 +8,13 @@ import '../../../domain/entities/scan_record.dart';
 import 'scan_avatar.dart';
 import 'scan_item_constants.dart';
 
-/// Tarjeta del escáner: ocupa todo el alto disponible y separa la identidad
-/// del resultado del escaneo.
+/// Tarjeta del escáner: ocupa todo el alto disponible.
 ///
-/// Arriba solo va la persona/solapín: nombre en una línea, foto, código, tipo
-/// y área. Abajo, fijo, el resultado: estado (Denegado/Reservado), motivo y
-/// fecha/hora. La esquina inferior derecha tiene un recorte para el FAB.
+/// Arriba va el nombre en una línea (aprovecha todo el ancho); debajo, siempre
+/// la foto a la izquierda —lo más grande que permita el ancho— y a su derecha
+/// el solapín con el badge Interno/Externo. Al pie, fijo: fecha, tipo de acceso
+/// y estado (Denegado/Reservado) con motivo. La esquina inferior derecha tiene
+/// un recorte para el FAB.
 class ScanFeedCard extends StatelessWidget {
   final ScanRecord record;
 
@@ -34,13 +37,12 @@ class ScanFeedCard extends StatelessWidget {
     final nombre = record.personaNombre?.trim();
     final sinPersona = record.sinPersona || (nombre == null || nombre.isEmpty);
     // Un ingreso manual no tiene persona: no hay nombre que mostrar. El
-    // código queda solo en el campo SOLAPÍN.
+    // código queda solo en el bloque de datos, junto a la foto.
     final titulo = sinPersona ? null : nombre;
     final tipo = record.categoriaResidente == 1 ? 'Interno' : 'Externo';
     final status = intento?.status ?? record.status;
     final estado = _estado(status);
     final fecha = intento?.timestamp ?? record.ultimoEscaneo;
-    final area = record.personaArea?.trim();
     final motivo = status == ScanStatus.denied
         ? _motivoDenegado(intento)
         : null;
@@ -65,72 +67,25 @@ class ScanFeedCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final foto = Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      ScanAvatar(
-                        texto: titulo ?? record.code,
-                        semilla: record.code,
-                        personaId: record.personaId,
-                        tamano: 160,
-                      ),
-                    ],
+                  // Foto lo más grande posible sin romper la fila: mitad del
+                  // ancho disponible, acotada a 176 dp y respetando el ancho
+                  // mínimo de la columna de datos de la derecha.
+                  const gapFoto = 14.0;
+                  const infoMinWidth = 132.0;
+                  final fotoMax = constraints.maxWidth - gapFoto - infoMinWidth;
+                  final fotoTamano = math.max(
+                    0.0,
+                    math.min(
+                      (constraints.maxWidth * 0.5).clamp(96.0, 176.0),
+                      fotoMax,
+                    ),
                   );
-
-                  final datos = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _SeccionLabel(
-                        icono: Icons.badge_outlined,
-                        texto: 'SOLAPÍN',
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        record.code,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: ScannerTheme.inkSoft,
-                        ),
-                      ),
-                      if (area != null && area.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        const _SeccionLabel(
-                          icono: Icons.apartment,
-                          texto: 'ÁREA',
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          area,
-                          key: const ValueKey('scan_area'),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            height: 1.25,
-                            color: ScannerTheme.ink,
-                          ),
-                        ),
-                      ],
-                      // Sin persona no hay categoría: no se inventa
-                      // Interno/Externo para un ingreso manual.
-                      if (!sinPersona) ...[
-                        const SizedBox(height: 6),
-                        _BadgeTipo(texto: tipo),
-                      ],
-                    ],
-                  );
-
-                  // En pantallas muy angostas la foto y los datos se apilan.
-                  final vertical = constraints.maxWidth < 300;
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Nombre en una sola línea: si no entra, elipsis. El
-                      // ingreso manual no tiene nombre.
+                      // Nombre en una sola línea y arriba de todo: con un
+                      // nombre largo se aprovecha el ancho completo.
                       if (titulo != null) ...[
                         Text(
                           titulo,
@@ -143,32 +98,57 @@ class ScanFeedCard extends StatelessWidget {
                             height: 1.1,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                      ],
-                      if (vertical) ...[
-                        foto,
                         const SizedBox(height: 10),
-                        datos,
-                      ] else
-                        Row(
-                          // Sin título, el bloque SOLAPÍN se centra contra
-                          // el avatar para no quedar pegado arriba.
-                          crossAxisAlignment: sinPersona
-                              ? CrossAxisAlignment.center
-                              : CrossAxisAlignment.start,
-                          children: [
-                            foto,
-                            const SizedBox(width: 16),
-                            Expanded(child: datos),
-                          ],
-                        ),
+                      ],
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ScanAvatar(
+                            texto: titulo ?? record.code,
+                            semilla: record.code,
+                            personaId: record.personaId,
+                            tamano: fotoTamano,
+                          ),
+                          const SizedBox(width: gapFoto),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  record.code,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w600,
+                                    color: ScannerTheme.inkSoft,
+                                  ),
+                                ),
+                                // Sin persona no hay categoría: no se inventa
+                                // Interno/Externo para un ingreso manual.
+                                if (!sinPersona) ...[
+                                  const SizedBox(height: 8),
+                                  _BadgeTipo(texto: tipo),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   );
                 },
               ),
             ),
           ),
-          _Resultado(estado: estado, fecha: fecha, motivo: motivo),
+          _Resultado(
+            estado: estado,
+            fecha: fecha,
+            motivo: motivo,
+            // El tipo de acceso sale del intento mostrado; el evento del
+            // header es solo el fallback.
+            tipoAcceso: intento?.evento.displayName ?? evento?.displayName,
+          ),
         ],
       ),
     );
@@ -227,7 +207,7 @@ class ScanFeedCard extends StatelessWidget {
   }
 }
 
-/// Pie fijo de la tarjeta: estado del escaneo, motivo y fecha/hora.
+/// Pie fijo de la tarjeta: fecha, tipo de acceso, estado del escaneo y motivo.
 ///
 /// El padding derecho reserva el recorte del FAB: nada de texto queda debajo
 /// del botón.
@@ -237,7 +217,15 @@ class _Resultado extends StatelessWidget {
   final DateTime fecha;
   final String? motivo;
 
-  const _Resultado({required this.estado, required this.fecha, this.motivo});
+  /// Evento del escaneo ("Almuerzo", "Desayuno"…). Va junto a la fecha.
+  final String? tipoAcceso;
+
+  const _Resultado({
+    required this.estado,
+    required this.fecha,
+    this.motivo,
+    this.tipoAcceso,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -258,7 +246,10 @@ class _Resultado extends StatelessWidget {
                 color: ScannerTheme.inkMuted,
               ),
               const SizedBox(width: 4),
-              Flexible(
+              // La fecha manda: se queda con el ancho y el tipo de acceso se
+              // encoge si la fila viene angosta.
+              Expanded(
+                flex: 2,
                 child: Text(
                   fechaHora,
                   maxLines: 1,
@@ -270,6 +261,30 @@ class _Resultado extends StatelessWidget {
                   ),
                 ),
               ),
+              if (tipoAcceso != null) ...[
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.restaurant,
+                  size: 16,
+                  color: ScannerTheme.brand600,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tipoAcceso!,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: ScannerTheme.brand700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 6),
@@ -315,35 +330,6 @@ class _Resultado extends StatelessWidget {
   }
 }
 
-/// Etiqueta de sección con su ícono: SOLAPÍN, ÁREA.
-class _SeccionLabel extends StatelessWidget {
-  final IconData icono;
-  final String texto;
-
-  const _SeccionLabel({required this.icono, required this.texto});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icono, size: 18, color: ScannerTheme.inkMuted),
-        const SizedBox(width: 4),
-        Text(
-          texto,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
-            height: 1.2,
-            color: ScannerTheme.inkMuted,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _BadgeTipo extends StatelessWidget {
   final String texto;
 
@@ -362,27 +348,33 @@ class _BadgeTipo extends StatelessWidget {
           color: interno ? const Color(0xFFE2E8F0) : ScannerTheme.warnBorder,
         ),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (interno) ...[
-            const Icon(
-              Icons.home_outlined,
-              size: 16,
-              color: ScannerTheme.neutralFg,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        // Si la columna de datos queda angosta, el badge se encoge en vez de
+        // desbordar la fila.
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (interno) ...[
+              const Icon(
+                Icons.home_outlined,
+                size: 16,
+                color: ScannerTheme.neutralFg,
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              texto,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                height: 1,
+                color: interno ? ScannerTheme.neutralFg : ScannerTheme.warnFg,
+              ),
             ),
-            const SizedBox(width: 6),
           ],
-          Text(
-            texto,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              height: 1,
-              color: interno ? ScannerTheme.neutralFg : ScannerTheme.warnFg,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

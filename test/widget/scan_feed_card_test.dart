@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/domain/entities/scan_record.dart';
+import 'package:escaner_1/presentation/widgets/scan_item/scan_avatar.dart';
 import 'package:escaner_1/presentation/widgets/scan_item/scan_feed_card.dart';
 
 void main() {
@@ -50,7 +51,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('tarjeta reservada: identidad, estado, área y fecha', (
+  testWidgets('tarjeta reservada: identidad, estado y fecha', (
     tester,
   ) async {
     await montar(tester, record());
@@ -62,10 +63,12 @@ void main() {
     expect(find.text('Externo'), findsOneWidget);
     expect(find.text('Reservado'), findsNothing);
     expect(find.text('Acceso Exitoso'), findsOneWidget);
-    expect(find.text('SOLAPÍN'), findsOneWidget);
-    expect(find.text('ÁREA'), findsOneWidget);
-    expect(find.byKey(const ValueKey('scan_area')), findsOneWidget);
-    expect(find.text('Dirección de Prueba'), findsOneWidget);
+    // El área salió de la tarjeta y los labels de sección ya no existen.
+    expect(find.text('SOLAPÍN'), findsNothing);
+    expect(find.text('ÁREA'), findsNothing);
+    expect(find.byKey(const ValueKey('scan_area')), findsNothing);
+    // El tipo de acceso acompaña a la fecha en el pie.
+    expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.textContaining('12:30'), findsOneWidget);
   });
 
@@ -101,14 +104,33 @@ void main() {
   ) async {
     await montar(tester, record(nombre: null, solapin: null, code: 'TRCBB'));
 
-    // El código queda solo en el campo SOLAPÍN, no como nombre.
+    // El código queda solo en el bloque de datos, no como nombre.
     expect(find.text('Solapín TRCBB'), findsNothing);
     expect(find.text('TRCBB'), findsOneWidget);
-    expect(find.text('SOLAPÍN'), findsOneWidget);
     // Sin persona no se inventa una categoría.
     expect(find.text('Interno'), findsNothing);
     expect(find.text('Externo'), findsNothing);
     expect(find.text('Acceso Exitoso'), findsOneWidget);
+  });
+
+  testWidgets('la foto va a la izquierda y los datos siempre a su derecha', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await montar(tester, record(nombre: 'Alejandro Rodríguez Martínez'));
+
+    final foto = tester.getRect(find.byType(ScanAvatar));
+    final solapin = tester.getRect(find.text('T123'));
+    final badge = tester.getRect(find.text('Externo'));
+
+    // Foto pegada al borde izquierdo de la tarjeta y con todo el tamaño que el
+    // ancho permite (nunca apilada debajo del nombre ni encima de los datos).
+    expect(foto.left, lessThan(24));
+    expect(foto.width, greaterThanOrEqualTo(120));
+    // Los datos arrancan a la derecha de la foto, no debajo.
+    expect(solapin.left, greaterThan(foto.right));
+    expect(badge.left, greaterThan(foto.right));
   });
 
   testWidgets('entra en pantalla angosta con la escala de la app', (
