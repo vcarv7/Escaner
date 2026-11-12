@@ -83,6 +83,7 @@ Future<void> registrarScan(
     puerta,
     personaProvider,
     permitirDesconocido: manual,
+    manual: manual,
   );
 
   _showScanFeedback(context, codigo, outcome);

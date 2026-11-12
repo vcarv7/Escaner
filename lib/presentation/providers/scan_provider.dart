@@ -72,10 +72,16 @@ class ScanProvider extends ChangeNotifier {
   /// [permitirDesconocido] lo usa el ingreso manual: un código fuera del
   /// catálogo se registra igual (nace con solo el solapín); por cámara queda
   /// el aviso "Usuario Inactivo" sin registrar nada.
+  ///
+  /// [manual] marca el intento como "torpedo" (ingreso por el FAB). No cambia
+  /// la validación ni el duplicado: un manual del mismo evento y día sigue
+  /// denegado, pero queda registrado con su canal para Reporte.
   ScanOutcome processScan(String code, Evento evento, String? puerta, PersonaProvider personaProvider,
-      {DateTime? timestamp, bool permitirDesconocido = false}) {
+      {DateTime? timestamp, bool permitirDesconocido = false, bool manual = false}) {
     final codeNormalized = code.toUpperCase();
     if (!_isValidCode(codeNormalized)) return ScanOutcome.invalido;
+
+    final canal = manual ? CanalIngreso.manual : CanalIngreso.escaneado;
 
     final persona = personaProvider.findPersona(codeNormalized);
     if (persona == null && !permitirDesconocido) {
@@ -115,6 +121,7 @@ class ScanProvider extends ChangeNotifier {
           timestamp: now,
           puerta: puerta,
           status: ScanStatus.denied,
+          canal: canal,
         )],
       );
       _saveRecords();
@@ -136,6 +143,7 @@ class ScanProvider extends ChangeNotifier {
           timestamp: now,
           puerta: puerta,
           status: ScanStatus.reserved,
+          canal: canal,
         )],
       );
       _saveRecords();
@@ -155,7 +163,13 @@ class ScanProvider extends ChangeNotifier {
       personaNombre: persona?.nombreCompleto,
       personaArea: persona?.area,
       categoriaResidente: persona?.categoriaResidente ?? 1,
-      eventos: [EventoScan(evento: evento, timestamp: now, puerta: puerta, status: ScanStatus.reserved)],
+      eventos: [EventoScan(
+        evento: evento,
+        timestamp: now,
+        puerta: puerta,
+        status: ScanStatus.reserved,
+        canal: canal,
+      )],
       status: ScanStatus.reserved,
     ));
     _saveRecords();
