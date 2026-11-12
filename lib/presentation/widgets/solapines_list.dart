@@ -143,7 +143,7 @@ class SolapinesList extends StatelessWidget {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 64),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
             sliver: SliverList.builder(
               itemCount: records.length,
               itemBuilder: (context, index) =>
