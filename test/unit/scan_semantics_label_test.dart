@@ -161,7 +161,44 @@ void main() {
         eventosFiltrados: const [],
       );
 
-      expect(label, contains(', Comida, Acceso Exitoso'));
+      expect(label, contains(', Comida, Escaneado, Acceso Exitoso'));
+    });
+
+    test('anuncia el canal de ingreso del intento de referencia', () {
+      final r = record(
+        personaNombre: 'Ana',
+        eventos: [
+          EventoScan(
+            evento: Evento.almuerzo,
+            timestamp: DateTime(2026, 10, 9, 12),
+            canal: CanalIngreso.manual,
+          ),
+        ],
+      );
+
+      final label = ScanItemConstants.scanSemanticsLabel(
+        record: r,
+        statusMostrado: ScanStatus.reserved,
+        referencia: r.eventos.last,
+        eventosFiltrados: const [],
+      );
+
+      expect(label, contains('Torpedo'));
+      expect(label, isNot(contains('Escaneado')));
+    });
+
+    test('sin referencia no anuncia origen', () {
+      final r = record(personaNombre: 'Ana');
+
+      final label = ScanItemConstants.scanSemanticsLabel(
+        record: r,
+        statusMostrado: ScanStatus.reserved,
+        referencia: null,
+        eventosFiltrados: const [],
+      );
+
+      expect(label, isNot(contains('Escaneado')));
+      expect(label, isNot(contains('Torpedo')));
     });
   });
 

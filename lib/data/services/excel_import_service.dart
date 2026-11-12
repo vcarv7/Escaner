@@ -17,6 +17,11 @@ class FilaImportada {
   /// los rechazos por inferencia (el más temprano de la tupla manda).
   final ScanStatus status;
 
+  /// Canal de ingreso declarado en el archivo (columna `Origen`): "Escaneado"
+  /// o "Torpedo". Los archivos sin esa columna (formato viejo, sistema
+  /// oficial) se leen como escaneados: no hay forma de reconstruirlo.
+  final CanalIngreso canal;
+
   const FilaImportada({
     required this.credencial,
     required this.nombre,
@@ -25,6 +30,7 @@ class FilaImportada {
     required this.timestamp,
     required this.puerta,
     this.status = ScanStatus.reserved,
+    this.canal = CanalIngreso.escaneado,
   });
 }
 
@@ -127,6 +133,7 @@ class ExcelImportService {
           ),
           puerta: textoDe('puerta'),
           status: _estadoDe(textoDe('estado')),
+          canal: _canalDe(textoDe('origen')),
         ),
       );
     }
@@ -158,6 +165,16 @@ class ExcelImportService {
       texto.trim().toLowerCase() == 'denegado'
       ? ScanStatus.denied
       : ScanStatus.reserved;
+
+  /// Canal de ingreso según la columna `Origen` del archivo: "Torpedo" (o
+  /// "Manual") marca el ingreso a mano; cualquier otro valor —o la ausencia de
+  /// la columna— se lee como escaneado.
+  static CanalIngreso _canalDe(String texto) {
+    final normalizado = texto.trim().toLowerCase();
+    return normalizado == 'torpedo' || normalizado == 'manual'
+        ? CanalIngreso.manual
+        : CanalIngreso.escaneado;
+  }
 
   /// Fecha de la celda: texto `dd/MM/yyyy` (o `dd/MM/yy`) o fecha nativa.
   @visibleForTesting

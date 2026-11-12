@@ -98,6 +98,8 @@ class PdfService {
               7: const pw.FlexColumnWidth(0.8),
               8: const pw.FlexColumnWidth(0.8),
               9: const pw.FlexColumnWidth(1.1),
+              // `Origen`: el canal de ingreso del intento.
+              10: const pw.FlexColumnWidth(0.9),
             },
             children: [
               pw.TableRow(

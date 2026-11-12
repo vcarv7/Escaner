@@ -8,6 +8,7 @@ import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
 import 'scan_avatar.dart';
 import 'scan_item_constants.dart';
+import 'scan_origin_chip.dart';
 
 /// Separación entre la foto y la columna de datos.
 const double _gapColumnas = 14;
@@ -91,7 +92,7 @@ class ScanFeedCard extends StatelessWidget {
     // Evento y puerta del intento mostrado; el header es el fallback.
     final eventoMostrado = intento?.evento.displayName ?? evento?.displayName;
     final puertaMostrada = intento?.puerta ?? puerta;
-    final origen = _origen(intento);
+    final origen = scanOriginDe(intento);
     final colorBorde = estado.color.withValues(alpha: 0.35);
     // La edad sale del CI de la persona: null si no hay CI o no se puede
     // leer. Sin dato, la fila se omite (no se inventa nada).
@@ -240,39 +241,6 @@ class ScanFeedCard extends StatelessWidget {
         color: ScannerTheme.dangerFg,
       ),
     };
-  }
-
-  /// Chip de origen del intento. Un intento importado (lista de otro equipo)
-  /// se muestra como tal antes que como escaneado: es la verdad del dato. Los
-  /// registros viejos sin canal se leen como escaneados.
-  static ({String texto, IconData icono, Color fondo, Color borde, Color color})?
-  _origen(EventoScan? intento) {
-    if (intento == null) return null;
-    if (intento.origen == OrigenScan.importado) {
-      return (
-        texto: 'Importado',
-        icono: Icons.file_download_outlined,
-        fondo: ScannerTheme.brand50,
-        borde: ScannerTheme.brand100,
-        color: ScannerTheme.brand700,
-      );
-    }
-    if (intento.canal == CanalIngreso.manual) {
-      return (
-        texto: CanalIngreso.manual.displayName,
-        icono: Icons.person_add_alt_1_rounded,
-        fondo: ScannerTheme.warnBg,
-        borde: ScannerTheme.warnBorder,
-        color: ScannerTheme.warnFg,
-      );
-    }
-    return (
-      texto: CanalIngreso.escaneado.displayName,
-      icono: Icons.qr_code_scanner_rounded,
-      fondo: ScannerTheme.neutralBg,
-      borde: const Color(0xFFE2E8F0),
-      color: ScannerTheme.neutralFg,
-    );
   }
 }
 
@@ -469,8 +437,7 @@ class _ColumnaDatos extends StatelessWidget {
 }
 
 /// Pie fijo de la tarjeta: fecha y hora en su propia fila y, debajo, el origen
-/// del intento (Escaneado/Torpedo/Importado) con el estado del escaneo y su
-/// motivo.
+/// del intento (Escaneado/Torpedo) con el estado del escaneo y su motivo.
 ///
 /// El padding derecho reserva el recorte del FAB: nada de texto queda debajo
 /// del botón.
@@ -481,8 +448,7 @@ class _Resultado extends StatelessWidget {
   final String? motivo;
 
   /// Origen del intento; null cuando el registro no tiene eventos.
-  final ({String texto, IconData icono, Color fondo, Color borde, Color color})?
-  origen;
+  final ScanOriginDescriptor? origen;
 
   const _Resultado({
     required this.estado,
@@ -532,7 +498,7 @@ class _Resultado extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (origen != null) _ChipOrigen(origen: origen!),
+              if (origen != null) ScanOriginChip(origen: origen!),
               _BadgeEstado(estado: estado),
             ],
           ),
@@ -711,44 +677,6 @@ class _DatoContexto extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Chip del origen del intento: Escaneado, Torpedo o Importado. El estado
-/// manda la jerarquía; este chip explica cómo entró el pase.
-class _ChipOrigen extends StatelessWidget {
-  final ({String texto, IconData icono, Color fondo, Color borde, Color color})
-  origen;
-
-  const _ChipOrigen({required this.origen});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: origen.fondo,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: origen.borde),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(origen.icono, size: 15, color: origen.color),
-          const SizedBox(width: 4),
-          Text(
-            origen.texto,
-            maxLines: 1,
-            style: TextStyle(
-              color: origen.color,
-              fontSize: ScanItemConstants.badgeFontSize,
-              fontWeight: FontWeight.w700,
-              height: 1,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
