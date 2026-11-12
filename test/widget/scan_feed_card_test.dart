@@ -96,11 +96,24 @@ void main() {
     expect(find.text('Escaneado'), findsNothing);
   });
 
-  testWidgets('un intento importado se muestra como Importado', (tester) async {
+  testWidgets('un intento importado conserva su canal de ingreso', (
+    tester,
+  ) async {
     await montar(tester, record(origen: OrigenScan.importado));
 
-    expect(find.text('Importado'), findsOneWidget);
-    expect(find.text('Escaneado'), findsNothing);
+    // Lo importado no es un origen propio: manda el canal que trae el dato.
+    expect(find.text('Escaneado'), findsOneWidget);
+    expect(find.text('Importado'), findsNothing);
+  });
+
+  testWidgets('un torpedo importado se muestra como Torpedo', (tester) async {
+    await montar(
+      tester,
+      record(origen: OrigenScan.importado, canal: CanalIngreso.manual),
+    );
+
+    expect(find.text('Torpedo'), findsOneWidget);
+    expect(find.text('Importado'), findsNothing);
   });
 
   testWidgets('el duplicado de un torpedo conserva su origen', (tester) async {
