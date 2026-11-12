@@ -113,6 +113,9 @@ class ImportMergeService {
                 ? ScanStatus.denied
                 : ScanStatus.reserved,
             origen: OrigenScan.importado,
+            // El canal viene del archivo: así el torpedo de otro equipo sigue
+            // siendo un torpedo acá y no un escaneo.
+            canal: fila.canal,
           ));
           if (yaHabiaEseDia || fila.status == ScanStatus.denied) {
             duplicados++;
@@ -227,12 +230,15 @@ class ImportMergeService {
         puerta: e.puerta,
         status: esperado,
         origen: e.origen,
+        // El canal se conserva: canonizar el estado no puede volver escaneado
+        // un torpedo.
+        canal: e.canal,
       );
     }
   }
 
-  /// true si las dos listas tienen los mismos intentos (evento, hora, puerta y
-  /// estado) en el mismo orden.
+  /// true si las dos listas tienen los mismos intentos (evento, hora, puerta,
+  /// estado y canal) en el mismo orden.
   static bool _mismosEventos(List<EventoScan> a, List<EventoScan> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -240,7 +246,8 @@ class ImportMergeService {
           a[i].timestamp != b[i].timestamp ||
           (a[i].puerta ?? '') != (b[i].puerta ?? '') ||
           a[i].status != b[i].status ||
-          a[i].origen != b[i].origen) {
+          a[i].origen != b[i].origen ||
+          a[i].canal != b[i].canal) {
         return false;
       }
     }
