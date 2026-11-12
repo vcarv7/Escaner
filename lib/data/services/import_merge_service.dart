@@ -144,6 +144,7 @@ class ImportMergeService {
           personaSolapine: primera.credencial,
           personaNombre: primera.nombre,
           personaArea: primera.area.isEmpty ? null : primera.area,
+          personaCi: persona?.ci,
           categoriaResidente: persona?.categoriaResidente ?? 1,
           eventos: eventos,
           status: eventos.last.status,

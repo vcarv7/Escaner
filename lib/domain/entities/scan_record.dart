@@ -112,6 +112,11 @@ class ScanRecord {
   /// Área/organización de la persona al momento del escaneo (snapshot, igual
   /// que nombre y solapín): la usa el export de la lista de accesos.
   final String? personaArea;
+
+  /// CI de la persona al momento del escaneo (snapshot, igual que el nombre):
+  /// de sus primeros 6 dígitos sale la edad que muestra la card del Cajero.
+  final String? personaCi;
+
   final int categoriaResidente;
   final List<EventoScan> eventos;
   final ScanStatus status;
@@ -125,6 +130,7 @@ class ScanRecord {
     this.personaSolapine,
     this.personaNombre,
     this.personaArea,
+    this.personaCi,
     this.categoriaResidente = 1,
     required this.eventos,
     required this.status,
@@ -278,6 +284,7 @@ class ScanRecord {
     String? personaSolapine,
     String? personaNombre,
     String? personaArea,
+    String? personaCi,
     int? categoriaResidente,
     List<EventoScan>? eventos,
     ScanStatus? status,
@@ -291,6 +298,7 @@ class ScanRecord {
       personaSolapine: personaSolapine ?? this.personaSolapine,
       personaNombre: personaNombre ?? this.personaNombre,
       personaArea: personaArea ?? this.personaArea,
+      personaCi: personaCi ?? this.personaCi,
       categoriaResidente: categoriaResidente ?? this.categoriaResidente,
       eventos: eventos ?? this.eventos,
       status: status ?? this.status,
@@ -306,6 +314,7 @@ class ScanRecord {
     'personaSolapine': personaSolapine,
     'personaNombre': personaNombre,
     'personaArea': personaArea,
+    'personaCi': personaCi,
     'categoriaResidente': categoriaResidente,
     'eventos': eventos.map((e) => e.toJson()).toList(),
     'status': status.name,
@@ -320,6 +329,7 @@ class ScanRecord {
     personaSolapine: json['personaSolapine'] as String?,
     personaNombre: json['personaNombre'] as String?,
     personaArea: json['personaArea'] as String?,
+    personaCi: json['personaCi'] as String?,
     categoriaResidente: json['categoriaResidente'] as int? ?? 1,
     eventos: (json['eventos'] as List<dynamic>?)
         ?.map((e) => EventoScan.fromJson(e as Map<String, dynamic>))
