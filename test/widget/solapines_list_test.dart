@@ -4,6 +4,7 @@ import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/domain/entities/persona.dart';
+import 'package:escaner_1/domain/entities/scan_record.dart';
 import 'package:escaner_1/presentation/providers/persona_provider.dart';
 import 'package:escaner_1/presentation/providers/plan_provider.dart';
 import 'package:escaner_1/presentation/providers/scan_provider.dart';
@@ -229,5 +230,93 @@ void main() {
 
     expect(find.text('Sin resultados'), findsOneWidget);
     expect(find.byType(ScanRecordCard), findsNothing);
+  });
+
+  group('filtro y contador de origen', () {
+    testWidgets('el filtro por origen deja su chip para quitarlo', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+
+      await montar(
+        tester,
+        filtro: FiltroData(
+          fecha: DateTime.now(),
+          canales: [CanalIngreso.manual],
+        ),
+        limite: null,
+      );
+
+      expect(
+        find.bySemanticsLabel('Quitar filtro de origen: Torpedo'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('el contador solo suma torpedos válidos', (tester) async {
+      // Cinco entró a mano: suma. Seis se escaneó y el FAB lo repitió: el
+      // segundo intento quedó denegado y no suma.
+      scanProvider.processScan(
+        'ABC005',
+        Evento.desayuno,
+        '111',
+        personaProvider,
+        permitirDesconocido: true,
+        manual: true,
+      );
+      scanProvider.processScan(
+        'ABC006',
+        Evento.desayuno,
+        '111',
+        personaProvider,
+      );
+      scanProvider.processScan(
+        'ABC006',
+        Evento.desayuno,
+        '111',
+        personaProvider,
+        permitirDesconocido: true,
+        manual: true,
+      );
+
+      await montar(
+        tester,
+        filtro: FiltroData(
+          fecha: DateTime.now(),
+          canales: [CanalIngreso.manual],
+        ),
+        limite: null,
+      );
+
+      // La lista sí muestra los dos registros con algún intento manual…
+      expect(find.byType(ScanRecordCard), findsNWidgets(2));
+      // …pero el contador cuenta solo el que cogió comida.
+      final metrica = find.byKey(const ValueKey('reporte_resumen_torpedos'));
+      expect(metrica, findsOneWidget);
+      expect(
+        find.descendant(of: metrica, matching: find.text('1')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: metrica, matching: find.text('Torpedo')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sin filtro de origen no aparece el contador de torpedos', (
+      tester,
+    ) async {
+      await montar(
+        tester,
+        filtro: FiltroData(fecha: DateTime.now()),
+        limite: null,
+      );
+
+      expect(
+        find.byKey(const ValueKey('reporte_resumen_torpedos')),
+        findsNothing,
+      );
+    });
   });
 }

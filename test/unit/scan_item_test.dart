@@ -450,6 +450,20 @@ void main() {
       final jsonViejo = importado.toJson()..remove('origen');
       expect(EventoScan.fromJson(jsonViejo).origen, OrigenScan.local);
     });
+
+    test('el canal viaja en el JSON y por defecto es escaneado', () {
+      final manual = EventoScan(
+        evento: Evento.almuerzo,
+        timestamp: DateTime(2026, 10, 9, 12),
+        canal: CanalIngreso.manual,
+      );
+
+      expect(EventoScan.fromJson(manual.toJson()).canal, CanalIngreso.manual);
+
+      // Dato viejo sin el campo: entró por cámara (no hay forma de saberlo).
+      final jsonViejo = manual.toJson()..remove('canal');
+      expect(EventoScan.fromJson(jsonViejo).canal, CanalIngreso.escaneado);
+    });
   });
 
   group('ScanRecord - tipos de denegado', () {

@@ -7,9 +7,10 @@ class FilterService {
   }
 
   /// Un registro coincide si ALGÚN [EventoScan] cumple TODAS las dimensiones a
-  /// la vez: fecha del escaneo + evento + puerta. Evaluarlas por separado
-  /// dejaba pasar falsos positivos (evento de un día con puerta de otro) y la
-  /// fecha del registro (primer escaneo) ocultaba reescaneos de otro día.
+  /// la vez: fecha del escaneo + evento + puerta + canal de ingreso. Evaluarlas
+  /// por separado dejaba pasar falsos positivos (evento de un día con puerta de
+  /// otro) y la fecha del registro (primer escaneo) ocultaba reescaneos de otro
+  /// día.
   ///
   /// Con tipos de denegado seleccionados se exige además una tupla (evento,
   /// día) con alguno de esos tipos, en alcance de fecha y evento.
@@ -21,6 +22,7 @@ class FilterService {
     if (record.eventos.isEmpty) {
       return filtro.eventos.isEmpty &&
           filtro.puertas.isEmpty &&
+          filtro.canales.isEmpty &&
           filtro.fechaEnRango(record.scannedAt);
     }
     return record.eventos.any((e) => _eventoCumple(e, filtro));
@@ -65,7 +67,28 @@ class FilterService {
   static bool _eventoCumple(EventoScan intento, FiltroData filtro) {
     return filtro.fechaEnRango(intento.timestamp) &&
         (filtro.eventos.isEmpty || filtro.eventos.contains(intento.evento)) &&
-        (filtro.puertas.isEmpty || filtro.puertas.contains(intento.puerta));
+        (filtro.puertas.isEmpty || filtro.puertas.contains(intento.puerta)) &&
+        (filtro.canales.isEmpty || filtro.canales.contains(intento.canal));
+  }
+
+  /// Torpedos que contaron como pase: personas con al menos un intento manual
+  /// concedido dentro del alcance del filtro (fecha + evento + puerta).
+  ///
+  /// Se cuentan personas, igual que solapines y tarjetas. Un manual rechazado
+  /// por duplicado no suma —ya no cogió comida—, pero sí aparece al filtrar
+  /// por el canal manual.
+  static int contarTorpedosValidos(
+    List<ScanRecord> records,
+    FiltroData filtro,
+  ) {
+    return records.where((record) {
+      return record.eventos.any(
+        (intento) =>
+            intento.canal == CanalIngreso.manual &&
+            intento.status == ScanStatus.reserved &&
+            _eventoCumple(intento, filtro),
+      );
+    }).length;
   }
 
   /// Con tipos de denegado seleccionados, el registro debe tener alguna tupla

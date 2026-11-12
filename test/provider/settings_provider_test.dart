@@ -83,6 +83,32 @@ void main() {
       expect(provider2.filtro.tiposDenegados,
           [TipoDenegado.multiple, TipoDenegado.cruzado]);
     });
+
+    test('los canales de ingreso persisten y recargan', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = SettingsProvider();
+      await provider.init();
+      await provider.setFiltro(FiltroData(
+        fecha: DateTime.now(),
+        canales: [CanalIngreso.manual],
+      ));
+
+      final provider2 = SettingsProvider();
+      await provider2.init();
+      expect(provider2.filtro.canales, [CanalIngreso.manual]);
+    });
+
+    test('un canal guardado que ya no existe se descarta', () async {
+      SharedPreferences.setMockInitialValues({
+        'filtro_canales': ['manual', 'telepatia'],
+      });
+
+      final provider = SettingsProvider();
+      await provider.init();
+
+      expect(provider.filtro.canales, [CanalIngreso.manual]);
+    });
   });
 
   group('SettingsProvider - feedback del escaneo', () {

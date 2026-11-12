@@ -13,7 +13,7 @@ class _Sentinel {
 const _sentinel = _Sentinel();
 
 /// Filtro de la lista de escaneos (fecha + eventos + puertas + tipo de
-/// denegado). Listas vacías = sin filtro ("todos").
+/// denegado + canal de ingreso). Listas vacías = sin filtro ("todos").
 class FiltroData {
   final DateTime fecha;
   final TipoRangoFecha tipoRango;
@@ -29,6 +29,10 @@ class FiltroData {
   /// filtro por tipo.
   final List<TipoDenegado> tiposDenegados;
 
+  /// Canales de ingreso a listar (escaneado / manual). Vacía = sin filtro por
+  /// origen.
+  final List<CanalIngreso> canales;
+
   FiltroData({
     required this.fecha,
     this.tipoRango = TipoRangoFecha.unico,
@@ -38,6 +42,7 @@ class FiltroData {
     this.eventos = const [],
     this.puertas = const [],
     this.tiposDenegados = const [],
+    this.canales = const [],
   });
 
   // El patrón sentinel permite vaciar las listas (`copyWith(eventos: [])`) y
@@ -51,6 +56,7 @@ class FiltroData {
     Object? eventos = _sentinel,
     Object? puertas = _sentinel,
     Object? tiposDenegados = _sentinel,
+    Object? canales = _sentinel,
   }) {
     return FiltroData(
       fecha: fecha ?? this.fecha,
@@ -71,6 +77,9 @@ class FiltroData {
       tiposDenegados: identical(tiposDenegados, _sentinel)
           ? this.tiposDenegados
           : tiposDenegados as List<TipoDenegado>,
+      canales: identical(canales, _sentinel)
+          ? this.canales
+          : canales as List<CanalIngreso>,
     );
   }
 
