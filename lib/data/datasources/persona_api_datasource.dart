@@ -253,6 +253,10 @@ class PersonaApiDatasource {
     final categoriaResidente = json['categoriaResidente'] as int? ?? 1;
     // La API entrega camelCase: `fotoUrl` (mini de Fototeca).
     final fotoUrl = json['fotoUrl']?.toString();
+    // CI (cédula): sus primeros 6 dígitos son la fecha de nacimiento, y de
+    // ahí sale la edad que muestra la card. Viene como `ci`; `cedula` es el
+    // alias por si el backend lo publica con el nombre largo.
+    final ci = (json['ci'] ?? json['cedula'])?.toString();
 
     return Persona(
       idPersona: id,
@@ -261,6 +265,7 @@ class PersonaApiDatasource {
       nombreCompleto: nombreCompleto,
       area: area,
       categoriaResidente: categoriaResidente,
+      ci: (ci == null || ci.trim().isEmpty) ? null : ci.trim(),
       fotoUrl: (fotoUrl == null || fotoUrl.isEmpty) ? null : fotoUrl,
     );
   }

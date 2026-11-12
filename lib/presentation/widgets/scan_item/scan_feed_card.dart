@@ -3,20 +3,59 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/scanner_theme.dart';
+import '../../../core/utils/edad_utils.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
 import 'scan_avatar.dart';
 import 'scan_item_constants.dart';
 import 'scan_origin_chip.dart';
 
+/// Separación entre la foto y la columna de datos.
+const double _gapColumnas = 14;
+
+/// Separación mínima entre los datos de la columna derecha. La real es la
+/// mayor entre esta y la que reparte el alto sobrante: siempre igual entre
+/// todos, nunca menos que esta.
+const double _gapDatos = 14;
+
+/// Separación mínima entre la foto y el evento que va debajo.
+const double _gapEvento = 12;
+
+/// Ancho mínimo de la columna de datos: por debajo, ni "Puerta 111" ni la
+/// edad caben.
+const double _anchoDatosMinimo = 124;
+
+/// Lado de la foto: tope en teléfono, algo más en tablet.
+const double _fotoTope = 176;
+const double _fotoTopePantallaAncha = 240;
+
+/// Lado mínimo de la foto.
+const double _fotoPiso = 88;
+
+/// Alto de la fila del evento (icono + texto), para reservar el espacio de
+/// la foto.
+const double _altoFilaEvento = 28;
+
+/// Padding lateral del cuerpo de la card.
+const double _paddingLateral = 16;
+
+/// Padding vertical del cuerpo de la card (abajo; arriba está el nombre).
+const double _paddingInferior = 4;
+
+/// Ancho a partir del cual se considera pantalla ancha.
+const double _anchoPantallaAncha = 600;
+
 /// Tarjeta del escáner: ocupa todo el alto disponible.
 ///
-/// Arriba va el nombre en una línea (aprovecha todo el ancho); debajo, siempre
-/// la foto a la izquierda —lo más grande que permita el ancho— y a su derecha
-/// el solapín, el badge Interno/Externo, el evento y la puerta. Al pie, fijo:
-/// fecha y hora, y debajo el origen (Escaneado/Torpedo), el estado
-/// (Duplicado/Reservado) con su motivo. La esquina inferior derecha tiene un
-/// recorte para el FAB.
+/// Arriba va el nombre en una línea (aprovecha todo el ancho); debajo, dos
+/// columnas: a la izquierda la foto y, al pie de esa columna, el evento; a la
+/// derecha el solapín, el badge Interno/Externo, la edad y la puerta. El
+/// evento y la puerta quedan al mismo nivel horizontal y la separación de la
+/// columna derecha es siempre la misma.
+///
+/// Al pie, fijo: fecha y hora, y debajo el origen (Escaneado/Torpedo), el
+/// estado (Duplicado/Reservado) con su motivo. La esquina inferior derecha
+/// tiene un recorte para el FAB.
 class ScanFeedCard extends StatelessWidget {
   final ScanRecord record;
 
@@ -41,7 +80,9 @@ class ScanFeedCard extends StatelessWidget {
     // Un ingreso manual no tiene persona: no hay nombre que mostrar. El
     // código queda solo en el bloque de datos, junto a la foto.
     final titulo = sinPersona ? null : nombre;
-    final tipo = record.categoriaResidente == 1 ? 'Interno' : 'Externo';
+    // Sin persona no hay categoría: no se inventa Interno/Externo para un
+    // ingreso manual.
+    final tipo = sinPersona ? null : (record.categoriaResidente == 1 ? 'Interno' : 'Externo');
     final status = intento?.status ?? record.status;
     final estado = _estado(status);
     final fecha = intento?.timestamp ?? record.ultimoEscaneo;
@@ -53,121 +94,75 @@ class ScanFeedCard extends StatelessWidget {
     final puertaMostrada = intento?.puerta ?? puerta;
     final origen = scanOriginDe(intento);
     final colorBorde = estado.color.withValues(alpha: 0.35);
+    // La edad sale del CI de la persona: null si no hay CI o no se puede
+    // leer. Sin dato, la fila se omite (no se inventa nada).
+    final edad = EdadUtils.edadDesdeCi(record.personaCi);
 
-    return Material(
-      key: ValueKey('scan_feed_card_${record.id}'),
-      color: Colors.white,
-      elevation: 2,
-      shadowColor: const Color(0x1A0F172A),
-      shape: _TarjetaNotchBorder(
-        side: BorderSide(color: colorBorde, width: 1.5),
-        radius: ScannerTheme.radiusCard,
-        notch: _TarjetaNotchBorder.notchSize,
+    return Semantics(
+      container: true,
+      label: _etiquetaSemantica(
+        titulo: titulo,
+        codigo: record.code,
+        tipo: tipo,
+        edad: edad,
+        evento: eventoMostrado,
+        puerta: puertaMostrada,
+        estado: estado.texto,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  // Foto lo más grande posible sin romper la fila: mitad del
-                  // ancho disponible, acotada a 176 dp y respetando el ancho
-                  // mínimo de la columna de datos de la derecha.
-                  const gapFoto = 14.0;
-                  const infoMinWidth = 132.0;
-                  final fotoMax = constraints.maxWidth - gapFoto - infoMinWidth;
-                  final fotoTamano = math.max(
-                    0.0,
-                    math.min(
-                      (constraints.maxWidth * 0.5).clamp(96.0, 176.0),
-                      fotoMax,
-                    ),
-                  );
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Nombre en una sola línea y arriba de todo: con un
-                      // nombre largo se aprovecha el ancho completo.
-                      if (titulo != null) ...[
-                        Text(
-                          titulo,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: ScannerTheme.ink,
-                            height: 1.1,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ScanAvatar(
-                            texto: titulo ?? record.code,
-                            semilla: record.code,
-                            personaId: record.personaId,
-                            tamano: fotoTamano,
-                          ),
-                          const SizedBox(width: gapFoto),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  record.code,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w600,
-                                    color: ScannerTheme.inkSoft,
-                                  ),
-                                ),
-                                // Sin persona no hay categoría: no se inventa
-                                // Interno/Externo para un ingreso manual.
-                                if (!sinPersona) ...[
-                                  const SizedBox(height: 8),
-                                  _BadgeTipo(texto: tipo),
-                                ],
-                                if (eventoMostrado != null) ...[
-                                  const SizedBox(height: 10),
-                                  _DatoContexto(
-                                    icono: Icons.restaurant,
-                                    texto: eventoMostrado,
-                                  ),
-                                ],
-                                if (puertaMostrada != null) ...[
-                                  const SizedBox(height: 6),
-                                  _DatoContexto(
-                                    icono: Icons.door_front_door,
-                                    texto: 'Puerta $puertaMostrada',
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
+      child: Material(
+        key: ValueKey('scan_feed_card_${record.id}'),
+        color: Colors.white,
+        elevation: 2,
+        shadowColor: const Color(0x1A0F172A),
+        shape: _TarjetaNotchBorder(
+          side: BorderSide(color: colorBorde, width: 1.5),
+          radius: ScannerTheme.radiusCard,
+          notch: _TarjetaNotchBorder.notchSize,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (titulo != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  _paddingLateral,
+                  10,
+                  _paddingLateral,
+                  0,
+                ),
+                child: Text(
+                  titulo,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: ScannerTheme.ink,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            Expanded(
+              child: _Cuerpo(
+                record: record,
+                titulo: titulo,
+                tipo: tipo,
+                edad: edad,
+                evento: eventoMostrado,
+                puerta: puertaMostrada,
               ),
             ),
-          ),
-          _Resultado(
-            estado: estado,
-            fecha: fecha,
-            motivo: motivo,
-            origen: origen,
-          ),
-        ],
+            _Resultado(
+              estado: estado,
+              fecha: fecha,
+              motivo: motivo,
+              origen: origen,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -188,6 +183,30 @@ class ScanFeedCard extends StatelessWidget {
     final tipos = record.tiposDenegadoEnDia(intento);
     final etiqueta = ScanItemConstants.etiquetaDenegado(tipos);
     return '$etiqueta x$veces';
+  }
+
+  /// Lo que se anuncia al lector de pantalla: identidad, categoría, edad,
+  /// contexto y estado. La edad entra porque para el operador es parte de
+  /// quién es la persona.
+  static String _etiquetaSemantica({
+    required String? titulo,
+    required String codigo,
+    required String? tipo,
+    required int? edad,
+    required String? evento,
+    required String? puerta,
+    required String estado,
+  }) {
+    final partes = <String>[
+      ?titulo,
+      codigo,
+      ?tipo,
+      if (edad != null) '$edad años',
+      ?evento,
+      if (puerta != null) 'Puerta $puerta',
+      estado,
+    ];
+    return partes.join(', ');
   }
 
   static ({String texto, IconData icono, Color fondo, Color borde, Color color})
@@ -222,6 +241,198 @@ class ScanFeedCard extends StatelessWidget {
         color: ScannerTheme.dangerFg,
       ),
     };
+  }
+}
+
+/// Cuerpo de la card: dos columnas que llenan el alto disponible.
+///
+/// La foto va a la izquierda y el evento al pie de esa columna; a la derecha
+/// el solapín, la categoría, la edad y la puerta. Las dos columnas se estiran
+/// hasta el mismo alto, así que el evento y la puerta quedan al mismo nivel
+/// horizontal y la card no deja huecos.
+class _Cuerpo extends StatelessWidget {
+  final ScanRecord record;
+  final String? titulo;
+  final String? tipo;
+  final int? edad;
+  final String? evento;
+  final String? puerta;
+
+  const _Cuerpo({
+    required this.record,
+    required this.titulo,
+    required this.tipo,
+    required this.edad,
+    required this.evento,
+    required this.puerta,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final ancho = constraints.maxWidth - 2 * _paddingLateral;
+        final alto = constraints.maxHeight - _paddingInferior;
+        final lado = _ladoFoto(ancho: ancho, alto: alto);
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            _paddingLateral,
+            0,
+            _paddingLateral,
+            _paddingInferior,
+          ),
+          child: ConstrainedBox(
+            // El cuerpo se estira a todo el alto de la card: si el contenido
+            // no alcanza, la fila crece; si sobra (pantalla chica), el scroll
+            // deja correr la card.
+            constraints: BoxConstraints(minHeight: alto),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: lado,
+                    child: _ColumnaFoto(
+                      lado: lado,
+                      texto: titulo ?? record.code,
+                      semilla: record.code,
+                      personaId: record.personaId,
+                      evento: evento,
+                    ),
+                  ),
+                  const SizedBox(width: _gapColumnas),
+                  Expanded(
+                    child: _ColumnaDatos(
+                      codigo: record.code,
+                      tipo: tipo,
+                      edad: edad,
+                      puerta: puerta,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Lado de la foto: el menor entre lo que deja la columna de datos y lo que
+  /// cabe con el evento debajo. Así la foto crece con la card y nunca se
+  /// sale de ella.
+  static double _ladoFoto({required double ancho, required double alto}) {
+    final porAncho = ancho - _gapColumnas - _anchoDatosMinimo;
+    final porAlto = alto - _altoFilaEvento - _gapEvento;
+    final tope = ancho >= _anchoPantallaAncha ? _fotoTopePantallaAncha : _fotoTope;
+    final lado = math.min(tope, math.max(_fotoPiso, porAncho));
+    return math.min(lado, math.max(0, porAlto));
+  }
+}
+
+/// Columna izquierda: la foto arriba y el evento al pie, al mismo nivel que
+/// la puerta de la otra columna.
+class _ColumnaFoto extends StatelessWidget {
+  final double lado;
+
+  /// Texto del que salen las iniciales si no hay foto.
+  final String texto;
+
+  /// Semilla del color del avatar: el código del solapín.
+  final String semilla;
+
+  /// Id de la persona para buscar su foto offline.
+  final String? personaId;
+
+  final String? evento;
+
+  const _ColumnaFoto({
+    required this.lado,
+    required this.texto,
+    required this.semilla,
+    required this.personaId,
+    required this.evento,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        ScanAvatar(
+          texto: texto,
+          semilla: semilla,
+          personaId: personaId,
+          tamano: lado,
+        ),
+        const SizedBox(height: _gapEvento),
+        if (evento != null)
+          _DatoContexto(
+            icono: Icons.restaurant,
+            texto: evento!,
+            clave: const ValueKey('scan_feed_evento'),
+          ),
+      ],
+    );
+  }
+}
+
+/// Columna derecha: solapín, categoría, edad y puerta.
+///
+/// El orden es siempre el mismo y la separación entre los datos también: la
+/// que hay de más (si la card es alta) se reparte en partes iguales.
+class _ColumnaDatos extends StatelessWidget {
+  final String codigo;
+  final String? tipo;
+  final int? edad;
+  final String? puerta;
+
+  const _ColumnaDatos({
+    required this.codigo,
+    required this.tipo,
+    required this.edad,
+    required this.puerta,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          codigo,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: ScannerTheme.inkSoft,
+          ),
+        ),
+        if (tipo != null) ...[
+          const SizedBox(height: _gapDatos),
+          _BadgeTipo(texto: tipo!),
+        ],
+        if (edad != null) ...[
+          const SizedBox(height: _gapDatos),
+          // El bloque de la edad se estira a lo que sobra de la columna: es
+          // lo que llena la card y evita el hueco entre la categoría y la
+          // puerta.
+          Expanded(child: _PanelEdad(edad: edad!)),
+        ],
+        if (puerta != null) ...[
+          const SizedBox(height: _gapDatos),
+          _DatoContexto(
+            icono: Icons.door_front_door,
+            texto: 'Puerta $puerta',
+            clave: const ValueKey('scan_feed_puerta'),
+          ),
+        ],
+      ],
+    );
   }
 }
 
@@ -338,6 +549,7 @@ class _BadgeTipo extends StatelessWidget {
   Widget build(BuildContext context) {
     final interno = texto == 'Interno';
     return Container(
+      key: const ValueKey('scan_feed_tipo'),
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
@@ -379,6 +591,96 @@ class _BadgeTipo extends StatelessWidget {
   }
 }
 
+/// Bloque de la edad de la persona.
+///
+/// Es lo que más peso tiene de la columna derecha: ocupa el espacio que
+/// sobra entre la categoría y la puerta, así la card no queda con un hueco
+/// en medio. Si no hay CI legible, el bloque no se dibuja.
+class _PanelEdad extends StatelessWidget {
+  final int edad;
+
+  const _PanelEdad({required this.edad});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('scan_feed_edad'),
+      width: double.infinity,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: ScannerTheme.neutralBg,
+        borderRadius: BorderRadius.circular(ScannerTheme.radiusBar),
+        border: Border.all(color: ScannerTheme.hairline),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cake_outlined,
+              size: 24,
+              color: ScannerTheme.brand600,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$edad años',
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: ScannerTheme.ink,
+                height: 1.1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Línea de contexto de la tarjeta: el evento y la puerta. Ocupa todo el
+/// ancho de su columna, así el bloque llega hasta el margen interno de la
+/// tarjeta.
+class _DatoContexto extends StatelessWidget {
+  final IconData icono;
+  final String texto;
+
+  /// Key opcional para poder medir la fila entera en los tests.
+  final Key? clave;
+
+  const _DatoContexto({
+    required this.icono,
+    required this.texto,
+    this.clave,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: clave,
+      children: [
+        Icon(icono, size: 20, color: ScannerTheme.brand600),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            texto,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: ScannerTheme.inkSoft,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _BadgeEstado extends StatelessWidget {
   final ({String texto, IconData icono, Color fondo, Color borde, Color color})
   estado;
@@ -414,38 +716,6 @@ class _BadgeEstado extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Línea de contexto de la tarjeta: evento y puerta debajo del badge
-/// Interno/Externo. Ocupa todo el ancho de la columna de datos, así el bloque
-/// llega hasta el margen interno de la tarjeta.
-class _DatoContexto extends StatelessWidget {
-  final IconData icono;
-  final String texto;
-
-  const _DatoContexto({required this.icono, required this.texto});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icono, size: 20, color: ScannerTheme.brand600),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            texto,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: ScannerTheme.inkSoft,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
