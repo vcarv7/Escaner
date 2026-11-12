@@ -46,6 +46,7 @@ app.*.map.json
 # Agent/Skills
 .agents/
 skills-lock.json
+odd/
 
 # Test generated mocks
 test/*.mocks.dart
