@@ -91,6 +91,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('sync_progress_bar')), findsOneWidget);
     expect(find.textContaining('Conectando'), findsOneWidget);
+    expect(find.textContaining('Sincronizando'), findsOneWidget);
     expect(find.byKey(const ValueKey('sync_cancel_button')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('sync_cancel_button')));
@@ -117,8 +118,10 @@ void main() {
     await tester.pump();
     await _pumpInline(tester, provider);
 
-    expect(find.textContaining('página 5 de 10'), findsOneWidget);
+    expect(find.textContaining('Página 5 de 10'), findsOneWidget);
     expect(find.textContaining('250 personas'), findsOneWidget);
+    // Issue #53: "Sincronizando" aparece una sola vez, encima de la barra.
+    expect(find.textContaining('Sincronizando'), findsOneWidget);
     final bar = tester.widget<LinearProgressIndicator>(
       find.byKey(const ValueKey('sync_progress_bar')),
     );
