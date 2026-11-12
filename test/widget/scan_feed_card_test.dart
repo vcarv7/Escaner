@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:escaner_1/core/utils/edad_utils.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/domain/entities/scan_record.dart';
 import 'package:escaner_1/presentation/widgets/scan_item/scan_avatar.dart';
@@ -14,6 +15,7 @@ void main() {
     int categoria = 0,
     ScanStatus status = ScanStatus.reserved,
     String? personaId,
+    String? ci,
     CanalIngreso canal = CanalIngreso.escaneado,
     OrigenScan origen = OrigenScan.local,
   }) {
@@ -29,6 +31,7 @@ void main() {
       personaSolapine: solapin,
       personaNombre: nombre,
       personaArea: 'Dirección de Prueba',
+      personaCi: ci,
       categoriaResidente: categoria,
       eventos: [
         EventoScan(
@@ -73,7 +76,7 @@ void main() {
     expect(find.text('SOLAPÍN'), findsNothing);
     expect(find.text('ÁREA'), findsNothing);
     expect(find.byKey(const ValueKey('scan_area')), findsNothing);
-    // Evento y puerta viven ahora junto a la foto; la fecha y hora quedan en
+    // Evento y puerta viven junto a la foto; la fecha y hora quedan en
     // su propia fila del pie.
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.text('Puerta 111'), findsOneWidget);
@@ -217,7 +220,7 @@ void main() {
     expect(find.text('Alejandro Rodríguez Martínez'), findsOneWidget);
   });
 
-  testWidgets('evento y puerta van debajo del badge y hasta el borde de la card', (
+  testWidgets('el evento va bajo la foto y al mismo nivel que la puerta', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(400, 720));
@@ -225,20 +228,57 @@ void main() {
     await montar(tester, record());
 
     final foto = tester.getRect(find.byType(ScanAvatar));
-    final badge = tester.getRect(find.text('Externo'));
-    final evento = tester.getRect(find.text('Almuerzo'));
-    final puerta = tester.getRect(find.text('Puerta 111'));
-    final card = tester.getRect(find.byType(ScanFeedCard));
+    final evento = tester.getRect(find.byKey(const ValueKey('scan_feed_evento')));
+    final puerta = tester.getRect(find.byKey(const ValueKey('scan_feed_puerta')));
 
-    // El orden es solapín -> badge -> evento -> puerta, uno debajo de otro.
-    expect(badge.top, greaterThan(foto.top));
-    expect(evento.top, greaterThanOrEqualTo(badge.bottom));
-    expect(puerta.top, greaterThanOrEqualTo(evento.bottom));
-    // Todo el bloque queda a la derecha de la foto...
-    expect(evento.left, greaterThan(foto.right));
-    expect(puerta.left, greaterThan(foto.right));
-    // ...y llega hasta el margen interno de la tarjeta (16 dp).
-    expect(evento.right, closeTo(card.right - 16, 1));
-    expect(puerta.right, closeTo(card.right - 16, 1));
+    // El evento es de la columna de la foto: no se Sale hacia la columna de
+    // los datos.
+    expect(evento.left, lessThan(foto.right));
+    expect(evento.right, lessThanOrEqualTo(foto.right + 1));
+    // El evento y la puerta quedan en la misma línea horizontal.
+    expect(evento.center.dy, closeTo(puerta.center.dy, 2));
+  });
+
+  testWidgets('los datos de la columna derecha van con la misma separación', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await montar(tester, record(ci: '010426789'));
+
+    final solapin = tester.getRect(find.text('T123'));
+    final badge = tester.getRect(find.byKey(const ValueKey('scan_feed_tipo')));
+    final edad = tester.getRect(find.byKey(const ValueKey('scan_feed_edad')));
+    final puerta = tester.getRect(find.byKey(const ValueKey('scan_feed_puerta')));
+
+    // La separación entre los datos es siempre la misma, y nunca menor que
+    // el mínimo con el que se armaron.
+    final gap1 = badge.top - solapin.bottom;
+    final gap2 = edad.top - badge.bottom;
+    final gap3 = puerta.top - edad.bottom;
+    expect(gap1, closeTo(gap2, 1));
+    expect(gap2, closeTo(gap3, 1));
+    expect(gap1, greaterThanOrEqualTo(14));
+  });
+
+  testWidgets('la edad sale del CI de la persona', (tester) async {
+    const ci = '010426789';
+    await montar(tester, record(ci: ci));
+
+    final edad = EdadUtils.edadDesdeCi(ci);
+    expect(edad, isNotNull);
+    expect(find.text('$edad años'), findsOneWidget);
+  });
+
+  testWidgets('sin CI no se muestra la edad', (tester) async {
+    await montar(tester, record());
+
+    expect(find.textContaining('años'), findsNothing);
+  });
+
+  testWidgets('un CI ilegible no inventa una edad', (tester) async {
+    await montar(tester, record(ci: 'no-es-un-ci'));
+
+    expect(find.textContaining('años'), findsNothing);
   });
 }

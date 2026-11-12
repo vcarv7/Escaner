@@ -10,6 +10,11 @@ class Persona {
 
   final int categoriaResidente;
 
+  /// CI (cédula de identidad) de la persona. Sus primeros 6 dígitos son la
+  /// fecha de nacimiento (`YYMMDD`): de ahí sale la edad que muestra la card.
+  /// Viene del API y se guarda en el caché con el resto del catálogo.
+  final String? ci;
+
   /// URL de la foto mini de Fototeca (relativa al backend o absoluta). La
   /// resuelve el servicio de fotos; sin red o sin foto se usa el placeholder.
   final String? fotoUrl;
@@ -21,6 +26,7 @@ class Persona {
     required this.nombreCompleto,
     this.area = '',
     this.categoriaResidente = 1,
+    this.ci,
     this.fotoUrl,
   });
 
@@ -32,6 +38,7 @@ class Persona {
       nombreCompleto: map['nombreCompleto'] as String? ?? '',
       area: map['area'] as String? ?? '',
       categoriaResidente: map['categoriaResidente'] as int? ?? 1,
+      ci: map['ci'] as String?,
       fotoUrl: map['fotoUrl'] as String?,
     );
   }
@@ -44,6 +51,7 @@ class Persona {
       'nombreCompleto': nombreCompleto,
       'area': area,
       'categoriaResidente': categoriaResidente,
+      'ci': ci,
       'fotoUrl': fotoUrl,
     };
   }
