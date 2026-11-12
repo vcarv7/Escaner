@@ -50,7 +50,12 @@ Uint8List? _generateExcelBytesSync(List<ScanRecord> records) {
 
 class ExcelService {
   /// Encabezados de la lista de accesos: el mismo formato que el reporte
-  /// "Lista de accesos" del Sistema Integrado de Alimentación.
+  /// "Lista de accesos" del Sistema Integrado de Alimentación, más las
+  /// columnas `Estado` y `Origen` al final.
+  ///
+  /// `Origen` va al final a propósito: las nueve primeras columnas son las
+  /// del sistema oficial y su parser puede ser posicional. Agregar al final no
+  /// corre nada.
   static const List<String> headers = [
     'Nombre',
     'Solapín',
@@ -62,6 +67,7 @@ class ExcelService {
     'Comedor',
     'Puerta',
     'Estado',
+    'Origen',
   ];
 
   /// Filas del export, en el formato de la lista de accesos oficial más la
@@ -75,6 +81,10 @@ class ExcelService {
   /// - `Complejo`/`Comedor` se derivan del número de puerta (1er dígito
   ///   complejo, 2do comedor): puerta 121 → CC1, C2.
   /// - `Estado`: "Acceso" para el pase concedido; "Denegado" para el rechazo.
+  /// - `Origen`: cómo entró el intento ("Escaneado" por cámara, "Torpedo" a
+  ///   mano). Es lo que permite que el otro equipo conserve el canal al
+  ///   importar. Un registro viejo sin eventos no tiene intento ni canal: esa
+  ///   fila viaja vacía.
   /// - Un registro viejo sin eventos (dato corrupto) deja una fila con la
   ///   fecha/hora del escaneo y sin datos de evento, si quedó accesible o
   ///   denegado.
@@ -105,6 +115,7 @@ class ExcelService {
             '',
             '',
             record.status == ScanStatus.reserved ? 'Acceso' : 'Denegado',
+            '',
           ],
         ));
         continue;
@@ -127,6 +138,7 @@ class ExcelService {
             comedor,
             puerta,
             eventoScan.status == ScanStatus.reserved ? 'Acceso' : 'Denegado',
+            eventoScan.canal.displayName,
           ],
         ));
       }

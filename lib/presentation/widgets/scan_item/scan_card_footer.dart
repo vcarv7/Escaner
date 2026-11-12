@@ -3,8 +3,14 @@ import '../../../core/theme/scanner_theme.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
 import 'scan_item_constants.dart';
+import 'scan_origin_chip.dart';
 
-/// Pie de la tarjeta: fecha del escaneo de referencia y badge de estado.
+/// Pie de la tarjeta: fecha del escaneo de referencia, origen del ingreso y
+/// badge de estado.
+///
+/// El origen (Escaneado/Torpedo) es el del intento de referencia —el que
+/// matchea el filtro—, así que al filtrar por Torpedo la tarjeta entera se
+/// lee como torpedo.
 ///
 /// En denegado, el badge lleva cuántas veces se denegó el evento de
 /// referencia ese día (sin contar el primer pase válido): ×1 en el primero.
@@ -27,6 +33,8 @@ class ScanCardFooter extends StatelessWidget {
     // Wrap y no Row: con el tipo combinado ("Acceso múltiple y cruzado") el
     // badge puede no caber junto a la fecha en pantallas angostas; así baja
     // a la línea siguiente en vez de desbordar.
+    final origen = scanOriginDe(ref);
+
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 10,
@@ -51,6 +59,9 @@ class ScanCardFooter extends StatelessWidget {
             ),
           ],
         ),
+        // Origen antes del estado: el estado manda la jerarquía y el chip
+        // explica cómo entró el pase.
+        if (origen != null) ScanOriginChip(origen: origen),
         _buildStatusBadge(statusMostrado, ref),
       ],
     );
