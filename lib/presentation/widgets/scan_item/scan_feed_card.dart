@@ -468,8 +468,9 @@ String _fechaHora(DateTime fecha) {
 
 /// Columna derecha: solapín, categoría, edad y puerta.
 ///
-/// El orden es siempre el mismo y la separación entre los datos también: la
-/// que hay de más (si la card es alta) se reparte en partes iguales.
+/// El orden es siempre el mismo y la separación entre los datos también: 14dp
+/// entre dato y dato. El alto que sobra, si la card es alta, se queda en un
+/// solo punto, entre la edad y la puerta, que queda al pie de la columna.
 class _ColumnaDatos extends StatelessWidget {
   final String codigo;
   final String? tipo;
@@ -513,11 +514,18 @@ class _ColumnaDatos extends StatelessWidget {
           ],
           if (edad != null) ...[
             const SizedBox(height: _gapDatos),
-            // El bloque de la edad se estira a lo que sobra de la columna: es
-            // lo que llena la card y evita el hueco entre la categoría y la
-            // puerta.
-            Expanded(child: _PanelEdad(edad: edad!)),
+            // La edad es un dato más de la persona: se dibuja como el evento y
+            // la puerta, con su icono y su texto, sin panel ni fondo propio.
+            _DatoContexto(
+              icono: Icons.cake_outlined,
+              texto: '$edad años',
+              clave: const ValueKey('scan_feed_edad'),
+            ),
           ],
+          // El alto sobrante se absorbe en un solo punto, entre los datos de
+          // la persona y la puerta: así la separación entre datos es siempre
+          // la misma y la puerta queda al pie, al nivel del evento.
+          const Spacer(),
           if (puerta != null) ...[
             const SizedBox(height: _gapDatos),
             _DatoContexto(
@@ -648,56 +656,6 @@ class _BadgeTipo extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 height: 1,
                 color: interno ? ScannerTheme.neutralFg : ScannerTheme.warnFg,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Bloque de la edad de la persona.
-///
-/// Es lo que más peso tiene de la columna derecha: ocupa el espacio que
-/// sobra entre la categoría y la puerta, así la card no queda con un hueco
-/// en medio. Si no hay CI legible, el bloque no se dibuja.
-class _PanelEdad extends StatelessWidget {
-  final int edad;
-
-  const _PanelEdad({required this.edad});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const ValueKey('scan_feed_edad'),
-      width: double.infinity,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        color: ScannerTheme.neutralBg,
-        borderRadius: BorderRadius.circular(ScannerTheme.radiusBar),
-        border: Border.all(color: ScannerTheme.hairline),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.cake_outlined,
-              size: 24,
-              color: ScannerTheme.brand600,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$edad años',
-              maxLines: 1,
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: ScannerTheme.ink,
-                height: 1.1,
               ),
             ),
           ],

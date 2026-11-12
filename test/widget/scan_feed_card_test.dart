@@ -275,10 +275,42 @@ void main() {
     // el mínimo con el que se armaron.
     final gap1 = badge.top - solapin.bottom;
     final gap2 = edad.top - badge.bottom;
-    final gap3 = puerta.top - edad.bottom;
     expect(gap1, closeTo(gap2, 1));
-    expect(gap2, closeTo(gap3, 1));
     expect(gap1, greaterThanOrEqualTo(14));
+    // El alto que sobra en la columna se queda entre la edad y la puerta: la
+    // puerta queda al pie de la columna, nunca pegada a la edad.
+    expect(puerta.top - edad.bottom, greaterThanOrEqualTo(14));
+  });
+
+  testWidgets('la edad se dibuja como un dato más, sin caja propia', (
+    tester,
+  ) async {
+    const ci = '010426789';
+    await montar(tester, record(ci: ci));
+
+    final edad = EdadUtils.edadDesdeCi(ci);
+    expect(edad, isNotNull);
+
+    // Mismo tamaño y peso que el resto de los datos de la columna.
+    final texto = tester.widget<Text>(find.text('$edad años'));
+    expect(texto.style?.fontSize, 16);
+    expect(texto.style?.fontWeight, FontWeight.w600);
+
+    final iconos = find.descendant(
+      of: find.byKey(const ValueKey('scan_feed_edad')),
+      matching: find.byType(Icon),
+    );
+    expect(iconos, findsOneWidget);
+    expect(tester.widget<Icon>(iconos).size, 20);
+
+    // Sin panel: la fila de la edad no tiene fondo, ni borde, ni caja.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('scan_feed_edad')),
+        matching: find.byType(Container),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('la edad sale del CI de la persona', (tester) async {
