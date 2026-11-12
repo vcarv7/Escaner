@@ -29,8 +29,11 @@ const double _gapFecha = 4;
 const double _anchoDatosMinimo = 124;
 
 /// Lado de la foto: tope en teléfono, algo más en tablet.
-const double _fotoTope = 176;
-const double _fotoTopePantallaAncha = 240;
+///
+/// El tope solo manda cuando el ancho no aprieta: en un teléfono normal la
+/// foto ya se queda con lo que deja la columna de datos.
+const double _fotoTope = 200;
+const double _fotoTopePantallaAncha = 300;
 
 /// Lado mínimo de la foto.
 const double _fotoPiso = 88;
@@ -44,6 +47,12 @@ const double _paddingLateral = 16;
 
 /// Padding vertical del cuerpo de la card (abajo; arriba está el nombre).
 const double _paddingInferior = 4;
+
+/// Holgura bajo el bloque de contexto: el evento con su fecha y la puerta.
+///
+/// El bloque no queda pegado al borde inferior de la card: se levanta esta
+/// medida para que respire y no se lea como el pie de la tarjeta.
+const double _holguraInferior = 24;
 
 /// Ancho a partir del cual se considera pantalla ancha.
 const double _anchoPantallaAncha = 600;
@@ -151,6 +160,7 @@ class ScanFeedCard extends StatelessWidget {
             ],
             Expanded(
               child: _Cuerpo(
+                key: const ValueKey('scan_feed_cuerpo'),
                 record: record,
                 titulo: titulo,
                 tipo: tipo,
@@ -266,6 +276,7 @@ class _Cuerpo extends StatelessWidget {
   final DateTime fecha;
 
   const _Cuerpo({
+    super.key,
     required this.record,
     required this.titulo,
     required this.tipo,
@@ -317,6 +328,7 @@ class _Cuerpo extends StatelessWidget {
                       personaId: record.personaId,
                       evento: evento,
                       fecha: fecha,
+                      holguraInferior: _holguraInferior,
                     ),
                   ),
                   const SizedBox(width: _gapColumnas),
@@ -326,9 +338,10 @@ class _Cuerpo extends StatelessWidget {
                       tipo: tipo,
                       edad: edad,
                       puerta: puerta,
-                      // La puerta sube lo que ocupa la fila de fecha para
-                      // quedar al mismo nivel que el evento.
-                      reservaFecha: _gapFecha + altoFecha,
+                      // La puerta sube lo que ocupa la fila de fecha y la
+                      // holgura inferior, para quedar al mismo nivel que el
+                      // evento.
+                      reservaFecha: _gapFecha + altoFecha + _holguraInferior,
                     ),
                   ),
                 ],
@@ -350,15 +363,20 @@ class _Cuerpo extends StatelessWidget {
   }) {
     final porAncho = ancho - _gapColumnas - _anchoDatosMinimo;
     final porAlto =
-        alto - _altoFilaEvento - _gapEvento - _gapFecha - altoFecha;
+        alto -
+        _altoFilaEvento -
+        _gapEvento -
+        _gapFecha -
+        altoFecha -
+        _holguraInferior;
     final tope = ancho >= _anchoPantallaAncha ? _fotoTopePantallaAncha : _fotoTope;
     final lado = math.min(tope, math.max(_fotoPiso, porAncho));
     return math.min(lado, math.max(0, porAlto));
   }
 }
 
-/// Columna izquierda: la foto arriba y el evento y la fecha al pie, con la
-/// puerta de la otra columna al mismo nivel que el evento.
+/// Columna izquierda: la foto arriba y el evento con su fecha más abajo, con
+/// la puerta de la otra columna al mismo nivel que el evento.
 class _ColumnaFoto extends StatelessWidget {
   final double lado;
 
@@ -376,6 +394,10 @@ class _ColumnaFoto extends StatelessWidget {
   /// Momento del escaneo que se muestra bajo el evento.
   final DateTime fecha;
 
+  /// Espacio que queda bajo el bloque de contexto, para que no quede pegado
+  /// al borde inferior de la card.
+  final double holguraInferior;
+
   const _ColumnaFoto({
     required this.lado,
     required this.texto,
@@ -383,6 +405,7 @@ class _ColumnaFoto extends StatelessWidget {
     required this.personaId,
     required this.evento,
     required this.fecha,
+    required this.holguraInferior,
   });
 
   @override
@@ -398,8 +421,7 @@ class _ColumnaFoto extends StatelessWidget {
         ),
         const SizedBox(height: _gapEvento),
         // El alto sobrante va entre la foto y el bloque de contexto: el
-        // evento y la fecha se quedan pegados al pie de la columna, al mismo
-        // nivel que la puerta de la otra.
+        // evento y la fecha quedan al mismo nivel que la puerta de la otra.
         const Spacer(),
         if (evento != null)
           _DatoContexto(
@@ -409,6 +431,8 @@ class _ColumnaFoto extends StatelessWidget {
           ),
         const SizedBox(height: _gapFecha),
         _FilaFecha(fecha: fecha),
+        // La holgura levanta el bloque de contexto del borde inferior.
+        SizedBox(height: holguraInferior),
       ],
     );
   }
@@ -468,8 +492,9 @@ String _fechaHora(DateTime fecha) {
 
 /// Columna derecha: solapín, categoría, edad y puerta.
 ///
-/// El orden es siempre el mismo y la separación entre los datos también: la
-/// que hay de más (si la card es alta) se reparte en partes iguales.
+/// El orden es siempre el mismo y la separación entre los datos también: 14dp
+/// entre dato y dato. El alto que sobra, si la card es alta, se queda en un
+/// solo punto, entre la edad y la puerta, que queda al nivel del evento.
 class _ColumnaDatos extends StatelessWidget {
   final String codigo;
   final String? tipo;
@@ -513,11 +538,24 @@ class _ColumnaDatos extends StatelessWidget {
           ],
           if (edad != null) ...[
             const SizedBox(height: _gapDatos),
-            // El bloque de la edad se estira a lo que sobra de la columna: es
-            // lo que llena la card y evita el hueco entre la categoría y la
-            // puerta.
-            Expanded(child: _PanelEdad(edad: edad!)),
+            // La edad va como texto, sin icono: es un dato más de la persona y
+            // se alinea con el solapín y el badge, arriba de la columna.
+            Text(
+              '$edad años',
+              key: const ValueKey('scan_feed_edad'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: ScannerTheme.inkSoft,
+              ),
+            ),
           ],
+          // El alto sobrante se absorbe en un solo punto, entre los datos de
+          // la persona y la puerta: así la separación entre datos es siempre
+          // la misma y la puerta queda al pie, al nivel del evento.
+          const Spacer(),
           if (puerta != null) ...[
             const SizedBox(height: _gapDatos),
             _DatoContexto(
@@ -648,56 +686,6 @@ class _BadgeTipo extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 height: 1,
                 color: interno ? ScannerTheme.neutralFg : ScannerTheme.warnFg,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Bloque de la edad de la persona.
-///
-/// Es lo que más peso tiene de la columna derecha: ocupa el espacio que
-/// sobra entre la categoría y la puerta, así la card no queda con un hueco
-/// en medio. Si no hay CI legible, el bloque no se dibuja.
-class _PanelEdad extends StatelessWidget {
-  final int edad;
-
-  const _PanelEdad({required this.edad});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const ValueKey('scan_feed_edad'),
-      width: double.infinity,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        color: ScannerTheme.neutralBg,
-        borderRadius: BorderRadius.circular(ScannerTheme.radiusBar),
-        border: Border.all(color: ScannerTheme.hairline),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.cake_outlined,
-              size: 24,
-              color: ScannerTheme.brand600,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$edad años',
-              maxLines: 1,
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: ScannerTheme.ink,
-                height: 1.1,
               ),
             ),
           ],
