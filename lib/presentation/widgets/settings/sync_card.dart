@@ -81,6 +81,36 @@ class SyncCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
           ],
+          // El catálogo en disco es de una versión anterior a la que usa la
+          // app: le falta el CI de la persona, así que la edad de la card no
+          // sale. No se invalida (sigue sirviendo para escanear), solo se
+          // avisa de que hay que sincronizar.
+          if (personaProvider.catalogoDesactualizado) ...[
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.sync_problem_rounded,
+                  size: 18,
+                  color: SettingsTheme.warning,
+                ),
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text(
+                    'El catálogo no tiene los datos actuales. '
+                    'Sincroniza para ver la edad.',
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.5,
+                      fontWeight: FontWeight.w500,
+                      color: SettingsTheme.warning,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (personaProvider.hasPersonas)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

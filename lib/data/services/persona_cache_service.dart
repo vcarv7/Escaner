@@ -9,26 +9,47 @@ class SyncMeta {
   final int totalCount;
   final String? etag;
 
+  /// Versión del esquema del catálogo guardado en disco.
+  ///
+  /// 1 = catálogo descargado antes de que la app guardara el CI de la
+  /// persona (no alcanza para calcular la edad). 2 = catálogo actual.
+  final int version;
+
   SyncMeta({
     required this.lastSync,
     required this.totalCount,
     this.etag,
+    this.version = PersonaCacheService.versionActual,
   });
 
   Map<String, dynamic> toJson() => {
     'lastSync': lastSync.toIso8601String(),
     'totalCount': totalCount,
     'etag': etag,
+    'version': version,
   };
 
   factory SyncMeta.fromJson(Map<String, dynamic> json) => SyncMeta(
     lastSync: DateTime.parse(json['lastSync'] as String),
     totalCount: json['totalCount'] as int,
     etag: json['etag'] as String?,
+    // Un meta escrito antes de que existiera la versión es un catálogo viejo:
+    // la app no puede saber qué datos le faltan, así que los da por perdidos.
+    version: json['version'] as int? ?? 1,
   );
 }
 
 class PersonaCacheService {
+  /// Versión del esquema del catálogo en disco.
+  ///
+  /// Sube cuando la app guarda un dato nuevo de la persona (el CI, del que
+  /// sale la edad de la card). Al subirla, la app reconoce el catálogo que
+  /// hay en el teléfono como viejo y avisa que hay que sincronizar, en vez
+  /// de dejar que el operador piense que la app está rota.
+  ///
+  /// 1 = sin el CI de la persona. 2 = con el CI.
+  static const int versionActual = 2;
+
   Future<File> _getCacheFile() async {
     final directory = await getApplicationDocumentsDirectory();
     return File('${directory.path}/personas_cache.json');
@@ -101,6 +122,17 @@ class PersonaCacheService {
     } catch (e) {
       debugPrint('PersonaCacheService.saveMeta error: $e');
     }
+  }
+
+  /// true si el catálogo en disco es de una versión anterior a la que usa la
+  /// app: le falta algún dato y hay que sincronizar para tenerlo.
+  ///
+  /// No invalida el catálogo: el que hay en disco sigue sirviendo para
+  /// escanear (código, nombre, foto). Solo avisa de que está desactualizado.
+  Future<bool> catalogoDesactualizado() async {
+    final meta = await loadMeta();
+    if (meta == null) return false;
+    return meta.version < versionActual;
   }
 
   Future<void> clearCache() async {

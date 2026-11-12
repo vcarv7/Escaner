@@ -32,6 +32,11 @@ class PersonaProvider extends ChangeNotifier {
   int _totalCount = 0;
   PersonaListStatus _status = PersonaListStatus.cargando;
 
+  /// true si el catálogo en disco es de una versión anterior a la que usa la
+  /// app: le falta el CI de la persona, así que la edad de la card no sale
+  /// hasta que el operador sincroniza.
+  bool _catalogoDesactualizado = false;
+
   // Progreso de la sincronización en curso. `syncProgress == null`
   // significa "conectando" (página 1 aún sin responder, total desconocido).
   double? _syncProgress;
@@ -63,6 +68,11 @@ class PersonaProvider extends ChangeNotifier {
   DateTime? get lastSync => _lastSync;
   int get totalCount => _totalCount;
   bool get hasPersonas => _personas.isNotEmpty;
+
+  /// El catálogo de disco no tiene los datos que la app usa: hay que
+  /// sincronizar. El catálogo NO se invalida (sigue sirviendo para escanear),
+  /// solo se avisa.
+  bool get catalogoDesactualizado => _catalogoDesactualizado;
   PersonaListStatus get status => _status;
   double? get syncProgress => _syncProgress;
   int get syncPaginaActual => _syncPaginaActual;
@@ -133,6 +143,10 @@ class PersonaProvider extends ChangeNotifier {
       if (hasCache) {
         final meta = await _cacheService.loadMeta();
         _lastSync = meta?.lastSync;
+        // Un meta viejo (o sin versión) es un catálogo que no tiene el CI de
+        // la persona: la edad no sale hasta que se sincroniza.
+        _catalogoDesactualizado =
+            meta != null && meta.version < PersonaCacheService.versionActual;
       }
       _status = _personas.isNotEmpty
           ? PersonaListStatus.lista
@@ -205,6 +219,8 @@ class PersonaProvider extends ChangeNotifier {
       _totalCount = result.personas.length;
       _syncDescartados = result.descartados;
       _lastSync = result.syncedAt;
+      // El catálogo recién bajado es de la versión actual: ya tiene el CI.
+      _catalogoDesactualizado = false;
       _status = _personas.isNotEmpty
           ? PersonaListStatus.lista
           : PersonaListStatus.vacia;

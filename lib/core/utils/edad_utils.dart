@@ -1,23 +1,29 @@
 /// Edad de la persona a partir del CI (cédula de identidad).
 ///
-/// El CI cubano son 9 dígitos y los primeros 6 son la fecha de nacimiento en
-/// formato `YYMMDD`: "010426" es 2001-04-26. Con eso sale la edad en años sin
-/// pedirle un campo nuevo al backend.
+/// El CI de este sistema es de 11 dígitos: los primeros 6 son la fecha de
+/// nacimiento en formato `YYMMDD` ("010426" es 2001-04-26), el dígito 7 dice
+/// el siglo y los 4 últimos son la serie.
+///
+/// El dígito de siglo va DESPUÉS de la fecha: 0-5 son los 1900, 6-8 los 2000
+/// y 9 los 1800. Es el mismo criterio que usa el backend en
+/// `edad_desde_ci` (`apps/reportes/services/parte_diario_service.py`), que es
+/// el que separa niños de adultos en el reporte diario: la app y el reporte
+/// tienen que dar la misma edad para la misma persona.
+///
+/// No se filtra la edad por rango: si el CI codifica una fecha, esa es la
+/// edad. Un filtro escondería a los menores de 15 que el backend sí cuenta
+/// como niños.
 ///
 /// Es una función pura: si el CI no tiene el formato o la fecha no existe,
 /// devuelve `null` y la UI omite la edad (no se inventa nada).
 class EdadUtils {
   const EdadUtils._();
 
-  /// Dígitos de un CI: 9 (6 de fecha + 3 de serie).
-  static const int _largoCi = 9;
+  /// Dígitos mínimos de un CI legible: 6 de fecha + 1 de siglo.
+  static const int _largoMinimo = 7;
 
-  /// Edad mínima que se acepta como creíble. Por debajo se prueba la
-  /// lectura del siglo anterior: un CI "26..." puede ser de 2026 o de 1926.
-  static const int _edadMinima = 15;
-
-  /// Edad máxima: por encima, el CI no es de una persona real.
-  static const int _edadMaxima = 120;
+  /// Posición del dígito de siglo dentro del CI.
+  static const int _posSiglo = 6;
 
   /// Edad en años de la persona con el CI [ci], o `null` si no se puede saber.
   ///
@@ -25,57 +31,32 @@ class EdadUtils {
   static int? edadDesdeCi(String? ci, {DateTime? hoy}) {
     if (ci == null) return null;
     final digitos = ci.replaceAll(RegExp(r'\D'), '');
-    for (final candidato in _candidatos(digitos)) {
-      final edad = _edadDe(candidato, hoy ?? DateTime.now());
-      if (edad != null) return edad;
-    }
-    return null;
-  }
+    if (digitos.length < _largoMinimo) return null;
 
-  /// Lecturas posibles de un CI con 10 dígitos: puede venir con un 0 adelante
-  /// o con un dígito de control al final. Se prueban las dos y gana la que
-  /// da una fecha válida.
-  static List<String> _candidatos(String digitos) {
-    if (digitos.length == _largoCi) return [digitos];
-    if (digitos.length == _largoCi + 1) {
-      final inicio = digitos.substring(0, _largoCi);
-      final fin = digitos.substring(1);
-      return inicio == fin ? [inicio] : [inicio, fin];
-    }
-    return const [];
-  }
-
-  /// Edad de un CI de 9 dígitos, o `null` si la fecha no existe o la edad
-  /// no es creíble.
-  static int? _edadDe(String digitos, DateTime referencia) {
-    final anioCorto = int.parse(digitos.substring(0, 2));
+    final siglo = _siglo(int.parse(digitos.substring(_posSiglo, _posSiglo + 1)));
+    final anio = siglo + int.parse(digitos.substring(0, 2));
     final mes = int.parse(digitos.substring(2, 4));
     final dia = int.parse(digitos.substring(4, 6));
     if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return null;
 
-    // El CI no dice el siglo: "01" es 2001 y "79" es 1979. Se prueba el
-    // siglo más reciente y, si de ahí saliera una edad inverosímil, el
-    // anterior.
-    for (final nacimiento in [
-      _fecha(2000 + anioCorto, mes, dia),
-      _fecha(1900 + anioCorto, mes, dia),
-    ]) {
-      if (nacimiento == null) continue;
-      if (nacimiento.isAfter(referencia)) continue;
-      final edad = _edadEntre(nacimiento, referencia);
-      if (edad < _edadMinima || edad > _edadMaxima) continue;
-      return edad;
-    }
-    return null;
-  }
-
-  /// La fecha solo existe si no se desborda: el 30 de febrero no.
-  static DateTime? _fecha(int anio, int mes, int dia) {
-    final fecha = DateTime(anio, mes, dia);
-    if (fecha.year != anio || fecha.month != mes || fecha.day != dia) {
+    // La fecha solo existe si no se desborda: el 30 de febrero no.
+    final nacimiento = DateTime(anio, mes, dia);
+    if (nacimiento.year != anio ||
+        nacimiento.month != mes ||
+        nacimiento.day != dia) {
       return null;
     }
-    return fecha;
+
+    final referencia = hoy ?? DateTime.now();
+    if (nacimiento.isAfter(referencia)) return null;
+    return _edadEntre(nacimiento, referencia);
+  }
+
+  /// Siglo según el dígito del CI: 0-5 son los 1900, 6-8 los 2000 y 9 los 1800.
+  static int _siglo(int digito) {
+    if (digito <= 5) return 1900;
+    if (digito <= 8) return 2000;
+    return 1800;
   }
 
   /// Años cumplidos entre [nacimiento] y [referencia].
