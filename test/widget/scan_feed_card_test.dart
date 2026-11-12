@@ -282,7 +282,7 @@ void main() {
     expect(puerta.top - edad.bottom, greaterThanOrEqualTo(14));
   });
 
-  testWidgets('la edad se dibuja como un dato más, sin caja propia', (
+  testWidgets('la edad se dibuja como un dato más, sin icono ni caja', (
     tester,
   ) async {
     const ci = '010426789';
@@ -296,14 +296,16 @@ void main() {
     expect(texto.style?.fontSize, 16);
     expect(texto.style?.fontWeight, FontWeight.w600);
 
-    final iconos = find.descendant(
-      of: find.byKey(const ValueKey('scan_feed_edad')),
-      matching: find.byType(Icon),
+    // Sin icono: la edad es texto, como el solapín.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('scan_feed_edad')),
+        matching: find.byType(Icon),
+      ),
+      findsNothing,
     );
-    expect(iconos, findsOneWidget);
-    expect(tester.widget<Icon>(iconos).size, 20);
 
-    // Sin panel: la fila de la edad no tiene fondo, ni borde, ni caja.
+    // Y sin panel: la fila de la edad no tiene fondo, ni borde, ni caja.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('scan_feed_edad')),
@@ -311,6 +313,27 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('el bloque de contexto no queda pegado al borde inferior', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await montar(tester, record());
+
+    final cuerpo = tester.getRect(
+      find.byKey(const ValueKey('scan_feed_cuerpo')),
+    );
+    final fecha = tester.getRect(find.byKey(const ValueKey('scan_feed_fecha')));
+    final puerta = tester.getRect(
+      find.byKey(const ValueKey('scan_feed_puerta')),
+    );
+
+    // El evento con su fecha y la puerta se levantan del borde inferior: hay
+    // holgura abajo y no quedan pegados al pie de la card.
+    expect(cuerpo.bottom - fecha.bottom, greaterThanOrEqualTo(24));
+    expect(cuerpo.bottom - puerta.bottom, greaterThanOrEqualTo(24));
   });
 
   testWidgets('la edad sale del CI de la persona', (tester) async {
