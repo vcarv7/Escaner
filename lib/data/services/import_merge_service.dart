@@ -131,12 +131,22 @@ class ImportMergeService {
 
       eventos.sort((a, b) => a.timestamp.compareTo(b.timestamp));
       eventosAntes.sort((a, b) => a.timestamp.compareTo(b.timestamp));
-      if (_mismosEventos(eventosAntes, eventos)) continue;
+
+      // La persona del catálogo puede tener un CI que el registro no tiene:
+      // de sus primeros 6 dígitos sale la edad que muestra la card. Se
+      // resuelve ANTES del corte por "no cambiaron los eventos", porque
+      // reimportar el mismo archivo es justo el caso en el que el CI se
+      // rellena (los registros escaneados antes de que el CI entrara en la
+      // app nunca lo tuvieron).
+      final persona = resolverPersona(entry.key);
+      final faltaCi =
+          existente != null && existente.personaCi == null && persona?.ci != null;
+
+      if (_mismosEventos(eventosAntes, eventos) && !faltaCi) continue;
       huboCambios = true;
 
       final ScanRecord actualizado;
       if (existente == null) {
-        final persona = resolverPersona(entry.key);
         final primera = filasPersona.first;
         actualizado = ScanRecord(
           id: const Uuid().v4(),
@@ -159,6 +169,9 @@ class ImportMergeService {
           eventos: eventos,
           status: eventos.last.status,
           personaArea: areaActual.isEmpty ? _areaDe(filasPersona) : areaActual,
+          // Rellena el CI que le falte al registro (el que no tenía la app
+          // cuando se escaneó) sin tocar el que ya tenía.
+          personaCi: existente.personaCi ?? persona?.ci,
         );
         records[index] = actualizado;
       }
