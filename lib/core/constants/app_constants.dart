@@ -1,5 +1,5 @@
 class AppConstants {
-  static const String appVersion = '0.11.1';
+  static const String appVersion = '0.11.2';
 
   /// Nombre de la app. Debe coincidir con `android:label` del manifest y con
   /// el título del login. Hay un test que verifica que no se desincronicen.
