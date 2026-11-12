@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:escaner_1/core/utils/edad_utils.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/domain/entities/scan_record.dart';
 import 'package:escaner_1/presentation/widgets/scan_item/scan_avatar.dart';
@@ -230,17 +231,41 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(400, 720));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await montar(tester, record());
+    await montar(tester, record(ci: '010426789'));
 
     final solapin = tester.getRect(find.text('T123'));
     final badge = tester.getRect(find.byKey(const ValueKey('scan_feed_tipo')));
+    final edad = tester.getRect(find.byKey(const ValueKey('scan_feed_edad')));
     final puerta = tester.getRect(find.byKey(const ValueKey('scan_feed_puerta')));
 
     // La separación entre los datos es siempre la misma, y nunca menor que
     // el mínimo con el que se armaron.
     final gap1 = badge.top - solapin.bottom;
-    final gap2 = puerta.top - badge.bottom;
+    final gap2 = edad.top - badge.bottom;
+    final gap3 = puerta.top - edad.bottom;
     expect(gap1, closeTo(gap2, 1));
+    expect(gap2, closeTo(gap3, 1));
     expect(gap1, greaterThanOrEqualTo(14));
+  });
+
+  testWidgets('la edad sale del CI de la persona', (tester) async {
+    const ci = '010426789';
+    await montar(tester, record(ci: ci));
+
+    final edad = EdadUtils.edadDesdeCi(ci);
+    expect(edad, isNotNull);
+    expect(find.text('$edad años'), findsOneWidget);
+  });
+
+  testWidgets('sin CI no se muestra la edad', (tester) async {
+    await montar(tester, record());
+
+    expect(find.textContaining('años'), findsNothing);
+  });
+
+  testWidgets('un CI ilegible no inventa una edad', (tester) async {
+    await montar(tester, record(ci: 'no-es-un-ci'));
+
+    expect(find.textContaining('años'), findsNothing);
   });
 }

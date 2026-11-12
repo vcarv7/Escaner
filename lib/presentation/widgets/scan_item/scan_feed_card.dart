@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/scanner_theme.dart';
+import '../../../core/utils/edad_utils.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
 import 'scan_avatar.dart';
@@ -92,6 +93,9 @@ class ScanFeedCard extends StatelessWidget {
     final puertaMostrada = intento?.puerta ?? puerta;
     final origen = _origen(intento);
     final colorBorde = estado.color.withValues(alpha: 0.35);
+    // La edad sale del CI de la persona: null si no hay CI o no se puede
+    // leer. Sin dato, la fila se omite (no se inventa nada).
+    final edad = EdadUtils.edadDesdeCi(record.personaCi);
 
     return Semantics(
       container: true,
@@ -99,6 +103,7 @@ class ScanFeedCard extends StatelessWidget {
         titulo: titulo,
         codigo: record.code,
         tipo: tipo,
+        edad: edad,
         evento: eventoMostrado,
         puerta: puertaMostrada,
         estado: estado.texto,
@@ -144,6 +149,7 @@ class ScanFeedCard extends StatelessWidget {
                 record: record,
                 titulo: titulo,
                 tipo: tipo,
+                edad: edad,
                 evento: eventoMostrado,
                 puerta: puertaMostrada,
               ),
@@ -185,6 +191,7 @@ class ScanFeedCard extends StatelessWidget {
     required String? titulo,
     required String codigo,
     required String? tipo,
+    required int? edad,
     required String? evento,
     required String? puerta,
     required String estado,
@@ -193,6 +200,7 @@ class ScanFeedCard extends StatelessWidget {
       ?titulo,
       codigo,
       ?tipo,
+      if (edad != null) '$edad años',
       ?evento,
       if (puerta != null) 'Puerta $puerta',
       estado,
@@ -278,6 +286,7 @@ class _Cuerpo extends StatelessWidget {
   final ScanRecord record;
   final String? titulo;
   final String? tipo;
+  final int? edad;
   final String? evento;
   final String? puerta;
 
@@ -285,6 +294,7 @@ class _Cuerpo extends StatelessWidget {
     required this.record,
     required this.titulo,
     required this.tipo,
+    required this.edad,
     required this.evento,
     required this.puerta,
   });
@@ -328,6 +338,7 @@ class _Cuerpo extends StatelessWidget {
                     child: _ColumnaDatos(
                       codigo: record.code,
                       tipo: tipo,
+                      edad: edad,
                       puerta: puerta,
                     ),
                   ),
@@ -407,11 +418,13 @@ class _ColumnaFoto extends StatelessWidget {
 class _ColumnaDatos extends StatelessWidget {
   final String codigo;
   final String? tipo;
+  final int? edad;
   final String? puerta;
 
   const _ColumnaDatos({
     required this.codigo,
     required this.tipo,
+    required this.edad,
     required this.puerta,
   });
 
@@ -434,6 +447,13 @@ class _ColumnaDatos extends StatelessWidget {
         if (tipo != null) ...[
           const SizedBox(height: _gapDatos),
           _BadgeTipo(texto: tipo!),
+        ],
+        if (edad != null) ...[
+          const SizedBox(height: _gapDatos),
+          // El bloque de la edad se estira a lo que sobra de la columna: es
+          // lo que llena la card y evita el hueco entre la categoría y la
+          // puerta.
+          Expanded(child: _PanelEdad(edad: edad!)),
         ],
         if (puerta != null) ...[
           const SizedBox(height: _gapDatos),
@@ -596,6 +616,56 @@ class _BadgeTipo extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 height: 1,
                 color: interno ? ScannerTheme.neutralFg : ScannerTheme.warnFg,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bloque de la edad de la persona.
+///
+/// Es lo que más peso tiene de la columna derecha: ocupa el espacio que
+/// sobra entre la categoría y la puerta, así la card no queda con un hueco
+/// en medio. Si no hay CI legible, el bloque no se dibuja.
+class _PanelEdad extends StatelessWidget {
+  final int edad;
+
+  const _PanelEdad({required this.edad});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('scan_feed_edad'),
+      width: double.infinity,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: ScannerTheme.neutralBg,
+        borderRadius: BorderRadius.circular(ScannerTheme.radiusBar),
+        border: Border.all(color: ScannerTheme.hairline),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cake_outlined,
+              size: 24,
+              color: ScannerTheme.brand600,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$edad años',
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: ScannerTheme.ink,
+                height: 1.1,
               ),
             ),
           ],
