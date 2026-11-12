@@ -101,12 +101,20 @@ class SolapinesList extends StatelessWidget {
         final tarjetaCount = paraContar
             .where((r) => r.type == ScanType.tarjeta)
             .length;
+        // Torpedos que contaron como pase dentro del filtro; los rechazados
+        // por duplicado no suman (no cogieron comida).
+        final torpedoCount = filtroActual == null
+            ? 0
+            : FilterService.contarTorpedosValidos(paraContar, filtroActual);
 
         final header = filtroActual == null
             ? _buildPlanStrip(provider)
             : ReporteHeader(
                 solapineCount: solapineCount,
                 tarjetaCount: tarjetaCount,
+                torpedoCount: torpedoCount,
+                mostrarTorpedos:
+                    filtroActual.canales.contains(CanalIngreso.manual),
                 filtros: _buildFiltroChips(context, filtroActual),
               );
 
@@ -186,6 +194,7 @@ class SolapinesList extends StatelessWidget {
     if (filtro.eventos.isEmpty &&
         filtro.puertas.isEmpty &&
         filtro.tiposDenegados.isEmpty &&
+        filtro.canales.isEmpty &&
         !mostrarChipFecha) {
       return const [];
     }
@@ -241,6 +250,20 @@ class SolapinesList extends StatelessWidget {
                 tiposDenegados: filtro.tiposDenegados
                     .where((t) => t != tipo)
                     .toList(),
+              ),
+            );
+          },
+        ),
+      for (final canal in filtro.canales)
+        _FiltroChip(
+          label: canal.displayName,
+          semanticsLabel:
+              'Quitar filtro de origen: ${canal.displayName}',
+          onDeleted: () {
+            context.read<SettingsProvider>().setFiltro(
+              filtro.copyWith(
+                canales:
+                    filtro.canales.where((c) => c != canal).toList(),
               ),
             );
           },

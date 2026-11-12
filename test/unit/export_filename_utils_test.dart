@@ -67,6 +67,19 @@ void main() {
     expect(resumen, contains('Eventos: Desayuno'));
     expect(resumen, contains('Puertas: 111'));
     expect(resumen, contains('Denegados: Múltiple'));
+    // Sin filtro de origen se dice explícitamente que entran todos.
+    expect(resumen, contains('Origen: Todos'));
+  });
+
+  test('el resumen del PDF nombra los canales seleccionados', () {
+    final resumen = ExportFilenameUtils.resumenFiltros(
+      FiltroData(
+        fecha: DateTime(2026, 11, 9),
+        canales: const [CanalIngreso.escaneado, CanalIngreso.manual],
+      ),
+    );
+
+    expect(resumen, contains('Origen: Escaneado, Torpedo'));
   });
 
   test('usa la fecha de hoy, no la fecha del filtro', () {

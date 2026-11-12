@@ -33,9 +33,12 @@ class ExportFilenameUtils {
     final denegados = filtro.tiposDenegados.isEmpty
         ? 'Todos'
         : filtro.tiposDenegados.map(_denegadoLabel).join(', ');
+    final origen = filtro.canales.isEmpty
+        ? 'Todos'
+        : filtro.canales.map((canal) => canal.displayName).join(', ');
 
     return 'Fecha: $fecha | Eventos: $eventos | '
-        'Puertas: $puertas | Denegados: $denegados';
+        'Puertas: $puertas | Denegados: $denegados | Origen: $origen';
   }
 
   static String _denegadoLabel(TipoDenegado tipo) => switch (tipo) {

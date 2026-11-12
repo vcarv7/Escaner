@@ -307,4 +307,144 @@ void main() {
       expect(result, isEmpty);
     });
   });
+
+  group('FilterService - filtro por canal de ingreso', () {
+    ScanRecord conIntentos(String code, List<EventoScan> eventos) => ScanRecord(
+          id: code,
+          code: code,
+          type: ScanType.solapine,
+          scannedAt: eventos.first.timestamp,
+          eventos: eventos,
+          status: eventos.last.status,
+        );
+
+    EventoScan intento(
+      Evento evento,
+      DateTime timestamp, {
+      CanalIngreso canal = CanalIngreso.escaneado,
+      ScanStatus status = ScanStatus.reserved,
+    }) =>
+        EventoScan(
+          evento: evento,
+          timestamp: timestamp,
+          puerta: '121',
+          canal: canal,
+          status: status,
+        );
+
+    final camara = conIntentos('C', [
+      intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+    ]);
+    final torpedo = conIntentos('T', [
+      intento(Evento.desayuno, DateTime(2026, 10, 9, 8),
+          canal: CanalIngreso.manual),
+    ]);
+    // Escaneó y luego el FAB lo repitió: el segundo intento quedó denegado.
+    final torpedoDuplicado = conIntentos('D', [
+      intento(Evento.desayuno, DateTime(2026, 10, 9, 8)),
+      intento(Evento.desayuno, DateTime(2026, 10, 9, 9),
+          canal: CanalIngreso.manual, status: ScanStatus.denied),
+    ]);
+
+    FiltroData conCanales(List<CanalIngreso> canales) => FiltroData(
+          fecha: DateTime(2026, 10, 9),
+          canales: canales,
+        );
+
+    test('sin canales no filtra', () {
+      final result = FilterService.aplicarFiltros(
+          [camara, torpedo], conCanales(const []));
+
+      expect(result, hasLength(2));
+    });
+
+    test('escaneado trae solo los intentos de cámara', () {
+      final result = FilterService.aplicarFiltros(
+          [camara, torpedo], conCanales([CanalIngreso.escaneado]));
+
+      expect(result.map((r) => r.code), ['C']);
+    });
+
+    test('torpedo trae los registros con algún intento manual, aunque falle',
+        () {
+      final result = FilterService.aplicarFiltros(
+          [camara, torpedo, torpedoDuplicado],
+          conCanales([CanalIngreso.manual]));
+
+      expect(result.map((r) => r.code), ['T', 'D']);
+    });
+
+    test('un registro sin eventos no pasa ningún filtro de canal', () {
+      final sinEventos = ScanRecord(
+        id: 'E',
+        code: 'E',
+        type: ScanType.solapine,
+        scannedAt: DateTime(2026, 10, 9, 8),
+        eventos: const [],
+        status: ScanStatus.reserved,
+      );
+
+      final result = FilterService.aplicarFiltros(
+          [sinEventos], conCanales([CanalIngreso.escaneado]));
+
+      expect(result, isEmpty);
+    });
+
+    test('el canal debe coincidir en el MISMO intento que evento y fecha', () {
+      // Mañana escaneó el almuerzo; el torpedo del desayuno fue otro día.
+      final mixto = conIntentos('M', [
+        intento(Evento.almuerzo, DateTime(2026, 10, 9, 12)),
+        intento(Evento.desayuno, DateTime(2026, 10, 8, 8),
+            canal: CanalIngreso.manual),
+      ]);
+
+      final result = FilterService.aplicarFiltros(
+        [mixto],
+        FiltroData(
+          fecha: DateTime(2026, 10, 9),
+          eventos: [Evento.desayuno],
+          canales: [CanalIngreso.manual],
+        ),
+      );
+
+      expect(result, isEmpty);
+    });
+
+    test('contarTorpedosValidos cuenta personas, no intentos', () {
+      final dosTorpedos = conIntentos('V', [
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8),
+            canal: CanalIngreso.manual),
+        intento(Evento.almuerzo, DateTime(2026, 10, 9, 12),
+            canal: CanalIngreso.manual),
+      ]);
+
+      final count = FilterService.contarTorpedosValidos(
+        [camara, dosTorpedos],
+        FiltroData(fecha: DateTime(2026, 10, 9)),
+      );
+
+      expect(count, 1);
+    });
+
+    test('contarTorpedosValidos no suma los rechazados por duplicado', () {
+      final count = FilterService.contarTorpedosValidos(
+        [camara, torpedoDuplicado],
+        FiltroData(fecha: DateTime(2026, 10, 9)),
+      );
+
+      expect(count, 0);
+    });
+
+    test('contarTorpedosValidos respeta fecha, evento y puerta del filtro', () {
+      final count = FilterService.contarTorpedosValidos(
+        [torpedo],
+        FiltroData(
+          fecha: DateTime(2026, 10, 9),
+          eventos: [Evento.almuerzo],
+        ),
+      );
+
+      expect(count, 0);
+    });
+  });
 }

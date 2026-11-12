@@ -38,6 +38,8 @@ class ScanItemConstants {
   static const String tarjetaName = 'Tarjeta';
   static const String solapinesPlural = 'Solapines';
   static const String tarjetasPlural = 'Tarjetas';
+  static const String torpedoName = 'Torpedo';
+  static const String torpedosPlural = 'Torpedos';
 
   static const double cardMargin = 12.0;
   static const double avatarRadius = 20.0;
@@ -70,14 +72,25 @@ class ScanItemConstants {
   static String formatDate(DateTime date) =>
       app_date.DateUtils.formatDate(date);
 
-  static String getCountText(int solapineCount, int tarjetaCount) {
-    final solapinText = solapineCount == 1 ? solapineName : solapinesPlural;
-    final tarjetaText = tarjetaCount == 1 ? tarjetaName : tarjetasPlural;
+  /// Resumen hablado del conteo. Los torpedos solo se nombran cuando el
+  /// llamador los incluye (su métrica se oculta si no hay ninguno).
+  static String getCountText(
+    int solapineCount,
+    int tarjetaCount, {
+    int torpedoCount = 0,
+  }) {
+    final partes = <String>[
+      if (solapineCount > 0)
+        '$solapineCount ${solapineCount == 1 ? solapineName : solapinesPlural}',
+      if (tarjetaCount > 0)
+        '$tarjetaCount ${tarjetaCount == 1 ? tarjetaName : tarjetasPlural}',
+      if (torpedoCount > 0)
+        '$torpedoCount ${torpedoCount == 1 ? torpedoName : torpedosPlural}',
+    ];
 
-    if (solapineCount == 0 && tarjetaCount == 0) return 'Sin resultados';
-    if (solapineCount == 0) return '$tarjetaCount $tarjetaText';
-    if (tarjetaCount == 0) return '$solapineCount $solapinText';
-    return '$solapineCount $solapinText y $tarjetaCount $tarjetaText';
+    if (partes.isEmpty) return 'Sin resultados';
+    if (partes.length == 1) return partes.single;
+    return '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
   }
 
   /// Etiqueta humana del estado del escaneo.

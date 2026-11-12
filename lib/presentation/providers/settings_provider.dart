@@ -41,6 +41,13 @@ TipoDenegado? _denegadoPorNombre(String name) {
   return null;
 }
 
+CanalIngreso? _canalPorNombre(String name) {
+  for (final canal in CanalIngreso.values) {
+    if (canal.name == name) return canal;
+  }
+  return null;
+}
+
 class SettingsProvider extends ChangeNotifier {
   /// Rutas de los audios (bajo `assets/`). Hay un test que verifica que los
   /// archivos existen: un sonido renombrado o borrado dejaba el aviso en
@@ -57,6 +64,7 @@ class SettingsProvider extends ChangeNotifier {
   static const _keyFiltroEventos = 'filtro_eventos';
   static const _keyFiltroPuertas = 'filtro_puertas';
   static const _keyFiltroDenegados = 'filtro_denegados';
+  static const _keyFiltroCanales = 'filtro_canales';
   // Claves viejas (un solo valor): solo se leen para migrar filtros guardados.
   static const _keyFiltroEvento = 'filtro_evento';
   static const _keyFiltroPuerta = 'filtro_puerta';
@@ -91,6 +99,8 @@ class SettingsProvider extends ChangeNotifier {
         _migrarPuerta(prefs.getString(_keyFiltroPuerta));
     final denegadosGuardados =
         prefs.getStringList(_keyFiltroDenegados) ?? const [];
+    final canalesGuardados =
+        prefs.getStringList(_keyFiltroCanales) ?? const [];
 
     // "Única" es rodante: arranca siempre en HOY, ignorando la fecha guardada
     // (evita que la lista quede pegada al día en que se usó el filtro por
@@ -113,6 +123,8 @@ class SettingsProvider extends ChangeNotifier {
           .map(_denegadoPorNombre)
           .whereType<TipoDenegado>()
           .toList(),
+      canales:
+          canalesGuardados.map(_canalPorNombre).whereType<CanalIngreso>().toList(),
     );
 
     notifyListeners();
@@ -146,6 +158,8 @@ class SettingsProvider extends ChangeNotifier {
     await prefs.setStringList(_keyFiltroPuertas, filtro.puertas);
     await prefs.setStringList(
         _keyFiltroDenegados, filtro.tiposDenegados.map((t) => t.name).toList());
+    await prefs.setStringList(
+        _keyFiltroCanales, filtro.canales.map((c) => c.name).toList());
     // Claves del formato viejo: ya migradas, no dejarlas crecer.
     await prefs.remove(_keyFiltroEvento);
     await prefs.remove(_keyFiltroPuerta);
