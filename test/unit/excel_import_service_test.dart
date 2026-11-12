@@ -261,6 +261,54 @@ void main() {
 
       expect(result.filas.single.status, ScanStatus.reserved);
     });
+
+    test('respeta la columna Origen cuando viene', () {
+      final bytes = buildXlsx([
+        [...headers, 'Estado', 'Origen'],
+        [
+          'Ana López',
+          'F1',
+          '',
+          '06/10/2026',
+          '08:00:00',
+          'Desayuno',
+          '',
+          '',
+          '121',
+          'Acceso',
+          'Escaneado',
+        ],
+        [
+          'Luis',
+          'F2',
+          '',
+          '06/10/2026',
+          '09:00:00',
+          'Desayuno',
+          '',
+          '',
+          '131',
+          'Acceso',
+          'Torpedo',
+        ],
+      ]);
+
+      final result = ExcelImportService.parse(bytes)!;
+
+      expect(result.filas[0].canal, CanalIngreso.escaneado);
+      expect(result.filas[1].canal, CanalIngreso.manual);
+    });
+
+    test('sin columna Origen todos quedan como escaneados', () {
+      final bytes = buildXlsx([
+        headers,
+        ['Ana', 'F1', '', '06/10/2026', '08:00:00', 'Desayuno', '', '', '121'],
+      ]);
+
+      final result = ExcelImportService.parse(bytes)!;
+
+      expect(result.filas.single.canal, CanalIngreso.escaneado);
+    });
   });
 
   group('ExcelImportService.parseFecha/parseHora', () {

@@ -39,6 +39,7 @@ void main() {
         'Comedor',
         'Puerta',
         'Estado',
+        'Origen',
       ]);
     });
   });
@@ -81,6 +82,7 @@ void main() {
           'C3',
           '132',
           'Acceso',
+          'Escaneado',
         ]);
         expect(rows[1], [
           'Juan Perez',
@@ -93,6 +95,7 @@ void main() {
           'C2',
           '121',
           'Acceso',
+          'Escaneado',
         ]);
       },
     );
@@ -160,6 +163,33 @@ void main() {
       expect(rows[1][9], 'Acceso');
     });
 
+    test('cada intento viaja con su origen de ingreso', () {
+      final r = record(
+        code: 'ABC001',
+        solapin: '001',
+        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 9, 8, 0),
+            canal: CanalIngreso.manual,
+          ),
+          EventoScan(
+            evento: Evento.almuerzo,
+            timestamp: DateTime(2026, 10, 9, 12, 0),
+            canal: CanalIngreso.escaneado,
+          ),
+        ],
+      );
+
+      final rows = ExcelService.buildRows([r]);
+
+      expect(rows[0][9], 'Acceso');
+      expect(rows[0][10], 'Escaneado');
+      expect(rows[1][9], 'Acceso');
+      expect(rows[1][10], 'Torpedo');
+    });
+
     test('el evento doble sale con su nombre visible ("Doble desayuno")', () {
       final r = record(
         code: 'ABC001',
@@ -215,6 +245,8 @@ void main() {
         expect(rows.single[4], '08:30:10');
         expect(rows.single[5], isEmpty);
         expect(rows.single[9], 'Acceso');
+        // Sin intento no hay canal: la celda viaja vacía.
+        expect(rows.single[10], isEmpty);
       },
     );
 
@@ -241,6 +273,7 @@ void main() {
 
       expect(rows, hasLength(1));
       expect(rows.single[9], 'Denegado');
+      expect(rows.single[10], isEmpty);
     });
 
     test('sin datos de persona deja el nombre y el área vacíos', () {
@@ -263,6 +296,7 @@ void main() {
       expect(rows.single[1], 'T99999'); // Credencial
       expect(rows.single[2], isEmpty); // Área
       expect(rows.single[9], 'Acceso');
+      expect(rows.single[10], 'Escaneado');
     });
   });
 }

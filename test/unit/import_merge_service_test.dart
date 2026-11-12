@@ -13,6 +13,7 @@ void main() {
     String puerta = '132',
     String nombre = 'Juan Perez',
     String area = 'Facultad',
+    CanalIngreso canal = CanalIngreso.escaneado,
   }) {
     return FilaImportada(
       credencial: credencial,
@@ -21,6 +22,7 @@ void main() {
       evento: evento,
       timestamp: timestamp,
       puerta: puerta,
+      canal: canal,
     );
   }
 
@@ -384,6 +386,42 @@ void main() {
       final eventos = result.records.single.eventos;
       expect(eventos.first.origen, OrigenScan.local);
       expect(eventos.last.origen, OrigenScan.importado);
+    });
+
+    test('el intento importado conserva el canal de ingreso del archivo', () {
+      final result = ImportMergeService.merge(
+        [],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5),
+              canal: CanalIngreso.manual),
+        ],
+        sinResolver,
+      );
+
+      final intento = result.records.single.eventos.single;
+      expect(intento.canal, CanalIngreso.manual);
+      expect(intento.origen, OrigenScan.importado);
+    });
+
+    test('la canonización no borra el canal del intento', () {
+      final result = ImportMergeService.merge(
+        [],
+        [
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5),
+              canal: CanalIngreso.manual),
+          fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 30, 5),
+              puerta: '131'),
+        ],
+        sinResolver,
+      );
+
+      final eventos = result.records.single.eventos;
+      // El más temprano queda válido y el otro denegado, pero el canal de cada
+      // uno se mantiene: un torpedo no vuelve a ser escaneado.
+      expect(eventos.first.status, ScanStatus.reserved);
+      expect(eventos.first.canal, CanalIngreso.manual);
+      expect(eventos.last.status, ScanStatus.denied);
+      expect(eventos.last.canal, CanalIngreso.escaneado);
     });
   });
 }

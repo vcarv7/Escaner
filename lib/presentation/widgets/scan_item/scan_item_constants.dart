@@ -116,8 +116,9 @@ class ScanItemConstants {
   }
 
   /// Etiqueta de accesibilidad de la tarjeta: persona, solapín, categoría,
-  /// eventos denegados del día (con su conteo, "vez/veces") y estado. La
-  /// referencia agrega su evento solo si no está ya entre los denegados.
+  /// eventos denegados del día (con su conteo, "vez/veces"), origen del
+  /// ingreso y estado. La referencia agrega su evento solo si no está ya entre
+  /// los denegados.
   static String scanSemanticsLabel({
     required ScanRecord record,
     required ScanStatus statusMostrado,
@@ -141,13 +142,17 @@ class ScanItemConstants {
     }
 
     final eventosText = partes.isEmpty ? '' : ', ${partes.join(', ')}';
+    // El origen se anuncia igual que se ve en el chip: Escaneado o Torpedo.
+    final origenText = referencia == null
+        ? ''
+        : ', ${referencia.canal.displayName}';
     final credencial = record.type == ScanType.tarjeta ? 'tarjeta' : 'solapín';
     final numero = record.personaSolapine ?? record.code;
 
     // Un ingreso manual no tiene persona: la identidad es la credencial y no
     // hay nombre ni categoría que anunciar.
     if (record.sinPersona) {
-      return '$credencial $numero$eventosText, $statusText';
+      return '$credencial $numero$eventosText$origenText, $statusText';
     }
 
     final categoriaText = record.categoriaResidente == 1
@@ -156,6 +161,6 @@ class ScanItemConstants {
     final nombre = record.personaNombre?.trim();
     final nombreText = nombre == null || nombre.isEmpty ? statusText : nombre;
     return '$nombreText, $credencial $numero, $categoriaText'
-        '$eventosText, $statusText';
+        '$eventosText$origenText, $statusText';
   }
 }
