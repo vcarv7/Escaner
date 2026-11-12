@@ -30,6 +30,7 @@ import '../widgets/dialogs/filtro_seccion_dialog.dart';
 import '../widgets/plan/plan_dialog.dart';
 import '../widgets/common/empty_state.dart';
 import '../widgets/common/siga_dots_loader.dart';
+import '../widgets/common/siga_fab.dart';
 import '../widgets/filtros/filtro_eventos_section.dart';
 import '../widgets/filtros/filtro_fecha_section.dart';
 import '../widgets/filtros/filtro_puertas_section.dart';
@@ -522,23 +523,12 @@ class _HomePageState extends State<HomePage> {
   Widget _manualFab(String? mensajeBloqueo) {
     final habilitado = mensajeBloqueo == null;
 
-    return Semantics(
-      label: mensajeBloqueo ?? 'Agregar Solapín manualmente',
-      button: true,
-      enabled: habilitado,
-      child: FloatingActionButton(
-        key: const ValueKey('fab_manual'),
-        heroTag: 'fab_manual',
-        onPressed: habilitado ? _showAddManualDialog : null,
-        backgroundColor: habilitado
-            ? ScannerTheme.brand700
-            : ScannerTheme.brand700.withValues(alpha: 0.38),
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ScannerTheme.radiusCard),
-        ),
-        child: const Icon(Icons.person_add_alt_1_rounded, size: 28),
-      ),
+    return SigaFab(
+      key: const ValueKey('fab_manual'),
+      heroTag: 'fab_manual',
+      semanticsLabel: mensajeBloqueo ?? 'Agregar Solapín manualmente',
+      onPressed: habilitado ? _showAddManualDialog : null,
+      icon: const Icon(Icons.person_add_alt_1_rounded, size: 28),
     );
   }
 }

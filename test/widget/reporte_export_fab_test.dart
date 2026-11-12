@@ -3,9 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:escaner_1/presentation/widgets/reporte/reporte_export_fab.dart';
 
 void main() {
-  testWidgets('Exportar invoca el callback y muestra el texto corto', (
-    tester,
-  ) async {
+  testWidgets('Exportar es un FAB de 56x56 solo con ícono', (tester) async {
     var exportado = false;
 
     await tester.pumpWidget(
@@ -16,9 +14,14 @@ void main() {
       ),
     );
 
-    expect(find.text('Exportar'), findsOneWidget);
+    // Igual que el FAB del Escáner: solo ícono, sin texto visible.
+    expect(find.text('Exportar'), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('fab_exportar')));
+    final fab = find.byKey(const ValueKey('fab_exportar'));
+    expect(tester.getSize(fab), const Size(56, 56));
+
+    await tester.tap(fab);
     await tester.pump();
 
     expect(exportado, isTrue);
