@@ -76,8 +76,8 @@ void main() {
     expect(find.text('SOLAPÍN'), findsNothing);
     expect(find.text('ÁREA'), findsNothing);
     expect(find.byKey(const ValueKey('scan_area')), findsNothing);
-    // Evento y puerta viven junto a la foto; la fecha y hora quedan en
-    // su propia fila del pie.
+    // Evento y puerta viven junto a la foto; la fecha y hora van bajo el
+    // evento, en la misma columna.
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.text('Puerta 111'), findsOneWidget);
     expect(find.textContaining('12:30'), findsOneWidget);
@@ -237,6 +237,26 @@ void main() {
     expect(evento.right, lessThanOrEqualTo(foto.right + 1));
     // El evento y la puerta quedan en la misma línea horizontal.
     expect(evento.center.dy, closeTo(puerta.center.dy, 2));
+  });
+
+  testWidgets('la fecha y hora va bajo el evento, en la columna de la foto', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await montar(tester, record());
+
+    final foto = tester.getRect(find.byType(ScanAvatar));
+    final evento = tester.getRect(find.byKey(const ValueKey('scan_feed_evento')));
+    final fecha = tester.getRect(find.byKey(const ValueKey('scan_feed_fecha')));
+
+    // La fecha va DEBAJO del evento.
+    expect(fecha.top, greaterThanOrEqualTo(evento.bottom - 1));
+    // Y se queda en la columna de la foto: no invade la de los datos.
+    expect(fecha.left, lessThan(foto.right));
+    expect(fecha.right, lessThanOrEqualTo(foto.right + 1));
+    // La fecha y hora es una sola en la card: la del pie se fue.
+    expect(find.textContaining('12:30'), findsOneWidget);
   });
 
   testWidgets('los datos de la columna derecha van con la misma separación', (
