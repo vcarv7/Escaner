@@ -21,6 +21,9 @@ const double _gapDatos = 14;
 /// Separación mínima entre la foto y el evento que va debajo.
 const double _gapEvento = 12;
 
+/// Separación entre el evento y la fecha y hora que van debajo.
+const double _gapFecha = 4;
+
 /// Ancho mínimo de la columna de datos: por debajo, ni "Puerta 111" ni la
 /// edad caben.
 const double _anchoDatosMinimo = 124;
@@ -48,14 +51,15 @@ const double _anchoPantallaAncha = 600;
 /// Tarjeta del escáner: ocupa todo el alto disponible.
 ///
 /// Arriba va el nombre en una línea (aprovecha todo el ancho); debajo, dos
-/// columnas: a la izquierda la foto y, al pie de esa columna, el evento; a la
-/// derecha el solapín, el badge Interno/Externo, la edad y la puerta. El
-/// evento y la puerta quedan al mismo nivel horizontal y la separación de la
-/// columna derecha es siempre la misma.
+/// columnas: a la izquierda la foto y, al pie de esa columna, el evento y la
+/// fecha y hora del escaneo; a la derecha el solapín, el badge
+/// Interno/Externo, la edad y la puerta. El evento y la puerta quedan al
+/// mismo nivel horizontal y la separación de la columna derecha es siempre
+/// la misma.
 ///
-/// Al pie, fijo: fecha y hora, y debajo el origen (Escaneado/Torpedo), el
-/// estado (Duplicado/Reservado) con su motivo. La esquina inferior derecha
-/// tiene un recorte para el FAB.
+/// Al pie, fijo: el origen (Escaneado/Torpedo) y el estado
+/// (Duplicado/Reservado) con su motivo. La esquina inferior derecha tiene un
+/// recorte para el FAB.
 class ScanFeedCard extends StatelessWidget {
   final ScanRecord record;
 
@@ -153,11 +157,11 @@ class ScanFeedCard extends StatelessWidget {
                 edad: edad,
                 evento: eventoMostrado,
                 puerta: puertaMostrada,
+                fecha: fecha,
               ),
             ),
             _Resultado(
               estado: estado,
-              fecha: fecha,
               motivo: motivo,
               origen: origen,
             ),
@@ -246,10 +250,10 @@ class ScanFeedCard extends StatelessWidget {
 
 /// Cuerpo de la card: dos columnas que llenan el alto disponible.
 ///
-/// La foto va a la izquierda y el evento al pie de esa columna; a la derecha
-/// el solapín, la categoría, la edad y la puerta. Las dos columnas se estiran
-/// hasta el mismo alto, así que el evento y la puerta quedan al mismo nivel
-/// horizontal y la card no deja huecos.
+/// La foto va a la izquierda y el evento y la fecha al pie de esa columna; a
+/// la derecha el solapín, la categoría, la edad y la puerta. Las dos columnas
+/// se estiran hasta el mismo alto, así que el evento y la puerta quedan al
+/// mismo nivel horizontal y la card no deja huecos.
 class _Cuerpo extends StatelessWidget {
   final ScanRecord record;
   final String? titulo;
@@ -258,6 +262,9 @@ class _Cuerpo extends StatelessWidget {
   final String? evento;
   final String? puerta;
 
+  /// Fecha y hora del escaneo: va bajo el evento, en la columna de la foto.
+  final DateTime fecha;
+
   const _Cuerpo({
     required this.record,
     required this.titulo,
@@ -265,15 +272,25 @@ class _Cuerpo extends StatelessWidget {
     required this.edad,
     required this.evento,
     required this.puerta,
+    required this.fecha,
   });
 
   @override
   Widget build(BuildContext context) {
+    // Alto de la fila de fecha y hora. Las dos columnas reservan EXACTAMENTE
+    // este alto: la de la foto para la fila en sí y la de los datos para
+    // dejar la puerta al mismo nivel que el evento.
+    final altoFecha = _altoFilaFecha(context);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final ancho = constraints.maxWidth - 2 * _paddingLateral;
         final alto = constraints.maxHeight - _paddingInferior;
-        final lado = _ladoFoto(ancho: ancho, alto: alto);
+        final lado = _ladoFoto(
+          ancho: ancho,
+          alto: alto,
+          altoFecha: altoFecha,
+        );
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -299,6 +316,7 @@ class _Cuerpo extends StatelessWidget {
                       semilla: record.code,
                       personaId: record.personaId,
                       evento: evento,
+                      fecha: fecha,
                     ),
                   ),
                   const SizedBox(width: _gapColumnas),
@@ -308,6 +326,9 @@ class _Cuerpo extends StatelessWidget {
                       tipo: tipo,
                       edad: edad,
                       puerta: puerta,
+                      // La puerta sube lo que ocupa la fila de fecha para
+                      // quedar al mismo nivel que el evento.
+                      reservaFecha: _gapFecha + altoFecha,
                     ),
                   ),
                 ],
@@ -320,19 +341,24 @@ class _Cuerpo extends StatelessWidget {
   }
 
   /// Lado de la foto: el menor entre lo que deja la columna de datos y lo que
-  /// cabe con el evento debajo. Así la foto crece con la card y nunca se
-  /// sale de ella.
-  static double _ladoFoto({required double ancho, required double alto}) {
+  /// cabe con el evento y la fecha debajo. Así la foto crece con la card y
+  /// nunca se sale de ella.
+  static double _ladoFoto({
+    required double ancho,
+    required double alto,
+    required double altoFecha,
+  }) {
     final porAncho = ancho - _gapColumnas - _anchoDatosMinimo;
-    final porAlto = alto - _altoFilaEvento - _gapEvento;
+    final porAlto =
+        alto - _altoFilaEvento - _gapEvento - _gapFecha - altoFecha;
     final tope = ancho >= _anchoPantallaAncha ? _fotoTopePantallaAncha : _fotoTope;
     final lado = math.min(tope, math.max(_fotoPiso, porAncho));
     return math.min(lado, math.max(0, porAlto));
   }
 }
 
-/// Columna izquierda: la foto arriba y el evento al pie, al mismo nivel que
-/// la puerta de la otra columna.
+/// Columna izquierda: la foto arriba y el evento y la fecha al pie, con la
+/// puerta de la otra columna al mismo nivel que el evento.
 class _ColumnaFoto extends StatelessWidget {
   final double lado;
 
@@ -347,19 +373,22 @@ class _ColumnaFoto extends StatelessWidget {
 
   final String? evento;
 
+  /// Momento del escaneo que se muestra bajo el evento.
+  final DateTime fecha;
+
   const _ColumnaFoto({
     required this.lado,
     required this.texto,
     required this.semilla,
     required this.personaId,
     required this.evento,
+    required this.fecha,
   });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         ScanAvatar(
           texto: texto,
@@ -368,15 +397,73 @@ class _ColumnaFoto extends StatelessWidget {
           tamano: lado,
         ),
         const SizedBox(height: _gapEvento),
+        // El alto sobrante va entre la foto y el bloque de contexto: el
+        // evento y la fecha se quedan pegados al pie de la columna, al mismo
+        // nivel que la puerta de la otra.
+        const Spacer(),
         if (evento != null)
           _DatoContexto(
             icono: Icons.restaurant,
             texto: evento!,
             clave: const ValueKey('scan_feed_evento'),
           ),
+        const SizedBox(height: _gapFecha),
+        _FilaFecha(fecha: fecha),
       ],
     );
   }
+}
+
+/// Fecha y hora del escaneo, bajo el evento de la columna de la foto.
+///
+/// Va en 14sp y sin icono porque la columna es angosta (150-176 dp en
+/// teléfono) y la app escala el texto x1.18 para operadores mayores: a 16sp
+/// la cadena no entra. El FittedBox es la red de seguridad para pantallas
+/// más angostas todavía.
+class _FilaFecha extends StatelessWidget {
+  final DateTime fecha;
+
+  const _FilaFecha({required this.fecha});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      key: const ValueKey('scan_feed_fecha'),
+      height: _altoFilaFecha(context),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          _fechaHora(fecha),
+          maxLines: 1,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: ScannerTheme.inkMuted,
+            height: 1.2,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Alto de la fila de fecha y hora: una línea de 14sp con la escala de texto
+/// que tenga la pantalla.
+///
+/// Lo usan las dos columnas y tiene que ser EXACTAMENTE el mismo: la de la
+/// foto para la fila en sí y la de los datos para dejar la puerta al mismo
+/// nivel que el evento.
+double _altoFilaFecha(BuildContext context) {
+  final escala = MediaQuery.textScalerOf(context).scale(14);
+  return escala * 1.2;
+}
+
+/// Fecha y hora del escaneo en dd/mm/aa: "08/11/26 · 17:31".
+String _fechaHora(DateTime fecha) {
+  String dos(int n) => n.toString().padLeft(2, '0');
+  return '${dos(fecha.day)}/${dos(fecha.month)}/${dos(fecha.year % 100)} '
+      '· ${dos(fecha.hour)}:${dos(fecha.minute)}';
 }
 
 /// Columna derecha: solapín, categoría, edad y puerta.
@@ -389,62 +476,73 @@ class _ColumnaDatos extends StatelessWidget {
   final int? edad;
   final String? puerta;
 
+  /// Alto que se reserva abajo, debajo de la puerta: es lo que ocupa la fila
+  /// de fecha y hora en la otra columna. Sin esta reserva la puerta quedaría
+  /// un escalón más abajo que el evento.
+  final double reservaFecha;
+
   const _ColumnaDatos({
     required this.codigo,
     required this.tipo,
     required this.edad,
     required this.puerta,
+    required this.reservaFecha,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          codigo,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: ScannerTheme.inkSoft,
+    return Padding(
+      padding: EdgeInsets.only(bottom: reservaFecha),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            codigo,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: ScannerTheme.inkSoft,
+            ),
           ),
-        ),
-        if (tipo != null) ...[
-          const SizedBox(height: _gapDatos),
-          _BadgeTipo(texto: tipo!),
+          if (tipo != null) ...[
+            const SizedBox(height: _gapDatos),
+            _BadgeTipo(texto: tipo!),
+          ],
+          if (edad != null) ...[
+            const SizedBox(height: _gapDatos),
+            // El bloque de la edad se estira a lo que sobra de la columna: es
+            // lo que llena la card y evita el hueco entre la categoría y la
+            // puerta.
+            Expanded(child: _PanelEdad(edad: edad!)),
+          ],
+          if (puerta != null) ...[
+            const SizedBox(height: _gapDatos),
+            _DatoContexto(
+              icono: Icons.door_front_door,
+              texto: 'Puerta $puerta',
+              clave: const ValueKey('scan_feed_puerta'),
+            ),
+          ],
         ],
-        if (edad != null) ...[
-          const SizedBox(height: _gapDatos),
-          // El bloque de la edad se estira a lo que sobra de la columna: es
-          // lo que llena la card y evita el hueco entre la categoría y la
-          // puerta.
-          Expanded(child: _PanelEdad(edad: edad!)),
-        ],
-        if (puerta != null) ...[
-          const SizedBox(height: _gapDatos),
-          _DatoContexto(
-            icono: Icons.door_front_door,
-            texto: 'Puerta $puerta',
-            clave: const ValueKey('scan_feed_puerta'),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
 
-/// Pie fijo de la tarjeta: fecha y hora en su propia fila y, debajo, el origen
-/// del intento (Escaneado/Torpedo) con el estado del escaneo y su motivo.
+/// Pie fijo de la tarjeta: el origen del intento (Escaneado/Torpedo) con el
+/// estado del escaneo y su motivo.
+///
+/// La fecha y hora no viven aquí: están en el cuerpo, bajo el evento, que es
+/// donde el operador mira para saber a qué pase corresponde.
 ///
 /// El padding derecho reserva el recorte del FAB: nada de texto queda debajo
 /// del botón.
 class _Resultado extends StatelessWidget {
   final ({String texto, IconData icono, Color fondo, Color borde, Color color})
   estado;
-  final DateTime fecha;
   final String? motivo;
 
   /// Origen del intento; null cuando el registro no tiene eventos.
@@ -452,44 +550,18 @@ class _Resultado extends StatelessWidget {
 
   const _Resultado({
     required this.estado,
-    required this.fecha,
     this.motivo,
     this.origen,
   });
 
   @override
   Widget build(BuildContext context) {
-    final fechaHora = _fechaHora(fecha);
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 72, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Divider(height: 1, color: Color(0x66E2E8F0)),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              const Icon(
-                Icons.schedule,
-                size: 16,
-                color: ScannerTheme.inkMuted,
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  fechaHora,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: ScannerTheme.inkSoft,
-                  ),
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 6),
           // Origen y estado con todo el ancho del pie: ninguno de los dos se
           // recorta, y si no caben en una línea el Wrap baja el segundo.
@@ -532,12 +604,6 @@ class _Resultado extends StatelessWidget {
     );
   }
 
-  /// Fecha y hora del escaneo en dd/mm/aa: "08/11/26 · 17:31".
-  static String _fechaHora(DateTime fecha) {
-    String dos(int n) => n.toString().padLeft(2, '0');
-    return '${dos(fecha.day)}/${dos(fecha.month)}/${dos(fecha.year % 100)} '
-        '· ${dos(fecha.hour)}:${dos(fecha.minute)}';
-  }
 }
 
 class _BadgeTipo extends StatelessWidget {
