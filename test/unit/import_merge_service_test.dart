@@ -423,5 +423,47 @@ void main() {
       expect(eventos.last.status, ScanStatus.denied);
       expect(eventos.last.canal, CanalIngreso.escaneado);
     });
+
+    test('rellena el CI que le falta a un registro ya importado', () {
+      // El registro se escaneó antes de que la app guardara el CI: de sus
+      // primeros 6 dígitos sale la edad que muestra la card.
+      final existente = record('T1', [
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5), puerta: '132'),
+      ]);
+
+      final result = ImportMergeService.merge(
+        [existente],
+        [fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5))],
+        (codigo) => const Persona(
+          idPersona: 'p1',
+          codigoSolapin: 'C1',
+          solapin: 'T1',
+          nombreCompleto: 'Juan Perez',
+          ci: '010426789',
+        ),
+      );
+
+      expect(result.records.single.personaCi, '010426789');
+    });
+
+    test('no pisa el CI que el registro ya traía', () {
+      final conCi = record('T1', [
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5), puerta: '132'),
+      ]).copyWith(personaCi: '999999999');
+
+      final result = ImportMergeService.merge(
+        [conCi],
+        [fila('T1', Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5))],
+        (codigo) => const Persona(
+          idPersona: 'p1',
+          codigoSolapin: 'C1',
+          solapin: 'T1',
+          nombreCompleto: 'Juan Perez',
+          ci: '010426789',
+        ),
+      );
+
+      expect(result.records.single.personaCi, '999999999');
+    });
   });
 }
