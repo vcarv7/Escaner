@@ -29,8 +29,11 @@ const double _gapFecha = 4;
 const double _anchoDatosMinimo = 124;
 
 /// Lado de la foto: tope en teléfono, algo más en tablet.
-const double _fotoTope = 176;
-const double _fotoTopePantallaAncha = 240;
+///
+/// El tope solo manda cuando el ancho no aprieta: en un teléfono normal la
+/// foto ya se queda con lo que deja la columna de datos.
+const double _fotoTope = 200;
+const double _fotoTopePantallaAncha = 300;
 
 /// Lado mínimo de la foto.
 const double _fotoPiso = 88;

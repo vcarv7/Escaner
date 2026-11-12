@@ -191,6 +191,20 @@ void main() {
     expect(badge.left, greaterThan(foto.right));
   });
 
+  testWidgets('la foto crece hasta el tope en una pantalla ancha', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await montar(tester, record());
+
+    final foto = tester.getRect(find.byType(ScanAvatar));
+
+    // La foto ya no se queda en el tope viejo de 176dp: toma el ancho que le
+    // dejan los datos.
+    expect(foto.width, greaterThanOrEqualTo(190));
+  });
+
   testWidgets('entra en pantalla angosta con la escala de la app', (
     tester,
   ) async {
