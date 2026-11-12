@@ -62,7 +62,7 @@ test/*.mocks.dart
 /android/keystore/
 .atl/
 
-
+*.excalidraw
 AGENTS.md
 
 analysis_options.yaml

@@ -4,8 +4,11 @@ import '../../../domain/entities/scan_record.dart';
 import '../../providers/settings_provider.dart';
 import 'grupo_opciones.dart';
 
-/// Sección del filtro por tipo de acceso denegado, en vivo: cada toggle llama
-/// [onChanged] con el filtro actualizado (lista vacía = todos).
+/// Sección del filtro de accesos, en vivo: cada toggle llama [onChanged] con
+/// el filtro actualizado (lista vacía = todos).
+///
+/// Grupo 1: tipo de acceso denegado (múltiple / cruzado). Grupo 2: origen del
+/// acceso (escaneado por cámara o torpedo del FAB).
 class FiltroDenegadosSection extends StatelessWidget {
   final FiltroData filtro;
   final ValueChanged<FiltroData> onChanged;
@@ -27,6 +30,15 @@ class FiltroDenegadosSection extends StatelessWidget {
           opciones: [
             _buildOpcion(TipoDenegado.multiple, 'Acceso múltiple'),
             _buildOpcion(TipoDenegado.cruzado, 'Acceso cruzado'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        GrupoOpciones(
+          numero: '2',
+          titulo: 'Origen del acceso',
+          opciones: [
+            _buildOpcionCanal(CanalIngreso.escaneado, 'Escaneado'),
+            _buildOpcionCanal(CanalIngreso.manual, 'Torpedo'),
           ],
         ),
         const SizedBox(height: 4),
@@ -51,6 +63,23 @@ class FiltroDenegadosSection extends StatelessWidget {
           nuevos.add(tipo);
         }
         onChanged(filtro.copyWith(tiposDenegados: nuevos));
+      },
+    );
+  }
+
+  Widget _buildOpcionCanal(CanalIngreso canal, String label) {
+    final seleccionado = filtro.canales.contains(canal);
+    return OpcionFila(
+      label: label,
+      seleccionado: seleccionado,
+      onToggle: () {
+        final nuevos = List<CanalIngreso>.from(filtro.canales);
+        if (seleccionado) {
+          nuevos.remove(canal);
+        } else {
+          nuevos.add(canal);
+        }
+        onChanged(filtro.copyWith(canales: nuevos));
       },
     );
   }

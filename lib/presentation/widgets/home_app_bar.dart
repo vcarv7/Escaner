@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_typography.dart';
 import '../../core/theme/scanner_theme.dart';
+import '../../core/utils/text_fit_utils.dart';
+import '../../domain/entities/evento.dart';
 import '../providers/evento_provider.dart';
 import '../providers/puerta_provider.dart';
 import 'dialogs/evento_selector_dialog.dart';
@@ -34,6 +38,59 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// filtros de Reporte) para que las pestañas se vean iguales.
   static const double actionIconSize = 28;
 
+  /// Separaciones de la fila del Cajero.
+  static const double _gapMarca = 10;
+  static const double _gapChips = 8;
+  static const double _aireDerecha = 4;
+
+  /// Relleno horizontal de los chips (8 a cada lado).
+  static const double _paddingChip = 16;
+
+  /// Lo que ocupa el ícono de un chip: 28 dp de ícono + 6 de separación.
+  static const double _anchoIconoChip = 34;
+
+  /// Medidas de la marca: logo de 32 dp y 8 de separación con el texto.
+  static const double _anchoLogo = 32;
+  static const double _gapLogo = 8;
+
+  /// Ancho máximo del chip de puerta: con 3 dígitos no lo alcanza, pero
+  /// evita que una puerta larga desborde la fila.
+  static const double _anchoMaxPuerta = 96;
+
+  /// Tamaños que puede tomar el texto del chip de evento, del más grande al
+  /// más pequeño. El piso es 12 (caption): por debajo ya no se lee.
+  static const List<double> _pasosEvento = [
+    AppTypography.title,
+    AppTypography.body,
+    AppTypography.meta,
+    AppTypography.caption,
+  ];
+
+  /// Tamaños a los que puede bajar el número de puerta. Solo se usa si el
+  /// evento no entra ni al mínimo: el número es corto, pero cede ancho antes
+  /// que dejar el nombre del evento a medias.
+  static const List<double> _pasosPuerta = [
+    AppTypography.body,
+    AppTypography.meta,
+    AppTypography.caption,
+  ];
+
+  /// Estilo del texto de los chips. Se mide con este mismo estilo para que
+  /// el tamaño elegido sea el que realmente se pinta.
+  static const TextStyle _estiloChip = TextStyle(
+    fontSize: AppTypography.title,
+    fontWeight: FontWeight.w700,
+    color: Color(0xFF334155),
+  );
+
+  /// Estilo del texto de la marca ("SIGA").
+  static const TextStyle _estiloMarca = TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.4,
+    color: ScannerTheme.ink,
+  );
+
   @override
   Size get preferredSize => const Size.fromHeight(_height);
 
@@ -42,55 +99,17 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     final evento = context.watch<EventoProvider>().eventoActual;
     final puerta = context.watch<PuertaProvider>();
 
-    // Con chips, la marca conserva su ancho y los chips usan el resto (con
-    // desplazamiento propio si la letra del sistema está al máximo). Sin chips,
-    // el título es la marca y se puede encoger para dejar sitio a las acciones.
+    // Sin chips, el título es la marca y se puede encoger para dejar sitio a
+    // las acciones. Con chips, la fila se mide para que el texto del evento
+    // entre entero sin llegar a recortarse.
     final titulo = showContext
-        ? Row(
-            children: [
-              const _Marca(),
-              const SizedBox(width: 12),
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  reverse: true,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _ChipContexto(
-                        key: const ValueKey('chip_evento'),
-                        icono: Icons.restaurant,
-                        texto: evento?.displayName ?? 'Evento',
-                        etiqueta: evento == null
-                            ? 'Seleccionar evento'
-                            : 'Cambiar evento: ${evento.displayName}',
-                        onTap: () => EventoSelectorDialog.show(context),
-                      ),
-                      const SizedBox(width: 8),
-                      _ChipContexto(
-                        key: const ValueKey('chip_puerta'),
-                        icono: Icons.door_front_door,
-                        texto: puerta.puertaSeleccionada ?? '—',
-                        etiqueta: puerta.puertaSeleccionada == null
-                            ? 'Seleccionar puerta'
-                            : 'Cambiar puerta: ${puerta.puertaSeleccionada}',
-                        onTap: () async {
-                          final seleccion = await PuertaSelectorDialog.show(
-                            context,
-                            initialPuerta: puerta.puertaSeleccionada,
-                          );
-                          if (seleccion != null) {
-                            puerta.seleccionarPuerta(seleccion);
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // Aire a la derecha: el último chip no debe tocar el borde.
-              const SizedBox(width: 8),
-            ],
+        ? LayoutBuilder(
+            builder: (context, constraints) => _buildContexto(
+              context,
+              constraints.maxWidth,
+              evento: evento,
+              puerta: puerta,
+            ),
           )
         : const _Marca();
 
@@ -104,6 +123,142 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       surfaceTintColor: Colors.transparent,
       title: titulo,
       actions: [...extraActions, const SizedBox(width: 4)],
+    );
+  }
+
+  /// Fila del Cajero: marca, evento y puerta.
+  ///
+  /// La marca nunca cambia de tamaño. El texto del evento ("Doble desayuno")
+  /// es el que baja hasta que entra en el hueco que le queda; si ni al
+  /// mínimo cabe, el número de puerta cede ancho y baja con ella. Nunca hay
+  /// desplazamiento: si de todo eso no cupiera, el texto se recorta con
+  /// puntos suspensivos.
+  Widget _buildContexto(
+    BuildContext context,
+    double anchoDisponible, {
+    required Evento? evento,
+    required PuertaProvider puerta,
+  }) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textoEvento = evento?.displayName ?? 'Evento';
+    final textoPuerta = puerta.puertaSeleccionada ?? '—';
+    final conIconoEvento = evento == null;
+    final conIconoPuerta = puerta.puertaSeleccionada == null;
+
+    // Estilo efectivo del chip: el que hereda la fuente del tema. Se mide
+    // con este mismo estilo, que es el que va a pintar el texto.
+    final estilo = DefaultTextStyle.of(context).style.merge(_estiloChip);
+
+    // Anchos que no se tocan: la marca y el chip de puerta.
+    final anchoMarca = _anchoLogo +
+        _gapLogo +
+        TextFitUtils.ancho(
+          'SIGA',
+          fontSize: _estiloMarca.fontSize!,
+          style: DefaultTextStyle.of(context).style.merge(_estiloMarca),
+          textScaler: textScaler,
+        );
+
+    // Lo que le queda a los chips, ya descontada la marca.
+    final anchoChips =
+        anchoDisponible - anchoMarca - _gapMarca - _aireDerecha;
+
+    /// Hueco para el texto del evento con la puerta a [tamano].
+    double presupuestoEvento(double tamano) {
+      final anchoPuerta = math.min(
+        _paddingChip +
+            (conIconoPuerta ? _anchoIconoChip : 0) +
+            TextFitUtils.ancho(
+              textoPuerta,
+              fontSize: tamano,
+              style: estilo,
+              textScaler: textScaler,
+            ),
+        _anchoMaxPuerta,
+      );
+      return anchoChips -
+          _gapChips -
+          anchoPuerta -
+          _paddingChip -
+          (conIconoEvento ? _anchoIconoChip : 0);
+    }
+
+    var tamanoPuerta = AppTypography.title;
+
+    bool cabe(double tamano) =>
+        TextFitUtils.ancho(
+          textoEvento,
+          fontSize: tamano,
+          style: estilo,
+          textScaler: textScaler,
+        ) <=
+        presupuestoEvento(tamanoPuerta);
+
+    // 1) El evento baja de tamaño hasta que entra.
+    var tamanoEvento = _pasosEvento.last;
+    for (final paso in _pasosEvento) {
+      tamanoEvento = paso;
+      if (cabe(paso)) break;
+    }
+
+    // 2) Si ni al mínimo entra, la puerta cede ancho y su número baja con
+    // ella. El nombre del evento se lee entero antes que el número de puerta.
+    if (!cabe(tamanoEvento)) {
+      for (final paso in _pasosPuerta) {
+        tamanoPuerta = paso;
+        if (cabe(tamanoEvento)) break;
+      }
+    }
+
+    return Row(
+      children: [
+        const _Marca(),
+        const SizedBox(width: _gapMarca),
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
+                child: _ChipContexto(
+                  key: const ValueKey('chip_evento'),
+                  icono: conIconoEvento ? Icons.restaurant : null,
+                  texto: textoEvento,
+                  estilo: estilo,
+                  tamanoTexto: tamanoEvento,
+                  etiqueta: evento == null
+                      ? 'Seleccionar evento'
+                      : 'Cambiar evento: ${evento.displayName}',
+                  onTap: () => EventoSelectorDialog.show(context),
+                ),
+              ),
+              const SizedBox(width: _gapChips),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _anchoMaxPuerta),
+                child: _ChipContexto(
+                  key: const ValueKey('chip_puerta'),
+                  icono: conIconoPuerta ? Icons.door_front_door : null,
+                  texto: textoPuerta,
+                  estilo: estilo,
+                  tamanoTexto: tamanoPuerta,
+                  etiqueta: puerta.puertaSeleccionada == null
+                      ? 'Seleccionar puerta'
+                      : 'Cambiar puerta: ${puerta.puertaSeleccionada}',
+                  onTap: () async {
+                    final seleccion = await PuertaSelectorDialog.show(
+                      context,
+                      initialPuerta: puerta.puertaSeleccionada,
+                    );
+                    if (seleccion != null) {
+                      puerta.seleccionarPuerta(seleccion);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Aire a la derecha: el último chip no debe tocar el borde.
+        const SizedBox(width: _aireDerecha),
+      ],
     );
   }
 }
@@ -152,15 +307,22 @@ class _Marca extends StatelessWidget {
   }
 }
 
-/// Chip de contexto: fondo transparente, ícono de 28 dp y altura mínima de
-/// 44 dp. Al no tener relleno se lee como una acción más del AppBar y el ícono
-/// iguala visualmente a los del nav (los glifos de cubiertos/puerta son más
-/// angostos que los estándar).
+/// Chip de contexto: fondo transparente, altura mínima de 44 dp y texto en una
+/// línea con elipsis. Al no tener relleno se lee como una acción más del
+/// AppBar. El ícono de 28 dp solo se muestra como affordance cuando todavía no
+/// hay selección (así iguala visualmente a los íconos del nav y no le roba
+/// ancho al valor elegido).
 class _ChipContexto extends StatelessWidget {
-  final IconData icono;
+  final IconData? icono;
   final String texto;
   final String etiqueta;
   final VoidCallback onTap;
+
+  /// Estilo efectivo del texto (el que hereda la fuente del tema).
+  final TextStyle estilo;
+
+  /// Tamaño del texto: baja cuando el valor es largo y la fila viene angosta.
+  final double tamanoTexto;
 
   const _ChipContexto({
     super.key,
@@ -168,6 +330,8 @@ class _ChipContexto extends StatelessWidget {
     required this.texto,
     required this.etiqueta,
     required this.onTap,
+    required this.estilo,
+    this.tamanoTexto = AppTypography.title,
   });
 
   @override
@@ -186,28 +350,28 @@ class _ChipContexto extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    icono,
-                    size: HomeAppBar.actionIconSize,
-                    color: ScannerTheme.brand700,
-                  ),
-                  const SizedBox(width: 6),
-                  // El nombre del evento se recorta antes de empujar la barra.
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 140),
+                  if (icono != null) ...[
+                    Icon(
+                      icono,
+                      size: HomeAppBar.actionIconSize,
+                      color: ScannerTheme.brand700,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  // El texto es el que manda: si la barra viene angosta se
+                  // achica hasta que entra; solo si de verdad no cabe, se
+                  // recorta con puntos suspensivos.
+                  Flexible(
                     child: Text(
                       texto,
                       maxLines: 1,
+                      softWrap: false,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: AppTypography.title,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF334155),
-                      ),
+                      style: estilo.copyWith(fontSize: tamanoTexto),
                     ),
                   ),
                 ],

@@ -246,6 +246,52 @@ void main() {
     });
   });
 
+  group('processScan - canal de ingreso (torpedo)', () {
+    test('por cámara el intento queda escaneado', () {
+      scanProvider.processScan(
+          'ABC001', Evento.desayuno, '121', personaProvider);
+
+      expect(recordDe('ABC001')!.eventos.single.canal, CanalIngreso.escaneado);
+    });
+
+    test('por el FAB el intento queda manual', () {
+      final outcome = scanProvider.processScan(
+          'ABC001', Evento.desayuno, '121', personaProvider,
+          permitirDesconocido: true, manual: true);
+
+      expect(outcome, ScanOutcome.registrado);
+      expect(recordDe('ABC001')!.eventos.single.canal, CanalIngreso.manual);
+    });
+
+    test('un manual del mismo evento y día tras el escaneo queda duplicado', () {
+      scanProvider.processScan(
+          'ABC001', Evento.desayuno, '121', personaProvider);
+      final outcome = scanProvider.processScan(
+          'ABC001', Evento.desayuno, '121', personaProvider,
+          permitirDesconocido: true, manual: true);
+
+      // Ya cogió la comida de ese evento/día: no se vuelve a conceder.
+      expect(outcome, ScanOutcome.duplicado);
+      final record = recordDe('ABC001')!;
+      expect(record.status, ScanStatus.denied);
+      expect(record.eventos, hasLength(2));
+      expect(record.eventos.last.status, ScanStatus.denied);
+      // El intento rechazado conserva que fue por el FAB.
+      expect(record.eventos.last.canal, CanalIngreso.manual);
+    });
+
+    test('el escaneo posterior a un torpedo también queda duplicado', () {
+      scanProvider.processScan(
+          'ABC001', Evento.desayuno, '121', personaProvider,
+          permitirDesconocido: true, manual: true);
+      final outcome = scanProvider.processScan(
+          'ABC001', Evento.desayuno, '121', personaProvider);
+
+      expect(outcome, ScanOutcome.duplicado);
+      expect(recordDe('ABC001')!.eventos.last.canal, CanalIngreso.escaneado);
+    });
+  });
+
   group('applyImport', () {
     test('unifica por solapín y deja el duplicado como denegado', () {
       scanProvider.processScan('ABC001', Evento.desayuno, '132', personaProvider,

@@ -239,14 +239,14 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       Semantics(
-        label: 'Filtrar por acceso denegado',
+        label: 'Filtrar por tipo y origen del acceso',
         child: IconButton(
           icon: const Icon(Icons.contact_page),
           iconSize: HomeAppBar.actionIconSize,
-          tooltip: 'Acceso denegado',
+          tooltip: 'Filtros de acceso',
           onPressed: () => FiltroSeccionDialog.show(
             context,
-            titulo: 'Acceso denegado',
+            titulo: 'Filtros de acceso',
             child: Consumer<SettingsProvider>(
               builder: (context, s, _) => FiltroDenegadosSection(
                 filtro: s.filtro,

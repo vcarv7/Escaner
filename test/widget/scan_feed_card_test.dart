@@ -14,6 +14,8 @@ void main() {
     int categoria = 0,
     ScanStatus status = ScanStatus.reserved,
     String? personaId,
+    CanalIngreso canal = CanalIngreso.escaneado,
+    OrigenScan origen = OrigenScan.local,
   }) {
     // Fecha del escaneo en dd/mm/aa; la tarjeta la muestra con la hora.
     final ahora = DateTime.now();
@@ -34,6 +36,8 @@ void main() {
           timestamp: fecha,
           puerta: '111',
           status: status,
+          canal: canal,
+          origen: origen,
         ),
       ],
       status: status,
@@ -63,20 +67,50 @@ void main() {
     expect(find.text('Externo'), findsOneWidget);
     expect(find.text('Reservado'), findsNothing);
     expect(find.text('Acceso Exitoso'), findsOneWidget);
+    // El origen del intento vive al pie, junto al estado.
+    expect(find.text('Escaneado'), findsOneWidget);
     // El área salió de la tarjeta y los labels de sección ya no existen.
     expect(find.text('SOLAPÍN'), findsNothing);
     expect(find.text('ÁREA'), findsNothing);
     expect(find.byKey(const ValueKey('scan_area')), findsNothing);
-    // El tipo de acceso acompaña a la fecha en el pie.
+    // Evento y puerta viven ahora junto a la foto; la fecha y hora quedan en
+    // su propia fila del pie.
     expect(find.text('Almuerzo'), findsOneWidget);
+    expect(find.text('Puerta 111'), findsOneWidget);
     expect(find.textContaining('12:30'), findsOneWidget);
   });
 
   testWidgets('tarjeta denegada muestra el estado en rojo', (tester) async {
     await montar(tester, record(status: ScanStatus.denied));
 
-    expect(find.text('Denegado'), findsOneWidget);
+    // Repetir el evento del día es un duplicado, no un "denegado" genérico.
+    expect(find.text('Duplicado'), findsOneWidget);
+    expect(find.text('Denegado'), findsNothing);
     expect(find.text('Acceso Denegado x1'), findsOneWidget);
+  });
+
+  testWidgets('un ingreso por el FAB se muestra como Torpedo', (tester) async {
+    await montar(tester, record(canal: CanalIngreso.manual));
+
+    expect(find.text('Torpedo'), findsOneWidget);
+    expect(find.text('Escaneado'), findsNothing);
+  });
+
+  testWidgets('un intento importado se muestra como Importado', (tester) async {
+    await montar(tester, record(origen: OrigenScan.importado));
+
+    expect(find.text('Importado'), findsOneWidget);
+    expect(find.text('Escaneado'), findsNothing);
+  });
+
+  testWidgets('el duplicado de un torpedo conserva su origen', (tester) async {
+    await montar(
+      tester,
+      record(status: ScanStatus.denied, canal: CanalIngreso.manual),
+    );
+
+    expect(find.text('Torpedo'), findsOneWidget);
+    expect(find.text('Duplicado'), findsOneWidget);
   });
 
   testWidgets('un denegado repetido agrupa motivo y cantidad', (tester) async {
@@ -102,7 +136,15 @@ void main() {
   testWidgets('ingreso manual sin persona no muestra nombre ni categoría', (
     tester,
   ) async {
-    await montar(tester, record(nombre: null, solapin: null, code: 'TRCBB'));
+    await montar(
+      tester,
+      record(
+        nombre: null,
+        solapin: null,
+        code: 'TRCBB',
+        canal: CanalIngreso.manual,
+      ),
+    );
 
     // El código queda solo en el bloque de datos, no como nombre.
     expect(find.text('Solapín TRCBB'), findsNothing);
@@ -160,5 +202,30 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Alejandro Rodríguez Martínez'), findsOneWidget);
+  });
+
+  testWidgets('evento y puerta van debajo del badge y hasta el borde de la card', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await montar(tester, record());
+
+    final foto = tester.getRect(find.byType(ScanAvatar));
+    final badge = tester.getRect(find.text('Externo'));
+    final evento = tester.getRect(find.text('Almuerzo'));
+    final puerta = tester.getRect(find.text('Puerta 111'));
+    final card = tester.getRect(find.byType(ScanFeedCard));
+
+    // El orden es solapín -> badge -> evento -> puerta, uno debajo de otro.
+    expect(badge.top, greaterThan(foto.top));
+    expect(evento.top, greaterThanOrEqualTo(badge.bottom));
+    expect(puerta.top, greaterThanOrEqualTo(evento.bottom));
+    // Todo el bloque queda a la derecha de la foto...
+    expect(evento.left, greaterThan(foto.right));
+    expect(puerta.left, greaterThan(foto.right));
+    // ...y llega hasta el margen interno de la tarjeta (16 dp).
+    expect(evento.right, closeTo(card.right - 16, 1));
+    expect(puerta.right, closeTo(card.right - 16, 1));
   });
 }

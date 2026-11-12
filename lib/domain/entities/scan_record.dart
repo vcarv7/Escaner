@@ -19,6 +19,21 @@ enum TipoDenegado {
 /// lista importada. El plan de comidas solo descuenta los locales.
 enum OrigenScan { local, importado }
 
+/// Cómo entró el intento: por la cámara del teléfono o escrito a mano desde el
+/// FAB. Es por intento y no por registro: la misma persona puede pasar por
+/// cámara a un evento y ser ingresada a mano en otro.
+///
+/// `manual` es el "torpedo" del comedor: se muestra con esa palabra en la UI.
+enum CanalIngreso {
+  escaneado('Escaneado'),
+  manual('Torpedo');
+
+  /// Etiqueta visible en la tarjeta y en el filtro de Reporte.
+  final String displayName;
+
+  const CanalIngreso(this.displayName);
+}
+
 class EventoScan {
   final Evento evento;
   final DateTime timestamp;
@@ -33,12 +48,17 @@ class EventoScan {
   /// locales.
   final OrigenScan origen;
 
+  /// Cómo entró el intento (cámara o ingreso manual). Los registros viejos
+  /// (sin el campo) se leen como escaneados: no hay forma de reconstruirlo.
+  final CanalIngreso canal;
+
   const EventoScan({
     required this.evento,
     required this.timestamp,
     this.puerta,
     this.status = ScanStatus.reserved,
     this.origen = OrigenScan.local,
+    this.canal = CanalIngreso.escaneado,
   });
 
   Map<String, dynamic> toJson() => {
@@ -49,6 +69,7 @@ class EventoScan {
     'puerta': puerta,
     'status': status.name,
     'origen': origen.name,
+    'canal': canal.name,
   };
 
   factory EventoScan.fromJson(Map<String, dynamic> json) => EventoScan(
@@ -65,6 +86,11 @@ class EventoScan {
     origen: OrigenScan.values.firstWhere(
       (o) => o.name == json['origen'],
       orElse: () => OrigenScan.local,
+    ),
+    // Registros guardados antes de tener `canal`: entraron por cámara.
+    canal: CanalIngreso.values.firstWhere(
+      (c) => c.name == json['canal'],
+      orElse: () => CanalIngreso.escaneado,
     ),
   );
 }

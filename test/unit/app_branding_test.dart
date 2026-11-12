@@ -182,16 +182,19 @@ void main() {
       );
       await tester.pump();
 
+      // La marca se queda con el texto: el ancho lo saca el chip del evento.
       expect(find.text('SIGA'), findsOneWidget);
-      expect(find.byIcon(Icons.restaurant), findsOneWidget);
-      expect(find.byIcon(Icons.door_front_door), findsOneWidget);
+      expect(find.byKey(const ValueKey('app_brand_logo')), findsOneWidget);
+      // Ya hay selección: los íconos de affordance no ocupan ancho.
+      expect(find.byIcon(Icons.restaurant), findsNothing);
+      expect(find.byIcon(Icons.door_front_door), findsNothing);
       // Los chips muestran la selección concreta del operador.
       expect(find.text('Desayuno'), findsOneWidget);
       expect(find.text('111'), findsOneWidget);
       expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isFalse);
     });
 
-    testWidgets('los íconos de evento y puerta entran en una pantalla angosta', (
+    testWidgets('los chips de evento y puerta entran en una pantalla angosta', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(320, 600));
@@ -230,8 +233,9 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byIcon(Icons.restaurant), findsOneWidget);
-      expect(find.byIcon(Icons.door_front_door), findsOneWidget);
+      expect(find.text('SIGA'), findsOneWidget);
+      expect(find.byIcon(Icons.restaurant), findsNothing);
+      expect(find.byIcon(Icons.door_front_door), findsNothing);
       expect(find.text('Doble desayuno'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

@@ -12,9 +12,10 @@ import 'scan_item_constants.dart';
 ///
 /// Arriba va el nombre en una línea (aprovecha todo el ancho); debajo, siempre
 /// la foto a la izquierda —lo más grande que permita el ancho— y a su derecha
-/// el solapín con el badge Interno/Externo. Al pie, fijo: fecha, tipo de acceso
-/// y estado (Denegado/Reservado) con motivo. La esquina inferior derecha tiene
-/// un recorte para el FAB.
+/// el solapín, el badge Interno/Externo, el evento y la puerta. Al pie, fijo:
+/// fecha y hora, y debajo el origen (Escaneado/Torpedo), el estado
+/// (Duplicado/Reservado) con su motivo. La esquina inferior derecha tiene un
+/// recorte para el FAB.
 class ScanFeedCard extends StatelessWidget {
   final ScanRecord record;
 
@@ -46,6 +47,10 @@ class ScanFeedCard extends StatelessWidget {
     final motivo = status == ScanStatus.denied
         ? _motivoDenegado(intento)
         : null;
+    // Evento y puerta del intento mostrado; el header es el fallback.
+    final eventoMostrado = intento?.evento.displayName ?? evento?.displayName;
+    final puertaMostrada = intento?.puerta ?? puerta;
+    final origen = _origen(intento);
     final colorBorde = estado.color.withValues(alpha: 0.35);
 
     return Material(
@@ -130,6 +135,20 @@ class ScanFeedCard extends StatelessWidget {
                                   const SizedBox(height: 8),
                                   _BadgeTipo(texto: tipo),
                                 ],
+                                if (eventoMostrado != null) ...[
+                                  const SizedBox(height: 10),
+                                  _DatoContexto(
+                                    icono: Icons.restaurant,
+                                    texto: eventoMostrado,
+                                  ),
+                                ],
+                                if (puertaMostrada != null) ...[
+                                  const SizedBox(height: 6),
+                                  _DatoContexto(
+                                    icono: Icons.door_front_door,
+                                    texto: 'Puerta $puertaMostrada',
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -145,9 +164,7 @@ class ScanFeedCard extends StatelessWidget {
             estado: estado,
             fecha: fecha,
             motivo: motivo,
-            // El tipo de acceso sale del intento mostrado; el evento del
-            // header es solo el fallback.
-            tipoAcceso: intento?.evento.displayName ?? evento?.displayName,
+            origen: origen,
           ),
         ],
       ),
@@ -197,7 +214,7 @@ class ScanFeedCard extends StatelessWidget {
         color: ScannerTheme.warnFg,
       ),
       ScanStatus.denied => (
-        texto: 'Denegado',
+        texto: 'Duplicado',
         icono: Icons.block_rounded,
         fondo: ScannerTheme.dangerBg,
         borde: ScannerTheme.dangerBorder,
@@ -205,9 +222,44 @@ class ScanFeedCard extends StatelessWidget {
       ),
     };
   }
+
+  /// Chip de origen del intento. Un intento importado (lista de otro equipo)
+  /// se muestra como tal antes que como escaneado: es la verdad del dato. Los
+  /// registros viejos sin canal se leen como escaneados.
+  static ({String texto, IconData icono, Color fondo, Color borde, Color color})?
+  _origen(EventoScan? intento) {
+    if (intento == null) return null;
+    if (intento.origen == OrigenScan.importado) {
+      return (
+        texto: 'Importado',
+        icono: Icons.file_download_outlined,
+        fondo: ScannerTheme.brand50,
+        borde: ScannerTheme.brand100,
+        color: ScannerTheme.brand700,
+      );
+    }
+    if (intento.canal == CanalIngreso.manual) {
+      return (
+        texto: CanalIngreso.manual.displayName,
+        icono: Icons.person_add_alt_1_rounded,
+        fondo: ScannerTheme.warnBg,
+        borde: ScannerTheme.warnBorder,
+        color: ScannerTheme.warnFg,
+      );
+    }
+    return (
+      texto: CanalIngreso.escaneado.displayName,
+      icono: Icons.qr_code_scanner_rounded,
+      fondo: ScannerTheme.neutralBg,
+      borde: const Color(0xFFE2E8F0),
+      color: ScannerTheme.neutralFg,
+    );
+  }
 }
 
-/// Pie fijo de la tarjeta: fecha, tipo de acceso, estado del escaneo y motivo.
+/// Pie fijo de la tarjeta: fecha y hora en su propia fila y, debajo, el origen
+/// del intento (Escaneado/Torpedo/Importado) con el estado del escaneo y su
+/// motivo.
 ///
 /// El padding derecho reserva el recorte del FAB: nada de texto queda debajo
 /// del botón.
@@ -217,14 +269,15 @@ class _Resultado extends StatelessWidget {
   final DateTime fecha;
   final String? motivo;
 
-  /// Evento del escaneo ("Almuerzo", "Desayuno"…). Va junto a la fecha.
-  final String? tipoAcceso;
+  /// Origen del intento; null cuando el registro no tiene eventos.
+  final ({String texto, IconData icono, Color fondo, Color borde, Color color})?
+  origen;
 
   const _Resultado({
     required this.estado,
     required this.fecha,
     this.motivo,
-    this.tipoAcceso,
+    this.origen,
   });
 
   @override
@@ -246,10 +299,7 @@ class _Resultado extends StatelessWidget {
                 color: ScannerTheme.inkMuted,
               ),
               const SizedBox(width: 4),
-              // La fecha manda: se queda con el ancho y el tipo de acceso se
-              // encoge si la fila viene angosta.
               Expanded(
-                flex: 2,
                 child: Text(
                   fechaHora,
                   maxLines: 1,
@@ -261,62 +311,45 @@ class _Resultado extends StatelessWidget {
                   ),
                 ),
               ),
-              if (tipoAcceso != null) ...[
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.restaurant,
-                  size: 16,
-                  color: ScannerTheme.brand600,
-                ),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      tipoAcceso!,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: ScannerTheme.brand700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
           const SizedBox(height: 6),
+          // Origen y estado con todo el ancho del pie: ninguno de los dos se
+          // recorta, y si no caben en una línea el Wrap baja el segundo.
           Wrap(
-            spacing: 6,
+            spacing: 8,
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: _BadgeEstado(estado: estado),
-              ),
-              if (motivo != null) ...[
+              if (origen != null) _ChipOrigen(origen: origen!),
+              _BadgeEstado(estado: estado),
+            ],
+          ),
+          if (motivo != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
                 const Icon(
                   Icons.arrow_forward_rounded,
                   size: 15,
                   color: ScannerTheme.inkMuted,
                 ),
-                Text(
-                  motivo!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: ScannerTheme.dangerFg,
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    motivo!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: ScannerTheme.dangerFg,
+                    ),
                   ),
                 ),
               ],
-            ],
-          ),
+            ),
+          ],
         ],
       ),
     );
@@ -380,6 +413,44 @@ class _BadgeTipo extends StatelessWidget {
   }
 }
 
+/// Chip del origen del intento: Escaneado, Torpedo o Importado. El estado
+/// manda la jerarquía; este chip explica cómo entró el pase.
+class _ChipOrigen extends StatelessWidget {
+  final ({String texto, IconData icono, Color fondo, Color borde, Color color})
+  origen;
+
+  const _ChipOrigen({required this.origen});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: origen.fondo,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: origen.borde),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(origen.icono, size: 15, color: origen.color),
+          const SizedBox(width: 4),
+          Text(
+            origen.texto,
+            maxLines: 1,
+            style: TextStyle(
+              color: origen.color,
+              fontSize: ScanItemConstants.badgeFontSize,
+              fontWeight: FontWeight.w700,
+              height: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BadgeEstado extends StatelessWidget {
   final ({String texto, IconData icono, Color fondo, Color borde, Color color})
   estado;
@@ -400,17 +471,53 @@ class _BadgeEstado extends StatelessWidget {
         children: [
           Icon(estado.icono, size: 15, color: estado.color),
           const SizedBox(width: 4),
-          Text(
-            estado.texto,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              height: 1,
-              color: estado.color,
+          Flexible(
+            child: Text(
+              estado.texto,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                height: 1,
+                color: estado.color,
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Línea de contexto de la tarjeta: evento y puerta debajo del badge
+/// Interno/Externo. Ocupa todo el ancho de la columna de datos, así el bloque
+/// llega hasta el margen interno de la tarjeta.
+class _DatoContexto extends StatelessWidget {
+  final IconData icono;
+  final String texto;
+
+  const _DatoContexto({required this.icono, required this.texto});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icono, size: 20, color: ScannerTheme.brand600),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            texto,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: ScannerTheme.inkSoft,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

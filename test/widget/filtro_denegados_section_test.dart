@@ -70,4 +70,35 @@ void main() {
 
     expect(emitido?.tiposDenegados, isEmpty);
   });
+
+  testWidgets('el segundo grupo filtra por origen del acceso', (tester) async {
+    FiltroData? emitido;
+    await montar(
+        tester, FiltroData(fecha: DateTime(2026, 10, 9)), (f) => emitido = f);
+
+    expect(find.text('Origen del acceso'), findsOneWidget);
+
+    await tester.tap(find.text('Torpedo'));
+    await tester.pump();
+
+    expect(emitido?.canales, [CanalIngreso.manual]);
+  });
+
+  testWidgets('el origen se combina con el tipo de acceso', (tester) async {
+    FiltroData? emitido;
+    await montar(
+      tester,
+      FiltroData(
+        fecha: DateTime(2026, 10, 9),
+        tiposDenegados: [TipoDenegado.multiple],
+      ),
+      (f) => emitido = f,
+    );
+
+    await tester.tap(find.text('Escaneado'));
+    await tester.pump();
+
+    expect(emitido?.tiposDenegados, [TipoDenegado.multiple]);
+    expect(emitido?.canales, [CanalIngreso.escaneado]);
+  });
 }
