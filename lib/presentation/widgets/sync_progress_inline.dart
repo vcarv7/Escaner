@@ -25,17 +25,28 @@ class SyncProgressInline extends StatelessWidget {
         final progreso = provider.syncProgressGlobal;
         final percent = progreso == null ? '—' : '${(progreso * 100).round()}%';
 
-        final detalle = provider.isCancelling
-            ? 'Cancelando...'
-            : conectando
+        // La palabra "Sincronizando" vive SOLO en la etiqueta de encima de la
+        // barra: el detalle describe la fase sin repetirla.
+        final detalle = conectando
             ? 'Conectando con el servidor...'
             : enFotos
-            ? 'Sincronizando · fotos '
+            ? 'Guardando fotos '
                   '${provider.syncFotosProcesadas} de '
                   '${provider.syncFotosTotal}'
-            : 'Sincronizando · página '
+            : 'Página '
                   '${provider.syncPaginaActual} de '
                   '${provider.syncTotalPaginas} · '
+                  '${provider.syncRecibidos} personas';
+
+        final detalleSemantica = conectando
+            ? 'Conectando con el servidor'
+            : enFotos
+            ? 'Guardando fotos '
+                  '${provider.syncFotosProcesadas} de '
+                  '${provider.syncFotosTotal}'
+            : 'Página '
+                  '${provider.syncPaginaActual} de '
+                  '${provider.syncTotalPaginas}, '
                   '${provider.syncRecibidos} personas';
 
         return Column(
@@ -61,11 +72,14 @@ class SyncProgressInline extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(
-                          provider.isCancelling
-                              ? 'Cancelando...'
-                              : 'Sincronizando',
-                          style: SettingsTheme.panelLabel,
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            provider.isCancelling
+                                ? 'Cancelando...'
+                                : 'Sincronizando',
+                            style: SettingsTheme.panelLabel,
+                          ),
                         ),
                       ),
                       Text(percent, style: SettingsTheme.panelValue),
@@ -81,36 +95,15 @@ class SyncProgressInline extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  if (provider.isCancelling)
-                    Text('Cancelando...', style: SettingsTheme.meta)
-                  else if (conectando)
+                  if (!provider.isCancelling)
                     Semantics(
                       liveRegion: true,
-                      label: 'Conectando con el servidor',
-                      child: Text(
-                        'Conectando con el servidor...',
-                        style: SettingsTheme.meta,
-                      ),
-                    )
-                  else
-                    Semantics(
-                      liveRegion: true,
-                      label: enFotos
-                          ? 'Sincronizando, guardando fotos '
-                                '${provider.syncFotosProcesadas} de '
-                                '${provider.syncFotosTotal}'
-                          : 'Sincronizando, página '
-                                '${provider.syncPaginaActual} de '
-                                '${provider.syncTotalPaginas}, '
-                                '${provider.syncRecibidos} personas',
+                      label: detalleSemantica,
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Flexible(
-                            child: Text(
-                              detalle,
-                              style: SettingsTheme.meta,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            child: Text(detalle, style: SettingsTheme.meta),
                           ),
                           // El tiempo cambia cada segundo: fuera del live
                           // region para no saturar al lector de pantalla.
@@ -135,9 +128,7 @@ class SyncProgressInline extends StatelessWidget {
                     ? null
                     : () => provider.cancelSync(),
                 icon: const Icon(Icons.close_rounded),
-                label: Text(
-                  provider.isCancelling ? 'Cancelando...' : 'Cancelar',
-                ),
+                label: const Text('Cancelar'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   minimumSize: const Size.fromHeight(48),
