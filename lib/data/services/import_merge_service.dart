@@ -148,13 +148,19 @@ class ImportMergeService {
       final ScanRecord actualizado;
       if (existente == null) {
         final primera = filasPersona.first;
+        // La credencial guardada es la PÚBLICA: si el catálogo conoce a la
+        // persona, su solapín manda sobre lo que trae el archivo (que puede
+        // venir con el código de barras). `code` conserva la credencial del
+        // archivo para que la reimportación siga reconociendo la fila.
+        final solapinCatalogo = persona?.solapin.trim() ?? '';
         actualizado = ScanRecord(
           id: const Uuid().v4(),
           code: entry.key,
           type: ScanType.solapine,
           scannedAt: eventos.first.timestamp,
           personaId: persona?.idPersona,
-          personaSolapine: primera.credencial,
+          personaSolapine:
+              solapinCatalogo.isEmpty ? primera.credencial : solapinCatalogo,
           personaNombre: primera.nombre,
           personaArea: primera.area.isEmpty ? null : primera.area,
           personaCi: persona?.ci,

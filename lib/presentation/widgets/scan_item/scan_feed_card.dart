@@ -91,7 +91,7 @@ class ScanFeedCard extends StatelessWidget {
     final nombre = record.personaNombre?.trim();
     final sinPersona = record.sinPersona || (nombre == null || nombre.isEmpty);
     // Un ingreso manual no tiene persona: no hay nombre que mostrar. El
-    // código queda solo en el bloque de datos, junto a la foto.
+    // solapín queda solo en el bloque de datos, junto a la foto.
     final titulo = sinPersona ? null : nombre;
     // Sin persona no hay categoría: no se inventa Interno/Externo para un
     // ingreso manual.
@@ -110,12 +110,16 @@ class ScanFeedCard extends StatelessWidget {
     // La edad sale del CI de la persona: null si no hay CI o no se puede
     // leer. Sin dato, la fila se omite (no se inventa nada).
     final edad = EdadUtils.edadDesdeCi(record.personaCi);
+    // Credencial visible: el solapín PÚBLICO. El código escaneado es el
+    // código de barras privado (`codigoSolapin`): no se pinta, no se anuncia
+    // y no se exporta nunca.
+    final credencial = record.credencialVisible;
 
     return Semantics(
       container: true,
       label: _etiquetaSemantica(
         titulo: titulo,
-        codigo: record.code,
+        codigo: credencial ?? ScanItemConstants.sinCredencial,
         tipo: tipo,
         edad: edad,
         evento: eventoMostrado,
@@ -302,6 +306,9 @@ class _Cuerpo extends StatelessWidget {
           alto: alto,
           altoFecha: altoFecha,
         );
+        // Solo el solapín público se muestra. Sin él no hay número: el
+        // código de barras no sustituye al solapín.
+        final credencial = record.credencialVisible;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -323,7 +330,7 @@ class _Cuerpo extends StatelessWidget {
                     width: lado,
                     child: _ColumnaFoto(
                       lado: lado,
-                      texto: titulo ?? record.code,
+                      texto: titulo ?? credencial ?? '',
                       semilla: record.code,
                       personaId: record.personaId,
                       evento: evento,
@@ -334,7 +341,7 @@ class _Cuerpo extends StatelessWidget {
                   const SizedBox(width: _gapColumnas),
                   Expanded(
                     child: _ColumnaDatos(
-                      codigo: record.code,
+                      codigo: credencial ?? ScanItemConstants.sinCredencial,
                       tipo: tipo,
                       edad: edad,
                       puerta: puerta,

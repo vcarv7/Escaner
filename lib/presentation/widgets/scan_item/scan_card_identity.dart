@@ -118,15 +118,16 @@ class ScanCardIdentity extends StatelessWidget {
   }
 
   /// Credencial del registro: "Solapín: X" o "Tarjeta: X" según el tipo.
-  /// Con un ingreso manual sin persona, el código escaneado es la credencial.
+  /// Lo que se muestra es el solapín PÚBLICO; el código escaneado (código de
+  /// barras) nunca se muestra. Sin credencial visible se dice que no hay.
   Widget _buildCredencial() {
-    final tipo = record.type == ScanType.tarjeta
-        ? ScanItemConstants.tarjetaName
-        : ScanItemConstants.solapineName;
-    final codigo = record.personaSolapine ?? record.code;
+    final visible = record.credencialVisible;
+    final texto = visible == null
+        ? ScanItemConstants.sinCredencial
+        : '${record.type == ScanType.tarjeta ? ScanItemConstants.tarjetaName : ScanItemConstants.solapineName}: $visible';
 
     return Text(
-      '$tipo: $codigo',
+      texto,
       style: const TextStyle(
         fontSize: ScanItemConstants.infoFontSize,
         fontWeight: FontWeight.w500,

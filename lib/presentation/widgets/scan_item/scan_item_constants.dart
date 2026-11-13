@@ -41,6 +41,11 @@ class ScanItemConstants {
   static const String torpedoName = 'Torpedo';
   static const String torpedosPlural = 'Torpedos';
 
+  /// Texto cuando el registro no tiene credencial visible. El código
+  /// escaneado es el código de barras privado: nunca sustituye al solapín
+  /// público, así que no hay número que mostrar.
+  static const String sinCredencial = 'Sin solapín';
+
   static const double cardMargin = 12.0;
   static const double avatarRadius = 20.0;
 
@@ -147,12 +152,16 @@ class ScanItemConstants {
         ? ''
         : ', ${referencia.canal.displayName}';
     final credencial = record.type == ScanType.tarjeta ? 'tarjeta' : 'solapín';
-    final numero = record.personaSolapine ?? record.code;
+    // Solo la credencial pública: el código escaneado (código de barras) no
+    // se anuncia. Sin solapín visible, se dice que no hay.
+    final visible = record.credencialVisible;
+    final numero =
+        visible == null ? ScanItemConstants.sinCredencial : '$credencial $visible';
 
     // Un ingreso manual no tiene persona: la identidad es la credencial y no
     // hay nombre ni categoría que anunciar.
     if (record.sinPersona) {
-      return '$credencial $numero$eventosText$origenText, $statusText';
+      return '$numero$eventosText$origenText, $statusText';
     }
 
     final categoriaText = record.categoriaResidente == 1
@@ -160,7 +169,7 @@ class ScanItemConstants {
         : 'Externo';
     final nombre = record.personaNombre?.trim();
     final nombreText = nombre == null || nombre.isEmpty ? statusText : nombre;
-    return '$nombreText, $credencial $numero, $categoriaText'
+    return '$nombreText, $numero, $categoriaText'
         '$eventosText$origenText, $statusText';
   }
 }

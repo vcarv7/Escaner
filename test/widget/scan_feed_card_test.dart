@@ -11,7 +11,7 @@ void main() {
   ScanRecord record({
     String? nombre = 'Ana Pérez',
     String? solapin = 'T123',
-    String? code = 'T123',
+    String? code = 'T1118643',
     int categoria = 0,
     ScanStatus status = ScanStatus.reserved,
     String? personaId,
@@ -24,7 +24,7 @@ void main() {
     final fecha = DateTime(ahora.year, ahora.month, ahora.day, 12, 30);
     return ScanRecord(
       id: 'r1',
-      code: code ?? 'T123',
+      code: code ?? 'T1118643',
       type: ScanType.solapine,
       scannedAt: fecha,
       personaId: personaId,
@@ -156,19 +156,42 @@ void main() {
       tester,
       record(
         nombre: null,
-        solapin: null,
+        solapin: 'TRCBB',
         code: 'TRCBB',
         canal: CanalIngreso.manual,
       ),
     );
 
-    // El código queda solo en el bloque de datos, no como nombre.
+    // El número escrito es el solapín: queda en el bloque de datos, no como
+    // nombre.
     expect(find.text('Solapín TRCBB'), findsNothing);
     expect(find.text('TRCBB'), findsOneWidget);
     // Sin persona no se inventa una categoría.
     expect(find.text('Interno'), findsNothing);
     expect(find.text('Externo'), findsNothing);
     expect(find.text('Acceso Exitoso'), findsOneWidget);
+  });
+
+  testWidgets('el banner muestra el solapín público, no el código de barras', (
+    tester,
+  ) async {
+    await montar(tester, record(nombre: 'Ana Pérez'));
+
+    expect(find.text('T123'), findsOneWidget);
+    // 'T1118643' es el codigoSolapin: es privado y no se muestra.
+    expect(find.text('T1118643'), findsNothing);
+  });
+
+  testWidgets('sin credencial visible no muestra el código de barras', (
+    tester,
+  ) async {
+    await montar(
+      tester,
+      record(nombre: 'Ana Pérez', solapin: null, code: 'T1118643'),
+    );
+
+    expect(find.text('Sin solapín'), findsOneWidget);
+    expect(find.text('T1118643'), findsNothing);
   });
 
   testWidgets('la foto va a la izquierda y los datos siempre a su derecha', (

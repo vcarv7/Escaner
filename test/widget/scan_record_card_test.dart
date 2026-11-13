@@ -486,6 +486,37 @@ void main() {
     expect(find.text('Externo'), findsNothing);
   });
 
+  testWidgets('la tarjeta muestra el solapín público, no el código de barras', (
+    tester,
+  ) async {
+    final record = ScanRecord(
+      id: '16',
+      code: 'T1118643',
+      type: ScanType.solapine,
+      scannedAt: DateTime(2026, 11, 9, 8),
+      personaNombre: 'Ana Perez',
+      personaSolapine: 'T171750',
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 11, 9, 8),
+          puerta: '111',
+        ),
+      ],
+      status: ScanStatus.reserved,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ScanRecordCard(record: record)),
+      ),
+    );
+
+    expect(find.text('Solapín: T171750'), findsOneWidget);
+    // 'T1118643' es el codigoSolapin: es privado y no se muestra.
+    expect(find.text('T1118643'), findsNothing);
+  });
+
   testWidgets('la card muestra el origen del intento (Escaneado)', (
     tester,
   ) async {
