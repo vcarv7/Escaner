@@ -86,7 +86,7 @@ Future<void> registrarScan(
     manual: manual,
   );
 
-  _showScanFeedback(context, codigo, outcome);
+  _showScanFeedback(context, outcome);
 }
 
 /// Feedback posterior al escaneo.
@@ -94,16 +94,18 @@ Future<void> registrarScan(
 /// Éxito y denegado solo actualizan la tarjeta y el sonido; el único resultado
 /// que necesita un aviso flotante es el solapín inactivo, porque no crea
 /// registro ni tarjeta.
+///
+/// El aviso no repite el código escaneado: es el código de barras privado
+/// (`codigoSolapin`) y no se muestra ante el operador.
 void _showScanFeedback(
   BuildContext context,
-  String code,
   ScanOutcome outcome,
 ) {
   if (!context.mounted) return;
 
   if (outcome == ScanOutcome.inactivo) {
     context.read<SettingsProvider>().playErrorFeedback();
-    OverlayMessage.warning(context, 'Usuario Inactivo · $code');
+    OverlayMessage.warning(context, 'Usuario Inactivo');
     return;
   }
   if (outcome == ScanOutcome.invalido) return;

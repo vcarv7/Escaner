@@ -298,5 +298,46 @@ void main() {
       expect(rows.single[9], 'Acceso');
       expect(rows.single[10], 'Escaneado');
     });
+
+    test('la columna Solapín lleva el solapín público, no el código de barras',
+        () {
+      final r = record(
+        code: 'T1118643',
+        solapin: 'T171750',
+        nombre: 'Juan Perez',
+        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 9, 8, 0),
+            puerta: '121',
+          ),
+        ],
+      );
+
+      final rows = ExcelService.buildRows([r]);
+
+      expect(rows.single[1], 'T171750');
+      expect(rows.single.contains('T1118643'), isFalse);
+    });
+
+    test('un registro sin credencial visible no exporta el código de barras', () {
+      final r = record(
+        code: 'T1118643',
+        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 9, 8, 0),
+            puerta: '121',
+          ),
+        ],
+      );
+
+      final rows = ExcelService.buildRows([r]);
+
+      expect(rows.single[1], isEmpty);
+      expect(rows.single.contains('T1118643'), isFalse);
+    });
   });
 }

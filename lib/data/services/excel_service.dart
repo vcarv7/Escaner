@@ -93,7 +93,9 @@ class ExcelService {
 
     for (final record in records) {
       final nombre = record.personaNombre ?? '';
-      final credencial = record.personaSolapine ?? '';
+      // La credencial que viaja es la PÚBLICA (el solapín). El código
+      // escaneado —el código de barras— nunca sale del teléfono.
+      final credencial = record.credencialVisible ?? '';
       final area = record.personaArea ?? '';
 
       if (record.eventos.isEmpty) {

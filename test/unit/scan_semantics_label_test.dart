@@ -47,7 +47,7 @@ void main() {
       );
     });
 
-    test('sin persona usa solo la credencial y el estado', () {
+    test('sin credencial visible no anuncia el código escaneado', () {
       final r = record();
 
       expect(
@@ -57,8 +57,22 @@ void main() {
           referencia: null,
           eventosFiltrados: const [],
         ),
-        'solapín ABC123, Usuario Inactivo',
+        'Sin solapín, Usuario Inactivo',
       );
+    });
+
+    test('anuncia el solapín público, no el código de barras', () {
+      final r = record(code: 'ABC001', personaSolapine: '001');
+
+      final label = ScanItemConstants.scanSemanticsLabel(
+        record: r,
+        statusMostrado: ScanStatus.reserved,
+        referencia: null,
+        eventosFiltrados: const [],
+      );
+
+      expect(label, contains('solapín 001'));
+      expect(label, isNot(contains('ABC001')));
     });
 
     test('un ingreso manual reservado no anuncia categoría', () {
