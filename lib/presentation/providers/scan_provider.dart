@@ -90,6 +90,17 @@ class ScanProvider extends ChangeNotifier {
       return ScanOutcome.inactivo;
     }
 
+    final tipo = ValidationUtils.detectType(codeNormalized);
+    // Credencial que se guarda y se muestra: el solapín PÚBLICO. El código
+    // escaneado es el código de barras privado (`codigoSolapin`) y nunca
+    // sustituye al solapín.
+    final credencial = _credencialVisible(
+      persona: persona,
+      codigo: codeNormalized,
+      tipo: tipo,
+      manual: manual,
+    );
+
     // [timestamp] es un hook de test para simular otro día; en producción es ahora.
     final now = timestamp ?? DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
@@ -99,9 +110,9 @@ class ScanProvider extends ChangeNotifier {
     // siguiente.
     final todayEnd = DateTime(now.year, now.month, now.day + 1);
 
-    // CASO A: Verificar duplicado por código + evento + MISMA FECHA (día)
+    // CASO A: Verificar duplicado por persona + evento + MISMA FECHA (día)
     final existingIndex = _records.indexWhere(
-      (r) => r.code.toUpperCase() == codeNormalized &&
+      (r) => _esMismaPersona(r, persona, codeNormalized, credencial) &&
              r.eventos.any((e) => e.evento == evento &&
                  // Barrera inicial cerrada: un escaneo a las 00:00:00.000
                  // exactas también cuenta para el dedup del día.
@@ -129,9 +140,9 @@ class ScanProvider extends ChangeNotifier {
       return ScanOutcome.duplicado;
     }
 
-    // Buscar si el código ya existe (para agregar evento a record existente)
+    // Buscar si la persona ya tiene registro (para agregar evento al existente)
     final sameCodeIndex = _records.indexWhere(
-      (r) => r.code.toUpperCase() == codeNormalized
+      (r) => _esMismaPersona(r, persona, codeNormalized, credencial)
     );
 
     if (sameCodeIndex != -1) {
@@ -151,15 +162,16 @@ class ScanProvider extends ChangeNotifier {
       return ScanOutcome.registrado;
     }
 
-    // CASO C: Código nuevo. La persona puede faltar si vino del ingreso manual
-    // (`permitirDesconocido`): en ese caso el solapín es la única información.
+    // CASO C: Persona nueva. La credencial que se guarda es el solapín
+    // público; el código escaneado se queda solo en `code`, que sirve para
+    // resolver y deduplicar (nunca se muestra).
     _records.add(ScanRecord(
       id: const Uuid().v4(),
       code: codeNormalized,
-      type: ValidationUtils.detectType(codeNormalized),
+      type: tipo,
       scannedAt: now,
       personaId: persona?.idPersona,
-      personaSolapine: persona?.solapin ?? codeNormalized,
+      personaSolapine: credencial,
       personaNombre: persona?.nombreCompleto,
       personaArea: persona?.area,
       personaCi: persona?.ci,
@@ -211,6 +223,61 @@ class ScanProvider extends ChangeNotifier {
   }
 
   bool _isValidCode(String code) => ValidationUtils.isValidCode(code);
+
+  /// Credencial que se guarda en el registro: el solapín PÚBLICO.
+  ///
+  /// - Persona en el catálogo: su solapín (`solapin`). El código de barras
+  ///   (`codigoSolapin`) es privado y no se guarda como credencial.
+  /// - Tarjeta: su propio número, que va impreso en la tarjeta.
+  /// - Ingreso manual sin persona: lo que escribió el operador; el diálogo
+  ///   pide "el número de solapín", así que es público.
+  /// - Escaneo sin persona en el catálogo: nada. Sin solapín no hay
+  ///   credencial, y el código de barras no la sustituye.
+  String? _credencialVisible({
+    required Persona? persona,
+    required String codigo,
+    required ScanType tipo,
+    required bool manual,
+  }) {
+    if (tipo == ScanType.tarjeta) return codigo;
+    if (persona != null) {
+      final solapin = persona.solapin.trim();
+      return solapin.isEmpty ? null : solapin;
+    }
+    return manual ? codigo : null;
+  }
+
+  /// true si el registro [r] es de la misma persona que el escaneo actual.
+  ///
+  /// Compara por persona y no solo por el código escaneado: un registro
+  /// importado guarda el solapín público como `code` y un escaneo guarda el
+  /// código de barras, así que comparar solo `code` abría una tarjeta
+  /// duplicada para la misma persona.
+  bool _esMismaPersona(
+    ScanRecord r,
+    Persona? persona,
+    String codigo,
+    String? credencial,
+  ) {
+    if (persona != null) {
+      if (r.personaId != null) return r.personaId == persona.idPersona;
+      // Registro viejo sin id: lo identifican el solapín público y el código.
+      return _mismoTexto(r.personaSolapine, persona.solapin) ||
+          _mismoTexto(r.code, codigo);
+    }
+    // Sin persona en el catálogo (ingreso manual): el código escrito.
+    return _mismoTexto(r.code, codigo) ||
+        _mismoTexto(r.personaSolapine, credencial);
+  }
+
+  /// Compara dos credenciales sin distinguir mayúsculas. Vacío o nulo no
+  /// coincide con nada: dos registros sin solapín no son la misma persona.
+  bool _mismoTexto(String? a, String? b) {
+    final x = a?.trim().toUpperCase();
+    final y = b?.trim().toUpperCase();
+    if (x == null || x.isEmpty || y == null || y.isEmpty) return false;
+    return x == y;
+  }
 
   /// Cola de escritura: encadena los guardados para que dos escaneos seguidos
   /// no compitan por el mismo JSON (antes ganaba la última en terminar, no la

@@ -84,6 +84,17 @@ void main() {
       expect(outcome, ScanOutcome.invalido);
       expect(scanProvider.records, isEmpty);
     });
+
+    test('la credencial guardada es el solapín público, no el código de barras',
+        () {
+      scanProvider.processScan('ABC001', Evento.desayuno, '1', personaProvider);
+
+      final record = recordDe('ABC001')!;
+      // 'ABC001' es el codigoSolapin (privado) y '001' el solapín público.
+      expect(record.code, 'ABC001');
+      expect(record.personaSolapine, '001');
+      expect(record.credencialVisible, '001');
+    });
   });
 
   group('processScan - caso A (duplicado mismo evento y día)', () {
@@ -211,15 +222,35 @@ void main() {
         '121',
         personaProvider,
         permitirDesconocido: true,
+        manual: true,
       );
 
       expect(outcome, ScanOutcome.registrado);
       final record = scanProvider.records.single;
       expect(record.code, 'T99999');
       expect(record.sinPersona, isTrue);
+      // El número escrito es el solapín: el diálogo pide "el número de
+      // solapín", así que es público.
       expect(record.personaSolapine, 'T99999');
       expect(record.personaNombre, isNull);
       expect(record.status, ScanStatus.reserved);
+    });
+
+    test('por cámara el desconocido no guarda el código de barras', () {
+      final outcome = scanProvider.processScan(
+        'T99999',
+        Evento.desayuno,
+        '121',
+        personaProvider,
+        permitirDesconocido: true,
+      );
+
+      expect(outcome, ScanOutcome.registrado);
+      final record = scanProvider.records.single;
+      // El código escaneado es el código de barras privado: no se guarda
+      // como credencial ni se muestra.
+      expect(record.personaSolapine, isNull);
+      expect(record.credencialVisible, isNull);
     });
 
     test('por cámara (sin el flag) el desconocido sigue siendo inactivo', () {
@@ -341,6 +372,62 @@ void main() {
       final record = scanProvider.records.single;
       expect(record.code, 'T9');
       expect(record.personaId, isNull);
+    });
+
+    test('el import guarda el solapín público del catálogo, no el del archivo',
+        () {
+      scanProvider.applyImport(
+        [
+          FilaImportada(
+            credencial: 'ABC001',
+            nombre: 'Juan Perez',
+            area: 'Facultad',
+            evento: Evento.almuerzo,
+            timestamp: DateTime(2026, 10, 9, 12, 0),
+            puerta: '121',
+          ),
+        ],
+        personaProvider.findPersona,
+      );
+
+      final record = scanProvider.records.single;
+      // El archivo trajo el código de barras; lo que se muestra y se exporta
+      // es el solapín.
+      expect(record.personaSolapine, '001');
+      expect(record.credencialVisible, '001');
+    });
+
+    test('el escaneo del código de barras tras el import no duplica la tarjeta',
+        () {
+      scanProvider.applyImport(
+        [
+          FilaImportada(
+            credencial: '001',
+            nombre: 'Juan Perez',
+            area: 'Facultad',
+            evento: Evento.almuerzo,
+            timestamp: DateTime(2026, 10, 9, 12, 0),
+            puerta: '121',
+          ),
+        ],
+        personaProvider.findPersona,
+      );
+
+      final outcome = scanProvider.processScan(
+        'ABC001',
+        Evento.almuerzo,
+        '121',
+        personaProvider,
+        timestamp: DateTime(2026, 10, 9, 12, 30),
+      );
+
+      // Misma persona: el import trae el solapín público y el escaneo el
+      // código de barras. Una sola tarjeta, con el acceso denegado.
+      expect(outcome, ScanOutcome.duplicado);
+      expect(scanProvider.records, hasLength(1));
+      final record = scanProvider.records.single;
+      expect(record.credencialVisible, '001');
+      expect(record.eventos, hasLength(2));
     });
   });
 

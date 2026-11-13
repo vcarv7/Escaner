@@ -151,6 +151,24 @@ class ScanRecord {
   /// solapín.
   bool get sinPersona => personaId == null && personaNombre == null;
 
+  /// Credencial VISIBLE del registro: el número público del solapín.
+  ///
+  /// [code] es el código escaneado, o sea el código de barras privado
+  /// (`codigoSolapin` del catálogo): no se muestra, no se anuncia y no se
+  /// exporta. Lo que el operador ve es [personaSolapine], que es el solapín
+  /// impreso (`solapin`).
+  ///
+  /// La tarjeta es la excepción: su número es el propio de la tarjeta y va
+  /// impreso en ella, así que se conserva [code]. Un solapín sin credencial
+  /// visible no tiene nada que mostrar (null): el código de barras no
+  /// sustituye al solapín.
+  String? get credencialVisible {
+    if (type == ScanType.tarjeta) return code;
+    final solapin = personaSolapine?.trim();
+    if (solapin == null || solapin.isEmpty) return null;
+    return solapin;
+  }
+
   /// Cantidad de intentos del mismo evento en el mismo día calendario que
   /// [intento]: "cuántas veces pasó".
   int vecesEnDiaDe(EventoScan intento) {
