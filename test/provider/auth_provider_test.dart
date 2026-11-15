@@ -159,7 +159,7 @@ void main() {
         when(mockTokenStorage.getUsername()).thenAnswer((_) async => 'test_user');
       });
 
-test('éxito: guarda tokens, setea autenticado', () async {
+      test('éxito: guarda tokens, setea autenticado', () async {
         final result = await authProvider.login('user', 'pass');
 
         expect(result.success, isTrue);
@@ -183,108 +183,109 @@ test('éxito: guarda tokens, setea autenticado', () async {
         expect(result.error, contains('Credenciales inválidas'));
       });
 
-      test('401 con detail de credenciales inválidas se reporta como incorrectas', () async {
+      test('401 con detail de credenciales se reporta como incorrectas', () async {
         // SimpleJWT responde 401 con {"detail": "No active account found..."}.
-        // Solo en ese caso se culpa al operador.
-        when(mockAuthApi.login('user', 'mala', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(AppException(
-          type: AppErrorType.unauthorized,
-          message: 'Sesión expirada. Inicia sesión nuevamente.',
-          statusCode: 401,
-          backendDetail: 'No active account found with the given credentials',
-        ));
-
-        final result = await authProvider.login('user', 'mala');
-
-        expect(result.success, isFalse);
-        expect(result.error, 'Usuario o contraseña incorrectos');
-      });
-
-      test('401 SIN detail NO culpa al operador: es error del servidor', () async {
-        // Un 401 emitido por un proxy con la aplicación caída llega sin el
-        // detail de SimpleJWT. Antes culpaba al operador; ahora debe dar
-        // error del servidor aunque las credenciales sean correctas.
-        when(mockAuthApi.login('user', 'correcta', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(AppException(
-          type: AppErrorType.unauthorized,
-          message: 'Sesión expirada. Inicia sesión nuevamente.',
-          statusCode: 401,
-        ));
-
-        final result = await authProvider.login('user', 'correcta');
-
-        expect(result.success, isFalse);
-        expect(result.error, contains('servidor'));
-        expect(result.error, isNot(contains('incorrectos')));
-      });
-
-      test('401 con HTML de proxy se reporta como error del servidor', () async {
-        when(mockAuthApi.login('user', 'correcta', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(AppException(
-          type: AppErrorType.unauthorized,
-          message: 'Sesión expirada. Inicia sesión nuevamente.',
-          statusCode: 401,
-          backendDetail: '<html><body>Proxy Error: upstream down</body></html>',
-        ));
-
-        final result = await authProvider.login('user', 'correcta');
-
-        expect(result.success, isFalse);
-        expect(result.error, contains('servidor'));
-        expect(result.error, isNot(contains('incorrectos')));
-      });
-
-      test('401 con detail desconocido se reporta como error del servidor', () async {
-        when(mockAuthApi.login('user', 'correcta', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(AppException(
-          type: AppErrorType.unauthorized,
-          message: 'Sesión expirada. Inicia sesión nuevamente.',
-          statusCode: 401,
-          backendDetail: 'Authentication credentials were not provided.',
-        ));
-
-        final result = await authProvider.login('user', 'correcta');
-
-        expect(result.success, isFalse);
-        expect(result.error, contains('servidor'));
-        expect(result.error, isNot(contains('incorrectos')));
-      });
-
-      test('Dio 401 crudo con detail de credenciales se reporta como incorrectas', () async {
-        when(mockAuthApi.login('user', 'mala', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(DioException(
-          requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
-          type: DioExceptionType.badResponse,
-          response: Response(
-            requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
-            statusCode: 401,
-            data: {'detail': 'No active account found with the given credentials'},
+        // Solo en ese caso se culpa al operador, venga el 401 como AppException
+        // (ya mapeada) o como DioException cruda.
+        final casos = <(String, Object)>[
+          (
+            'AppException',
+            AppException(
+              type: AppErrorType.unauthorized,
+              message: 'Sesión expirada. Inicia sesión nuevamente.',
+              statusCode: 401,
+              backendDetail: 'No active account found with the given credentials',
+            ),
           ),
-        ));
+          (
+            'DioException cruda',
+            DioException(
+              requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
+              type: DioExceptionType.badResponse,
+              response: Response(
+                requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
+                statusCode: 401,
+                data: {'detail': 'No active account found with the given credentials'},
+              ),
+            ),
+          ),
+        ];
 
-        final result = await authProvider.login('user', 'mala');
+        for (final (nombre, error) in casos) {
+          when(mockAuthApi.login('user', 'mala', cancelToken: anyNamed('cancelToken')))
+              .thenThrow(error);
 
-        expect(result.success, isFalse);
-        expect(result.error, 'Usuario o contraseña incorrectos');
+          final result = await authProvider.login('user', 'mala');
+
+          expect(result.success, isFalse, reason: nombre);
+          expect(
+            result.error,
+            'Usuario o contraseña incorrectos',
+            reason: nombre,
+          );
+        }
       });
 
-      test('Dio 401 crudo sin detail se reporta como error del servidor', () async {
-        when(mockAuthApi.login('user', 'correcta', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(DioException(
-          requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
-          type: DioExceptionType.badResponse,
-          response: Response(
-            requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
-            statusCode: 401,
-            data: '<html>Bad Gateway</html>',
+      test('401 sin detail de credenciales es error del servidor', () async {
+        // Un 401 emitido por un proxy con la aplicación caída, una página de
+        // mantenimiento o un detail desconocido no confirman que el operador se
+        // equivocó: nunca se le culpa.
+        final casos = <(String, Object)>[
+          (
+            'AppException sin detail',
+            AppException(
+              type: AppErrorType.unauthorized,
+              message: 'Sesión expirada. Inicia sesión nuevamente.',
+              statusCode: 401,
+            ),
           ),
-        ));
+          (
+            'AppException con HTML de proxy',
+            AppException(
+              type: AppErrorType.unauthorized,
+              message: 'Sesión expirada. Inicia sesión nuevamente.',
+              statusCode: 401,
+              backendDetail: '<html><body>Proxy Error: upstream down</body></html>',
+            ),
+          ),
+          (
+            'AppException con detail desconocido',
+            AppException(
+              type: AppErrorType.unauthorized,
+              message: 'Sesión expirada. Inicia sesión nuevamente.',
+              statusCode: 401,
+              backendDetail:
+                  'Authentication credentials were not provided.',
+            ),
+          ),
+          (
+            'DioException con HTML',
+            DioException(
+              requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
+              type: DioExceptionType.badResponse,
+              response: Response(
+                requestOptions: RequestOptions(path: '/api/v1/auth/token/'),
+                statusCode: 401,
+                data: '<html>Bad Gateway</html>',
+              ),
+            ),
+          ),
+        ];
 
-        final result = await authProvider.login('user', 'correcta');
+        for (final (nombre, error) in casos) {
+          when(mockAuthApi.login('user', 'correcta', cancelToken: anyNamed('cancelToken')))
+              .thenThrow(error);
 
-        expect(result.success, isFalse);
-        expect(result.error, contains('servidor'));
-        expect(result.error, isNot(contains('incorrectos')));
+          final result = await authProvider.login('user', 'correcta');
+
+          expect(result.success, isFalse, reason: nombre);
+          expect(result.error, contains('servidor'), reason: nombre);
+          expect(
+            result.error,
+            isNot(contains('incorrectos')),
+            reason: nombre,
+          );
+        }
       });
 
       test('un error de conexión NO se reporta como credenciales incorrectas', () async {
@@ -347,27 +348,40 @@ test('éxito: guarda tokens, setea autenticado', () async {
         expect(result.error, isNull);
       });
 
-      test('falla red: setea error de conexión', () async {
-        when(mockAuthApi.login('user', 'pass', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(DioException(
-          requestOptions: RequestOptions(path: '/'),
-          type: DioExceptionType.connectionError,
-        ));
+      test('los errores de transporte y del servidor se mapean a su mensaje', () async {
+        final casos = <(String, Object, String)>[
+          (
+            'red',
+            DioException(
+              requestOptions: RequestOptions(path: '/'),
+              type: DioExceptionType.connectionError,
+            ),
+            'Sin conexión',
+          ),
+          (
+            'timeout',
+            AppException.timeout('Tiempo agotado'),
+            'Tiempo agotado',
+          ),
+          (
+            'servidor',
+            AppException(
+              type: AppErrorType.serverError,
+              message: 'Error del servidor',
+            ),
+            'servidor',
+          ),
+        ];
 
-        final result = await authProvider.login('user', 'pass');
+        for (final (nombre, error, esperado) in casos) {
+          when(mockAuthApi.login('user', 'pass', cancelToken: anyNamed('cancelToken')))
+              .thenThrow(error);
 
-        expect(result.success, isFalse);
-        expect(result.error, contains('Sin conexión'));
-      });
+          final result = await authProvider.login('user', 'pass');
 
-      test('falla timeout: setea error de timeout', () async {
-        when(mockAuthApi.login('user', 'pass', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(AppException.timeout('Tiempo agotado'));
-
-        final result = await authProvider.login('user', 'pass');
-
-        expect(result.success, isFalse);
-        expect(result.error, contains('Tiempo agotado'));
+          expect(result.success, isFalse, reason: nombre);
+          expect(result.error, contains(esperado), reason: nombre);
+        }
       });
 
       test('credenciales vacías: devuelve failure con error', () async {
@@ -498,13 +512,13 @@ test('éxito: guarda tokens, setea autenticado', () async {
         when(mockTokenStorage.getRefreshToken()).thenAnswer((_) async => null);
 
         expect(authProvider.isLoading, isFalse);
-        
+
         final future = authProvider.tryAutoLogin();
-        
+
         expect(authProvider.isLoading, isTrue);
-        
+
         await future;
-        
+
         expect(authProvider.isLoading, isFalse);
       });
 
@@ -515,41 +529,6 @@ test('éxito: guarda tokens, setea autenticado', () async {
         await authProvider.tryAutoLogin();
 
         expect(authProvider.isInitializing, isFalse);
-      });
-    });
-
-    group('_mapError (método privado testeado via login)', () {
-      test('mapea timeout correctamente', () async {
-        when(mockAuthApi.login('user', 'pass', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(AppException.timeout('Tiempo de espera agotado. Verifica tu conexión.'));
-
-        final result = await authProvider.login('user', 'pass');
-
-        expect(result.error, contains('Tiempo de espera'));
-      });
-
-      test('mapea no connection correctamente', () async {
-        when(mockAuthApi.login('user', 'pass', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(DioException(
-          requestOptions: RequestOptions(path: '/'),
-          type: DioExceptionType.connectionError,
-        ));
-
-        final result = await authProvider.login('user', 'pass');
-
-        expect(result.error, contains('Sin conexión'));
-      });
-
-      test('mapea server error correctamente', () async {
-        when(mockAuthApi.login('user', 'pass', cancelToken: anyNamed('cancelToken')))
-            .thenThrow(AppException(
-          type: AppErrorType.serverError,
-          message: 'Error del servidor',
-        ));
-
-        final result = await authProvider.login('user', 'pass');
-
-        expect(result.error, contains('servidor'));
       });
     });
   });
