@@ -310,7 +310,9 @@ void main() {
 
       final r = result.records.single;
       expect(r.personaId, isNull);
-      expect(r.categoriaResidente, 1);
+      // Sin catálogo no se sabe la residencia: el backend cuenta la
+      // desconocida como externa, así que no se inventa un 1 (interno).
+      expect(r.categoriaResidente, isNull);
       expect(r.personaSolapine, 'T9');
     });
 

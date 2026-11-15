@@ -22,7 +22,8 @@ void main() {
         expect(record.scannedAt, equals(now));
         expect(record.eventos, isEmpty);
         expect(record.status, equals(ScanStatus.reserved));
-        expect(record.categoriaResidente, equals(1));
+        // Sin residencia conocida no se marca interno.
+        expect(record.categoriaResidente, isNull);
       });
 
       test('creates ScanRecord with all fields', () {

@@ -12,7 +12,8 @@ class SyncMeta {
   /// Versión del esquema del catálogo guardado en disco.
   ///
   /// 1 = catálogo descargado antes de que la app guardara el CI de la
-  /// persona (no alcanza para calcular la edad). 2 = catálogo actual.
+  /// persona (no alcanza para calcular la edad). 2 = con el CI. 3 = con la
+  /// categoría de persona, que necesita el PDF oficial.
   final int version;
 
   SyncMeta({
@@ -42,13 +43,13 @@ class SyncMeta {
 class PersonaCacheService {
   /// Versión del esquema del catálogo en disco.
   ///
-  /// Sube cuando la app guarda un dato nuevo de la persona (el CI, del que
-  /// sale la edad de la card). Al subirla, la app reconoce el catálogo que
-  /// hay en el teléfono como viejo y avisa que hay que sincronizar, en vez
-  /// de dejar que el operador piense que la app está rota.
+  /// Sube cuando la app guarda un dato nuevo de la persona. Al subirla, la app
+  /// reconoce el catálogo que hay en el teléfono como viejo y avisa que hay que
+  /// sincronizar, en vez de dejar que el operador piense que la app está rota.
   ///
-  /// 1 = sin el CI de la persona. 2 = con el CI.
-  static const int versionActual = 2;
+  /// 1 = sin el CI de la persona. 2 = con el CI. 3 = con la categoría de
+  /// persona (`categoria`), que necesita el PDF oficial.
+  static const int versionActual = 3;
 
   Future<File> _getCacheFile() async {
     final directory = await getApplicationDocumentsDirectory();

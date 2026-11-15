@@ -117,7 +117,11 @@ class ScanRecord {
   /// de sus primeros 6 dígitos sale la edad que muestra la card del Cajero.
   final String? personaCi;
 
-  final int categoriaResidente;
+  /// Residencia de la persona al momento del escaneo: 1 = interno, 2 = externo.
+  ///
+  /// `null` = no se sabía. No se rellena con 1: el backend cuenta la residencia
+  /// desconocida como externa, y un `?? 1` marcaba interno a quien no lo traía.
+  final int? categoriaResidente;
   final List<EventoScan> eventos;
   final ScanStatus status;
 
@@ -131,7 +135,7 @@ class ScanRecord {
     this.personaNombre,
     this.personaArea,
     this.personaCi,
-    this.categoriaResidente = 1,
+    this.categoriaResidente,
     required this.eventos,
     required this.status,
   });
@@ -348,7 +352,7 @@ class ScanRecord {
     personaNombre: json['personaNombre'] as String?,
     personaArea: json['personaArea'] as String?,
     personaCi: json['personaCi'] as String?,
-    categoriaResidente: json['categoriaResidente'] as int? ?? 1,
+    categoriaResidente: json['categoriaResidente'] as int?,
     eventos: (json['eventos'] as List<dynamic>?)
         ?.map((e) => EventoScan.fromJson(e as Map<String, dynamic>))
         .toList() ?? [],
