@@ -321,6 +321,24 @@ void main() {
       expect(outcome, ScanOutcome.duplicado);
       expect(recordDe('ABC001')!.eventos.last.canal, CanalIngreso.escaneado);
     });
+
+    test('el motivo se guarda solo en el ingreso manual', () {
+      scanProvider.processScan('ABC001', Evento.desayuno, '121',
+          personaProvider,
+          permitirDesconocido: true, manual: true,
+          motivo: 'No base de datos');
+
+      expect(recordDe('ABC001')!.eventos.single.motivo, 'No base de datos');
+    });
+
+    test('un escaneo por cámara ignora el motivo aunque se pase', () {
+      scanProvider.processScan('ABC001', Evento.desayuno, '121',
+          personaProvider,
+          motivo: 'Autorizo');
+
+      // El motivo es del torpedo: un escaneo normal no lo lleva.
+      expect(recordDe('ABC001')!.eventos.single.motivo, isNull);
+    });
   });
 
   group('applyImport', () {

@@ -76,12 +76,18 @@ class ScanProvider extends ChangeNotifier {
   /// [manual] marca el intento como "torpedo" (ingreso por el FAB). No cambia
   /// la validación ni el duplicado: un manual del mismo evento y día sigue
   /// denegado, pero queda registrado con su canal para Reporte.
+  ///
+  /// [motivo] es el motivo del ingreso manual (ver `MotivoManual`). Solo tiene
+  /// sentido con [manual]; se guarda por intento y no se propaga a los demás.
   ScanOutcome processScan(String code, Evento evento, String? puerta, PersonaProvider personaProvider,
-      {DateTime? timestamp, bool permitirDesconocido = false, bool manual = false}) {
+      {DateTime? timestamp, bool permitirDesconocido = false, bool manual = false, String? motivo}) {
     final codeNormalized = code.toUpperCase();
     if (!_isValidCode(codeNormalized)) return ScanOutcome.invalido;
 
     final canal = manual ? CanalIngreso.manual : CanalIngreso.escaneado;
+    // El motivo pertenece SOLO al ingreso manual: un escaneo no lo tiene y
+    // ningún registro viejo lo reconstruye.
+    final motivoIntento = manual ? motivo : null;
 
     final persona = personaProvider.findPersona(codeNormalized);
     if (persona == null && !permitirDesconocido) {
@@ -133,6 +139,7 @@ class ScanProvider extends ChangeNotifier {
           puerta: puerta,
           status: ScanStatus.denied,
           canal: canal,
+          motivo: motivoIntento,
         )],
       );
       _saveRecords();
@@ -155,6 +162,7 @@ class ScanProvider extends ChangeNotifier {
           puerta: puerta,
           status: ScanStatus.reserved,
           canal: canal,
+          motivo: motivoIntento,
         )],
       );
       _saveRecords();
@@ -182,6 +190,7 @@ class ScanProvider extends ChangeNotifier {
         puerta: puerta,
         status: ScanStatus.reserved,
         canal: canal,
+        motivo: motivoIntento,
       )],
       status: ScanStatus.reserved,
     ));

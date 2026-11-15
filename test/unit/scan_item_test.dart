@@ -465,6 +465,27 @@ void main() {
       final jsonViejo = manual.toJson()..remove('canal');
       expect(EventoScan.fromJson(jsonViejo).canal, CanalIngreso.escaneado);
     });
+
+    test('el motivo viaja en el JSON y por defecto es null', () {
+      final manual = EventoScan(
+        evento: Evento.almuerzo,
+        timestamp: DateTime(2026, 10, 9, 12),
+        canal: CanalIngreso.manual,
+        motivo: 'Solapín no legible',
+      );
+
+      expect(
+        EventoScan.fromJson(manual.toJson()).motivo,
+        'Solapín no legible',
+      );
+
+      // Un escaneo (o un registro viejo) no tiene motivo que reconstruir.
+      final sinMotivo = EventoScan(
+        evento: Evento.almuerzo,
+        timestamp: DateTime(2026, 10, 9, 12),
+      );
+      expect(EventoScan.fromJson(sinMotivo.toJson()).motivo, isNull);
+    });
   });
 
   group('ScanRecord - tipos de denegado', () {

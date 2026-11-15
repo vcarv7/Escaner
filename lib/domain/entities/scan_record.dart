@@ -52,6 +52,14 @@ class EventoScan {
   /// (sin el campo) se leen como escaneados: no hay forma de reconstruirlo.
   final CanalIngreso canal;
 
+  /// Motivo del ingreso manual (el "torpedo" del comedor): qué pasó con esa
+  /// persona que no pudo pasar por el flujo normal.
+  ///
+  /// Es por INTENTO y no por registro: la misma persona puede entrar a mano un
+  /// evento y por cámara otro, y el motivo solo aplica al manual. Los escaneos
+  /// y los registros viejos lo dejan vacío.
+  final String? motivo;
+
   const EventoScan({
     required this.evento,
     required this.timestamp,
@@ -59,6 +67,7 @@ class EventoScan {
     this.status = ScanStatus.reserved,
     this.origen = OrigenScan.local,
     this.canal = CanalIngreso.escaneado,
+    this.motivo,
   });
 
   Map<String, dynamic> toJson() => {
@@ -70,6 +79,7 @@ class EventoScan {
     'status': status.name,
     'origen': origen.name,
     'canal': canal.name,
+    'motivo': motivo,
   };
 
   factory EventoScan.fromJson(Map<String, dynamic> json) => EventoScan(
@@ -92,6 +102,7 @@ class EventoScan {
       (c) => c.name == json['canal'],
       orElse: () => CanalIngreso.escaneado,
     ),
+    motivo: json['motivo'] as String?,
   );
 }
 
