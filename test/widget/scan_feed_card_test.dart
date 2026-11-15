@@ -92,39 +92,30 @@ void main() {
     expect(find.text('Acceso Denegado x1'), findsOneWidget);
   });
 
-  testWidgets('un ingreso por el FAB se muestra como Torpedo', (tester) async {
-    await montar(tester, record(canal: CanalIngreso.manual));
-
-    expect(find.text('Torpedo'), findsOneWidget);
-    expect(find.text('Escaneado'), findsNothing);
-  });
-
-  testWidgets('un intento importado conserva su canal de ingreso', (
+  testWidgets('el origen del intento se muestra como Torpedo o Escaneado', (
     tester,
   ) async {
-    await montar(tester, record(origen: OrigenScan.importado));
+    await montar(tester, record(canal: CanalIngreso.manual));
+    expect(find.text('Torpedo'), findsOneWidget);
+    expect(find.text('Escaneado'), findsNothing);
 
     // Lo importado no es un origen propio: manda el canal que trae el dato.
+    await montar(tester, record(origen: OrigenScan.importado));
     expect(find.text('Escaneado'), findsOneWidget);
     expect(find.text('Importado'), findsNothing);
-  });
 
-  testWidgets('un torpedo importado se muestra como Torpedo', (tester) async {
     await montar(
       tester,
       record(origen: OrigenScan.importado, canal: CanalIngreso.manual),
     );
-
     expect(find.text('Torpedo'), findsOneWidget);
     expect(find.text('Importado'), findsNothing);
-  });
 
-  testWidgets('el duplicado de un torpedo conserva su origen', (tester) async {
+    // El duplicado de un torpedo conserva su origen.
     await montar(
       tester,
       record(status: ScanStatus.denied, canal: CanalIngreso.manual),
     );
-
     expect(find.text('Torpedo'), findsOneWidget);
     expect(find.text('Duplicado'), findsOneWidget);
   });
@@ -382,15 +373,13 @@ void main() {
     expect(find.text('$edad años'), findsOneWidget);
   });
 
-  testWidgets('sin CI no se muestra la edad', (tester) async {
+  testWidgets('sin CI o con un CI ilegible no se muestra la edad', (
+    tester,
+  ) async {
     await montar(tester, record());
-
     expect(find.textContaining('años'), findsNothing);
-  });
 
-  testWidgets('un CI ilegible no inventa una edad', (tester) async {
     await montar(tester, record(ci: 'no-es-un-ci'));
-
     expect(find.textContaining('años'), findsNothing);
   });
 }

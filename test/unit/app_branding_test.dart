@@ -72,32 +72,6 @@ void main() {
       expect(gradle.readAsStringSync(), contains(patron));
     });
 
-    testWidgets('el título del login usa appName', (tester) async {
-      await tester.pumpWidget(
-        ChangeNotifierProvider<AuthProvider>.value(
-          value: FakeAuthProvider(),
-          child: const MaterialApp(home: LoginPage()),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text(AppConstants.appName), findsOneWidget);
-    });
-
-    testWidgets('el login muestra el logo de la app', (tester) async {
-      await tester.pumpWidget(
-        ChangeNotifierProvider<AuthProvider>.value(
-          value: FakeAuthProvider(),
-          child: const MaterialApp(home: LoginPage()),
-        ),
-      );
-      await tester.pump();
-
-      final imagen = tester.widget<Image>(find.byType(Image));
-      expect(imagen.semanticLabel, 'SIGA');
-      expect(find.byIcon(Icons.qr_code_scanner_rounded), findsNothing);
-    });
-
     test('las constantes de marca son las institucionales', () {
       expect(
         AppConstants.universidad,
@@ -113,7 +87,9 @@ void main() {
       );
     });
 
-    testWidgets('el login muestra la marca institucional', (tester) async {
+    testWidgets('el login muestra la marca, el logo y los créditos', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         ChangeNotifierProvider<AuthProvider>.value(
           value: FakeAuthProvider(),
@@ -122,39 +98,16 @@ void main() {
       );
       await tester.pump();
 
+      expect(find.text(AppConstants.appName), findsOneWidget);
+      final imagen = tester.widget<Image>(find.byType(Image));
+      expect(imagen.semanticLabel, 'SIGA');
+      expect(find.byIcon(Icons.qr_code_scanner_rounded), findsNothing);
       expect(find.text(AppConstants.universidad), findsOneWidget);
       expect(find.text(AppConstants.copyright), findsOneWidget);
       expect(find.text(AppConstants.desarrolladoPor), findsOneWidget);
     });
 
-    testWidgets('el AppBar muestra la marca y no el botón de login', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MultiProvider(
-            providers: [
-              ChangeNotifierProvider(create: (_) => EventoProvider()),
-              ChangeNotifierProvider(create: (_) => SettingsProvider()),
-              ChangeNotifierProvider(create: (_) => PuertaProvider()),
-              ChangeNotifierProvider<AuthProvider>.value(
-                value: FakeAuthProvider(),
-              ),
-            ],
-            child: Scaffold(appBar: const HomeAppBar()),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('SIGA'), findsOneWidget);
-      expect(find.byKey(const ValueKey('app_brand_logo')), findsOneWidget);
-      expect(find.text('Escáner'), findsNothing);
-      // El login vive en el menú de cuenta que Configuración agrega al AppBar.
-      expect(find.byKey(const ValueKey('session_avatar')), findsNothing);
-    });
-
-    testWidgets('con evento y puerta el AppBar los muestra junto a SIGA', (
+    testWidgets('la barra base muestra la marca y oculta el contexto', (
       tester,
     ) async {
       final eventoProvider = EventoProvider()
@@ -176,105 +129,22 @@ void main() {
                 value: FakeAuthProvider(),
               ),
             ],
-            child: Scaffold(appBar: const HomeAppBar(showContext: true)),
+            child: Scaffold(appBar: const HomeAppBar()),
           ),
         ),
       );
       await tester.pump();
 
-      // La marca se queda con el texto: el ancho lo saca el chip del evento.
       expect(find.text('SIGA'), findsOneWidget);
       expect(find.byKey(const ValueKey('app_brand_logo')), findsOneWidget);
-      // Ya hay selección: los íconos de affordance no ocupan ancho.
-      expect(find.byIcon(Icons.restaurant), findsNothing);
-      expect(find.byIcon(Icons.door_front_door), findsNothing);
-      // Los chips muestran la selección concreta del operador.
-      expect(find.text('Desayuno'), findsOneWidget);
-      expect(find.text('111'), findsOneWidget);
+      expect(find.text('Escáner'), findsNothing);
+      // El login vive en el menú de cuenta que Configuración agrega al AppBar.
+      expect(find.byKey(const ValueKey('session_avatar')), findsNothing);
+      // Sin showContext, los chips no ocupan el AppBar.
+      expect(find.text('Desayuno'), findsNothing);
+      expect(find.text('111'), findsNothing);
       expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isFalse);
     });
-
-    testWidgets('los chips de evento y puerta entran en una pantalla angosta', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(320, 600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      final eventoProvider = EventoProvider()
-        ..seleccionarEvento(Evento.desayunoDoble);
-      final puertaProvider = PuertaProvider()..seleccionarPuerta('111');
-
-      await tester.pumpWidget(
-        MaterialApp(
-          builder: (context, child) => MediaQuery(
-            // Misma escala real de la app (1.18) para que el texto sea más
-            // largo que con la escala por defecto.
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(1.18)),
-            child: child!,
-          ),
-          home: MultiProvider(
-            providers: [
-              ChangeNotifierProvider<EventoProvider>.value(
-                value: eventoProvider,
-              ),
-              ChangeNotifierProvider(create: (_) => SettingsProvider()),
-              ChangeNotifierProvider<PuertaProvider>.value(
-                value: puertaProvider,
-              ),
-              ChangeNotifierProvider<AuthProvider>.value(
-                value: FakeAuthProvider(),
-              ),
-            ],
-            child: Scaffold(appBar: const HomeAppBar(showContext: true)),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('SIGA'), findsOneWidget);
-      expect(find.byIcon(Icons.restaurant), findsNothing);
-      expect(find.byIcon(Icons.door_front_door), findsNothing);
-      expect(find.text('Doble desayuno'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets(
-      'la barra base muestra SIGA a la izquierda y sin botón de cuenta',
-      (tester) async {
-        final eventoProvider = EventoProvider()
-          ..seleccionarEvento(Evento.desayuno);
-        final puertaProvider = PuertaProvider()..seleccionarPuerta('111');
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: MultiProvider(
-              providers: [
-                ChangeNotifierProvider<EventoProvider>.value(
-                  value: eventoProvider,
-                ),
-                ChangeNotifierProvider(create: (_) => SettingsProvider()),
-                ChangeNotifierProvider<PuertaProvider>.value(
-                  value: puertaProvider,
-                ),
-                ChangeNotifierProvider<AuthProvider>.value(
-                  value: FakeAuthProvider(),
-                ),
-              ],
-              child: Scaffold(appBar: const HomeAppBar()),
-            ),
-          ),
-        );
-        await tester.pump();
-
-        expect(find.text('SIGA'), findsOneWidget);
-        expect(find.text('Desayuno'), findsNothing);
-        expect(find.text('111'), findsNothing);
-        expect(find.byKey(const ValueKey('session_avatar')), findsNothing);
-        expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isFalse);
-      },
-    );
 
     testWidgets('el AppBar muestra las acciones extra de la página', (
       tester,

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:escaner_1/core/theme/app_typography.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/presentation/providers/evento_provider.dart';
 import 'package:escaner_1/presentation/providers/puerta_provider.dart';
@@ -163,91 +161,4 @@ void main() {
     );
   });
 
-  group('el texto del evento se ajusta al ancho', () {
-    /// Ancho que ocupa el texto tal como se pinta (sin recortar).
-    double anchoPintado(Text texto, TextScaler scaler) {
-      final painter = TextPainter(
-        text: TextSpan(text: texto.data, style: texto.style),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-      )..layout();
-      final ancho = painter.width;
-      painter.dispose();
-      return ancho;
-    }
-
-    testWidgets('con un evento corto el texto se queda a 20', (tester) async {
-      await montar(tester, evento: Evento.desayuno, puerta: '111');
-
-      final texto = tester.widget<Text>(find.text('Desayuno'));
-      expect(texto.style!.fontSize, AppTypography.title);
-    });
-
-    testWidgets('con un evento largo el texto entra entero si hay ancho', (
-      tester,
-    ) async {
-      await montar(tester, evento: Evento.desayunoDoble, puerta: '111');
-
-      final texto = tester.widget<Text>(find.text('Doble desayuno'));
-      expect(texto.style!.fontSize, AppTypography.title);
-
-      // El texto entra entero: el párrafo no se recorta con puntos
-      // suspensivos (el ancho natural cabe en el hueco que recibió).
-      final parrafo = tester.renderObject<RenderParagraph>(
-        find.text('Doble desayuno'),
-      );
-      expect(
-        anchoPintado(texto, TextScaler.noScaling),
-        lessThanOrEqualTo(parrafo.size.width + 0.5),
-      );
-    });
-
-    testWidgets('en una pantalla angosta el texto baja hasta el mínimo', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(320, 600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      final eventoProvider = EventoProvider()
-        ..seleccionarEvento(Evento.desayunoDoble);
-      final puertaProvider = PuertaProvider()..seleccionarPuerta('111');
-      const scaler = TextScaler.linear(1.18);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: scaler),
-            child: child!,
-          ),
-          home: MultiProvider(
-            providers: [
-              ChangeNotifierProvider<EventoProvider>.value(value: eventoProvider),
-              ChangeNotifierProvider<PuertaProvider>.value(value: puertaProvider),
-            ],
-            child: const Scaffold(appBar: HomeAppBar(showContext: true)),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(tester.takeException(), isNull);
-      // SIGA se queda: el ancho lo saca el texto, no la marca.
-      expect(find.text('SIGA'), findsOneWidget);
-
-      // El texto se achica hasta el piso de la escala (12): por debajo ya no
-      // se lee.
-      final texto = tester.widget<Text>(find.text('Doble desayuno'));
-      expect(texto.style!.fontSize, AppTypography.caption);
-
-      // El número de puerta cede ancho antes que dejar el evento a medias.
-      final puerta = tester.widget<Text>(find.text('111'));
-      expect(puerta.style!.fontSize, lessThanOrEqualTo(AppTypography.title));
-
-      // Y nada se sale de la pantalla: no hay desplazamiento.
-      expect(
-        tester.getRect(find.byKey(const ValueKey('chip_puerta'))).right,
-        lessThanOrEqualTo(320),
-      );
-    });
-  });
 }

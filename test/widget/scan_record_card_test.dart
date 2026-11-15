@@ -59,6 +59,8 @@ void main() {
     );
 
     expect(find.text('Ana Lopez'), findsOneWidget);
+    expect(find.text('Escaneado'), findsNothing);
+    expect(find.text('Torpedo'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -517,16 +519,21 @@ void main() {
     expect(find.text('T1118643'), findsNothing);
   });
 
-  testWidgets('la card muestra el origen del intento (Escaneado)', (
+  testWidgets('muestra el origen del intento: Escaneado o Torpedo', (
     tester,
   ) async {
-    final record = ScanRecord(
+    final base = ScanRecord(
       id: '15',
       code: 'ABC001',
       type: ScanType.solapine,
       scannedAt: DateTime(2026, 10, 9, 8),
       personaNombre: 'Pedro',
       personaSolapine: '1234',
+      eventos: const [],
+      status: ScanStatus.reserved,
+    );
+
+    final escaneado = base.copyWith(
       eventos: [
         EventoScan(
           evento: Evento.desayuno,
@@ -534,27 +541,18 @@ void main() {
           canal: CanalIngreso.escaneado,
         ),
       ],
-      status: ScanStatus.reserved,
     );
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: ScanRecordCard(record: record)),
+        home: Scaffold(body: ScanRecordCard(record: escaneado)),
       ),
     );
 
     expect(find.text('Escaneado'), findsOneWidget);
     expect(find.text('Torpedo'), findsNothing);
-  });
 
-  testWidgets('un ingreso a mano se muestra como Torpedo', (tester) async {
-    final record = ScanRecord(
-      id: '16',
-      code: 'ABC001',
-      type: ScanType.solapine,
-      scannedAt: DateTime(2026, 10, 9, 8),
-      personaNombre: 'Pedro',
-      personaSolapine: '1234',
+    final torpedo = base.copyWith(
       eventos: [
         EventoScan(
           evento: Evento.desayuno,
@@ -562,12 +560,11 @@ void main() {
           canal: CanalIngreso.manual,
         ),
       ],
-      status: ScanStatus.reserved,
     );
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: ScanRecordCard(record: record)),
+        home: Scaffold(body: ScanRecordCard(record: torpedo)),
       ),
     );
 
@@ -611,27 +608,4 @@ void main() {
     expect(find.text('Torpedo'), findsNothing);
   });
 
-  testWidgets('un registro sin eventos no muestra chip de origen', (
-    tester,
-  ) async {
-    final record = ScanRecord(
-      id: '18',
-      code: 'ABC001',
-      type: ScanType.solapine,
-      scannedAt: DateTime(2026, 10, 9, 8),
-      personaNombre: 'Pedro',
-      personaSolapine: '1234',
-      eventos: const [],
-      status: ScanStatus.reserved,
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: ScanRecordCard(record: record)),
-      ),
-    );
-
-    expect(find.text('Escaneado'), findsNothing);
-    expect(find.text('Torpedo'), findsNothing);
-  });
 }
