@@ -21,6 +21,7 @@ class HomeNavBar extends StatelessWidget {
       onDestinationSelected: onDestinationSelected,
       destinations: const [
         NavigationDestination(
+          key: ValueKey('nav_cajero'),
           // Código de barras con las esquinas de escaneo, como el diseño
           // Stitch: el ícono del Cajero no es un QR.
           icon: _NavSvgIcon(color: AppTheme.secondary),
@@ -28,11 +29,13 @@ class HomeNavBar extends StatelessWidget {
           label: 'Cajero',
         ),
         NavigationDestination(
+          key: ValueKey('nav_reporte'),
           icon: Icon(Icons.description_outlined),
           selectedIcon: Icon(Icons.description),
           label: 'Reporte',
         ),
         NavigationDestination(
+          key: ValueKey('nav_configuracion'),
           icon: Icon(Icons.settings_outlined),
           selectedIcon: Icon(Icons.settings),
           label: 'Configuración',

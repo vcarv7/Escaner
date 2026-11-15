@@ -1,13 +1,11 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/utils/export_filename_utils.dart';
 import '../../../data/services/excel_service.dart';
+import '../../../data/services/export_target.dart';
 import '../../../data/services/filter_service.dart';
 import '../../../data/services/hoja_torpedo_builder.dart';
 import '../../../data/services/pdf_service.dart';
@@ -36,6 +34,7 @@ Future<void> exportarSolapines(
   final settings = context.read<SettingsProvider>();
   final personaProvider = context.read<PersonaProvider>();
   final auth = context.read<AuthProvider>();
+  final exportTarget = context.read<ExportTarget>();
   final filtro = settings.filtro;
   final itemsFiltrados = FilterService.aplicarFiltros(
     scanProvider.records,
@@ -89,35 +88,26 @@ Future<void> exportarSolapines(
     return;
   }
 
-  final dir = await getApplicationDocumentsDirectory();
   final fileName = formato == FormatoExportacion.pdf
       ? ExportFilenameUtils.nombreReportePdf(hojas)
       : ExportFilenameUtils.nombreListaAccesos(
           filtro,
           extension: formato.extension,
         );
-  final filePath = '${dir.path}/$fileName';
 
-  final success = await _saveBytes(bytes, filePath);
+  final filePath = await exportTarget.save(bytes, fileName);
 
   if (!context.mounted) return;
-  if (success) {
-    await Share.shareXFiles([
-      XFile(filePath, mimeType: formato.mimeType),
-    ], text: formato == FormatoExportacion.pdf
-        ? 'Modelo de torpedos y autorizos exportado'
-        : 'Lista de accesos exportada');
+  if (filePath != null) {
+    await exportTarget.share(
+      filePath,
+      mimeType: formato.mimeType,
+      text: formato == FormatoExportacion.pdf
+          ? 'Modelo de torpedos y autorizos exportado'
+          : 'Lista de accesos exportada',
+    );
   } else {
     OverlayMessage.error(context, 'Error al guardar');
-  }
-}
-
-Future<bool> _saveBytes(Uint8List bytes, String filePath) async {
-  try {
-    await File(filePath).writeAsBytes(bytes);
-    return true;
-  } catch (_) {
-    return false;
   }
 }
 
