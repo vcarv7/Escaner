@@ -2,6 +2,7 @@ import 'package:excel_community/excel_community.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/utils/date_utils.dart';
+import '../../core/utils/puerta_utils.dart';
 import '../../domain/entities/scan_record.dart';
 
 Uint8List? _generateExcelBytesSync(List<ScanRecord> records) {
@@ -152,13 +153,8 @@ class ExcelService {
 
   /// Complejo y comedor codificados en el número de puerta: '121' → 'CC1' y
   /// 'C2'. Sin número válido (dato viejo) ambas celdas quedan vacías.
-  static (String, String) _complejoYComedor(String puerta) {
-    if (puerta.length < 2) return ('', '');
-    final complejo = int.tryParse(puerta[0]);
-    final comedor = int.tryParse(puerta[1]);
-    if (complejo == null || comedor == null) return ('', '');
-    return ('CC$complejo', 'C$comedor');
-  }
+  static (String, String) _complejoYComedor(String puerta) =>
+      PuertaUtils.complejoYComedor(puerta);
 
   static Future<Uint8List?> generateExcelBytes(List<ScanRecord> records) async {
     return compute(_generateExcelBytesSync, records);

@@ -176,7 +176,8 @@ class _HomePageState extends State<HomePage> {
 
   void _showAddManualDialog() => AddManualDialog.show(
     context,
-    (code) => registrarScan(context, code, manual: true),
+    (code, motivo) =>
+        registrarScan(context, code, manual: true, motivo: motivo),
   );
 
   /// Iconos del AppBar de Reporte: fecha, evento y puerta abren sus diálogos

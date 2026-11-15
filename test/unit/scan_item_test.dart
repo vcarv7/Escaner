@@ -22,7 +22,8 @@ void main() {
         expect(record.scannedAt, equals(now));
         expect(record.eventos, isEmpty);
         expect(record.status, equals(ScanStatus.reserved));
-        expect(record.categoriaResidente, equals(1));
+        // Sin residencia conocida no se marca interno.
+        expect(record.categoriaResidente, isNull);
       });
 
       test('creates ScanRecord with all fields', () {
@@ -463,6 +464,27 @@ void main() {
       // Dato viejo sin el campo: entró por cámara (no hay forma de saberlo).
       final jsonViejo = manual.toJson()..remove('canal');
       expect(EventoScan.fromJson(jsonViejo).canal, CanalIngreso.escaneado);
+    });
+
+    test('el motivo viaja en el JSON y por defecto es null', () {
+      final manual = EventoScan(
+        evento: Evento.almuerzo,
+        timestamp: DateTime(2026, 10, 9, 12),
+        canal: CanalIngreso.manual,
+        motivo: 'Solapín no legible',
+      );
+
+      expect(
+        EventoScan.fromJson(manual.toJson()).motivo,
+        'Solapín no legible',
+      );
+
+      // Un escaneo (o un registro viejo) no tiene motivo que reconstruir.
+      final sinMotivo = EventoScan(
+        evento: Evento.almuerzo,
+        timestamp: DateTime(2026, 10, 9, 12),
+      );
+      expect(EventoScan.fromJson(sinMotivo.toJson()).motivo, isNull);
     });
   });
 

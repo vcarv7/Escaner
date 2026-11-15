@@ -1,10 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:async';
+import '../../domain/entities/categoria.dart';
 import '../../domain/entities/persona.dart';
 import '../../domain/repositories/persona_repository.dart';
 import '../../data/repositories/persona_repository_impl.dart';
+import '../../data/datasources/categoria_api_datasource.dart';
 import '../../data/datasources/persona_api_datasource.dart';
+import '../../data/services/categoria_cache_service.dart';
 import '../../data/services/persona_cache_service.dart';
 import '../../data/services/foto_persona_service.dart';
 import '../../data/services/api_client.dart';
@@ -18,11 +21,17 @@ enum PersonaListStatus { cargando, lista, vacia, error }
 class PersonaProvider extends ChangeNotifier {
   final PersonaRepository _repository;
   final PersonaCacheService _cacheService;
+  final CategoriaCacheService _categoriaCache;
   final FotoPersonaService _fotoService;
 
   List<Persona> _personas = [];
   Map<String, Persona> _byCodigoSolapin = {};
   Map<String, Persona> _bySolapin = {};
+  Map<String, Persona> _byId = {};
+
+  /// Nomenclador de categorías por id. Sin esto el PDF oficial no puede
+  /// clasificar: la persona solo trae el id de su categoría.
+  Map<int, Categoria> _categoriasPorId = {};
   bool _isLoading = false;
   bool _isSyncing = false;
   bool _isCancelling = false;
@@ -112,14 +121,18 @@ class PersonaProvider extends ChangeNotifier {
   PersonaProvider({
     PersonaRepository? repository,
     PersonaCacheService? cacheService,
+    CategoriaCacheService? categoriaCacheService,
     FotoPersonaService? fotoService,
   }) : _repository =
            repository ??
            PersonaRepositoryImpl(
              PersonaApiDatasource(ApiClient()),
              PersonaCacheService(),
+             categoriaDatasource: CategoriaApiDatasource(ApiClient()),
+             categoriaCache: CategoriaCacheService(),
            ),
        _cacheService = cacheService ?? PersonaCacheService(),
+       _categoriaCache = categoriaCacheService ?? CategoriaCacheService(),
        _fotoService = fotoService ?? FotoPersonaService();
 
   Future<void> init() async {
@@ -138,6 +151,7 @@ class PersonaProvider extends ChangeNotifier {
     try {
       _personas = await _repository.getAllPersonas();
       _buildIndexes(_personas);
+      await _cargarCategorias();
       _totalCount = _personas.length;
       final hasCache = await _repository.hasCache();
       if (hasCache) {
@@ -214,6 +228,9 @@ class PersonaProvider extends ChangeNotifier {
       );
       _personas = result.personas;
       _buildIndexes(_personas);
+      // El repositorio acaba de guardar el nomenclador en disco junto con las
+      // personas; se relee para que el export lo tenga al día.
+      await _cargarCategorias();
       // Lo que ve el operador es lo real en disco, no el `count` del
       // servidor (puede incluir registros sin código que se descartan).
       _totalCount = result.personas.length;
@@ -424,9 +441,36 @@ class PersonaProvider extends ChangeNotifier {
     return _byCodigoSolapin[lower] ?? _bySolapin[lower];
   }
 
+  /// Nombre de la categoría de una persona (`visitante`, `estudiante`...).
+  ///
+  /// La hoja oficial clasifica por NOMBRE y no por id: los ids del nomenclador
+  /// los edita el admin. Devuelve `null` si la persona no está en el catálogo
+  /// o si el nomenclador todavía no se descargó; en ese caso el export
+  /// clasifica por residencia.
+  String? categoriaNombreDe(String? personaId) {
+    final id = _byId[personaId]?.categoriaId;
+    if (id == null) return null;
+    final nombre = _categoriasPorId[id]?.nombre.trim();
+    return (nombre == null || nombre.isEmpty) ? null : nombre;
+  }
+
+  /// Relee el nomenclador del disco. Un fallo deja el mapa anterior: es un
+  /// catálogo auxiliar, nunca debe tumbar la carga del catálogo de personas.
+  Future<void> _cargarCategorias() async {
+    try {
+      final categorias = await _categoriaCache.loadCache();
+      _categoriasPorId = {
+        for (final categoria in categorias) categoria.id: categoria,
+      };
+    } catch (_) {
+      // Se conserva el mapa previo.
+    }
+  }
+
   void _buildIndexes(List<Persona> personas) {
     _byCodigoSolapin = {};
     _bySolapin = {};
+    _byId = {};
     for (final persona in personas) {
       if (persona.codigoSolapin.isNotEmpty) {
         _byCodigoSolapin[persona.codigoSolapin.toLowerCase()] = persona;
@@ -434,6 +478,8 @@ class PersonaProvider extends ChangeNotifier {
       if (persona.solapin.isNotEmpty) {
         _bySolapin[persona.solapin.toLowerCase()] = persona;
       }
+      final id = persona.idPersona.trim();
+      if (id.isNotEmpty) _byId[id] = persona;
     }
   }
 }

@@ -250,7 +250,12 @@ class PersonaApiDatasource {
     // Área de la persona: el listado la entrega como `nombreEstructura`
     // (nombre de su estructura organizativa); vacía si no tiene estructura.
     final area = json['nombreEstructura']?.toString() ?? '';
-    final categoriaResidente = json['categoriaResidente'] as int? ?? 1;
+    // Residencia: 1 = interno, 2 = externo. Se guarda tal cual, incluido null:
+    // el backend cuenta la residencia desconocida como externa.
+    final categoriaResidente = json['categoriaResidente'] as int?;
+    // Categoría de persona (NCategoria). Solo el id: el nombre sale del
+    // nomenclador que se descarga en la misma sincronización.
+    final categoriaId = json['categoria'] as int?;
     // La API entrega camelCase: `fotoUrl` (mini de Fototeca).
     final fotoUrl = json['fotoUrl']?.toString();
     // CI (cédula): sus primeros 6 dígitos son la fecha de nacimiento, y de
@@ -265,6 +270,7 @@ class PersonaApiDatasource {
       nombreCompleto: nombreCompleto,
       area: area,
       categoriaResidente: categoriaResidente,
+      categoriaId: categoriaId,
       ci: (ci == null || ci.trim().isEmpty) ? null : ci.trim(),
       fotoUrl: (fotoUrl == null || fotoUrl.isEmpty) ? null : fotoUrl,
     );

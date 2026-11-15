@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/motivo_manual.dart';
+
 class AddManualDialog extends StatefulWidget {
-  final void Function(String) onAdd;
+  /// Recibe el código escrito y el motivo ya resuelto: la etiqueta fija o el
+  /// texto libre cuando se eligió "Otro".
+  final void Function(String codigo, String motivo) onAdd;
 
   const AddManualDialog({super.key, required this.onAdd});
 
-  static Future<void> show(BuildContext context, void Function(String) onAdd) {
+  static Future<void> show(
+    BuildContext context,
+    void Function(String codigo, String motivo) onAdd,
+  ) {
     return showDialog(
       context: context,
       builder: (context) => AddManualDialog(onAdd: onAdd),
@@ -17,22 +24,42 @@ class AddManualDialog extends StatefulWidget {
 }
 
 class _AddManualDialogState extends State<AddManualDialog> {
-  final TextEditingController _controller = TextEditingController();
-  final FocusNode _focusNode = FocusNode();
+  final TextEditingController _codigoController = TextEditingController();
+  final TextEditingController _otroController = TextEditingController();
+  final FocusNode _codigoFocus = FocusNode();
+
+  String? _motivo;
+
+  bool get _esOtro => _motivo == MotivoManual.otro;
+
+  /// Lo que se guarda en la hoja: la etiqueta fija o el texto de "Otro".
+  String get _motivoFinal =>
+      _esOtro ? _otroController.text.trim() : (_motivo ?? '');
+
+  /// El motivo es obligatorio: la columna MOTIVO de la hoja oficial no puede
+  /// quedar vacía en un ingreso manual. Con "Otro" también hace falta el
+  /// texto, porque "Otro" no es un motivo.
+  bool get _puedeAgregar {
+    if (_codigoController.text.trim().isEmpty) return false;
+    if (_motivo == null) return false;
+    if (_esOtro && _otroController.text.trim().isEmpty) return false;
+    return true;
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
-    _focusNode.dispose();
+    _codigoController.dispose();
+    _otroController.dispose();
+    _codigoFocus.dispose();
     super.dispose();
   }
 
   void _submit() {
-    final text = _controller.text.trim();
+    if (!_puedeAgregar) return;
+    final codigo = _codigoController.text.trim();
+    final motivo = _motivoFinal;
     Navigator.of(context).pop();
-    if (text.isNotEmpty) {
-      widget.onAdd(text);
-    }
+    widget.onAdd(codigo, motivo);
   }
 
   @override
@@ -44,23 +71,77 @@ class _AddManualDialogState extends State<AddManualDialog> {
       content: SingleChildScrollView(
         child: Padding(
           padding: EdgeInsets.only(bottom: viewInsets.bottom > 0 ? 8 : 0),
-          child: Semantics(
-            label: 'Ingresa el número de solapín',
-            child: TextField(
-              controller: _controller,
-              focusNode: _focusNode,
-              style: const TextStyle(fontSize: 20),
-              decoration: const InputDecoration(
-                hintText: 'Ingresa el número de solapín',
-                hintStyle: TextStyle(fontSize: 16),
-                border: OutlineInputBorder(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                label: 'Ingresa el número de solapín',
+                child: TextField(
+                  controller: _codigoController,
+                  focusNode: _codigoFocus,
+                  style: const TextStyle(fontSize: 20),
+                  decoration: const InputDecoration(
+                    hintText: 'Ingresa el número de solapín',
+                    hintStyle: TextStyle(fontSize: 16),
+                    border: OutlineInputBorder(),
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                  keyboardType: TextInputType.visiblePassword,
+                  autofocus: true,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) => setState(() {}),
+                ),
               ),
-              textCapitalization: TextCapitalization.characters,
-              keyboardType: TextInputType.visiblePassword,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-            ),
+              const SizedBox(height: 12),
+              Semantics(
+                label: 'Motivo del ingreso manual',
+                child: DropdownButtonFormField<String>(
+                  initialValue: _motivo,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Motivo',
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  items: MotivoManual.opciones
+                      .map(
+                        (motivo) => DropdownMenuItem(
+                          value: motivo,
+                          child: Text(
+                            motivo,
+                            style: const TextStyle(fontSize: 14),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) => setState(() => _motivo = value),
+                ),
+              ),
+              if (_esOtro) ...[
+                const SizedBox(height: 12),
+                Semantics(
+                  label: 'Escribe el motivo del ingreso manual',
+                  child: TextField(
+                    controller: _otroController,
+                    style: const TextStyle(fontSize: 16),
+                    decoration: const InputDecoration(
+                      hintText: 'Escribe el motivo',
+                      hintStyle: TextStyle(fontSize: 14),
+                      border: OutlineInputBorder(),
+                    ),
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _submit(),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -75,7 +156,7 @@ class _AddManualDialogState extends State<AddManualDialog> {
         Semantics(
           label: 'Agregar Solapín manualmente',
           child: TextButton(
-            onPressed: _submit,
+            onPressed: _puedeAgregar ? _submit : null,
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.primary,
             ),

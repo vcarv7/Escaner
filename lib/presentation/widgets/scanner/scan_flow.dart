@@ -23,6 +23,7 @@ Future<void> registrarScan(
   BuildContext context,
   String code, {
   bool manual = false,
+  String? motivo,
 }) async {
   // Un barcode puede traer espacios o saltos de línea: normalizar UNA vez
   // acá para que validación, registro y feedback usen el mismo valor.
@@ -84,6 +85,7 @@ Future<void> registrarScan(
     personaProvider,
     permitirDesconocido: manual,
     manual: manual,
+    motivo: manual ? motivo : null,
   );
 
   _showScanFeedback(context, outcome);
