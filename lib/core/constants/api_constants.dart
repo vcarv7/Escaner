@@ -16,6 +16,20 @@ class ApiConstants {
   static const String authVerify = '/api/v1/auth/token/verify/';
   static const String personas = '/api/v1/base/personas/';
 
+  /// Nomenclador de categorías de persona. Se descarga dentro de la misma
+  /// sincronización de personas, sin botón ni fase propia: el `categoria` que
+  /// trae cada persona es un id y sin este catálogo no se puede clasificar.
+  static const String categorias = '/api/v1/base/categorias/';
+
+  /// Registros por página para el nomenclador de categorías. El backend topa
+  /// `page_size` en 200; con 13 categorías en producción sobra una página.
+  static const int categoriasPageSize = 200;
+
+  /// Tope de seguridad de páginas del nomenclador: si el backend devolviera
+  /// `next` apuntando a sí mismo, el bucle terminaría igual.
+  static const int categoriasMaxPaginas = 10;
+
+
   /// Registros por página solicitados al descargar personas.
   ///
   /// El backend la valida con un tope propio: peticiones con `page_size > 200`

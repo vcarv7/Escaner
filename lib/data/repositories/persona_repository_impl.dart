@@ -1,18 +1,30 @@
 import '../../domain/repositories/persona_repository.dart';
 import '../../domain/entities/persona.dart';
+import '../datasources/categoria_api_datasource.dart';
 import '../datasources/persona_api_datasource.dart';
+import '../services/categoria_cache_service.dart';
 import '../services/persona_cache_service.dart';
 import 'package:dio/dio.dart';
 
 class PersonaRepositoryImpl implements PersonaRepository {
   final PersonaApiDatasource _apiDatasource;
   final PersonaCacheService _cacheService;
+  final CategoriaApiDatasource? _categoriaDatasource;
+  final CategoriaCacheService? _categoriaCache;
 
   List<Persona>? _cachedPersonas;
   Map<String, Persona>? _byCodigoSolapin;
   Map<String, Persona>? _bySolapin;
 
-  PersonaRepositoryImpl(this._apiDatasource, this._cacheService);
+  /// Las dependencias del nomenclador son opcionales para no romper a los
+  /// mocks/tests que solo ejercitan el catálogo de personas.
+  PersonaRepositoryImpl(
+    this._apiDatasource,
+    this._cacheService, {
+    CategoriaApiDatasource? categoriaDatasource,
+    CategoriaCacheService? categoriaCache,
+  }) : _categoriaDatasource = categoriaDatasource,
+       _categoriaCache = categoriaCache;
 
   /// Solo memoria → disco. Jamás red.
   ///
@@ -64,7 +76,28 @@ class PersonaRepositoryImpl implements PersonaRepository {
     _cachedPersonas = result.personas;
     _buildIndexes(result.personas);
 
+    // El nomenclador viaja en la misma sincronización, sin botón ni fase
+    // propia. Si falla, la sincronización de personas NO falla: el catálogo
+    // auxiliar se reintenta en el próximo sync y mientras tanto se usa el
+    // que ya esté en disco. Sin categorías el PDF clasifica por residencia.
+    await _sincronizarCategorias(cancelToken: cancelToken);
+
     return result;
+  }
+
+  Future<void> _sincronizarCategorias({CancelToken? cancelToken}) async {
+    final datasource = _categoriaDatasource;
+    final cache = _categoriaCache;
+    if (datasource == null || cache == null) return;
+
+    try {
+      final categorias = await datasource.fetchAll(cancelToken: cancelToken);
+      if (categorias.isEmpty) return;
+      await cache.saveCache(categorias);
+    } catch (_) {
+      // Catálogo auxiliar: un fallo no invalida las personas ya descargadas.
+      // El caché previo (si existe) sigue sirviendo para clasificar.
+    }
   }
 
   @override

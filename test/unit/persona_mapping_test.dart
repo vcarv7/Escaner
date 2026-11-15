@@ -59,7 +59,8 @@ void main() {
       expect(sinCodigos.nombreCompleto, 'X');
       expect(sinCodigos.codigoSolapin, isEmpty);
       expect(sinCodigos.solapin, isEmpty);
-      expect(sinCodigos.categoriaResidente, 1);
+      // Sin el campo no se asume interno: desconocido = externo.
+      expect(sinCodigos.categoriaResidente, isNull);
 
       final vacia = PersonaApiDatasource.mapToPersona({});
       expect(vacia.idPersona, isEmpty);

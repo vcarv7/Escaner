@@ -8,7 +8,21 @@ class Persona {
   /// listado del API. La usa el export de la lista de accesos.
   final String area;
 
-  final int categoriaResidente;
+  /// Categoría de residencia: 1 = interno, 2 = externo.
+  ///
+  /// `null` = no lo trae. El backend cuenta la residencia desconocida como
+  /// EXTERNA ("an unknown residence counts as externo", en el parte diario),
+  /// así que aquí no se rellena con 1: un `?? 1` marcaba interno a todo el que
+  /// viniera sin el campo.
+  final int? categoriaResidente;
+
+  /// Id de la categoría de persona (`NCategoria`): 1 = estudiante, 2 =
+  /// trabajador, 5 = familiar, 28 = torpedo, y las demás del nomenclador
+  /// (visitante, profesor, directivo...). Viene del API como `categoria`.
+  ///
+  /// Solo es un id: el nombre se resuelve con el nomenclador que se descarga en
+  /// la misma sincronización (`CategoriaCacheService`).
+  final int? categoriaId;
 
   /// CI (cédula de identidad) de la persona. Sus primeros 6 dígitos son la
   /// fecha de nacimiento (`YYMMDD`): de ahí sale la edad que muestra la card.
@@ -25,7 +39,8 @@ class Persona {
     required this.solapin,
     required this.nombreCompleto,
     this.area = '',
-    this.categoriaResidente = 1,
+    this.categoriaResidente,
+    this.categoriaId,
     this.ci,
     this.fotoUrl,
   });
@@ -37,7 +52,8 @@ class Persona {
       solapin: map['solapin'] as String? ?? '',
       nombreCompleto: map['nombreCompleto'] as String? ?? '',
       area: map['area'] as String? ?? '',
-      categoriaResidente: map['categoriaResidente'] as int? ?? 1,
+      categoriaResidente: map['categoriaResidente'] as int?,
+      categoriaId: map['categoriaId'] as int?,
       ci: map['ci'] as String?,
       fotoUrl: map['fotoUrl'] as String?,
     );
@@ -51,6 +67,7 @@ class Persona {
       'nombreCompleto': nombreCompleto,
       'area': area,
       'categoriaResidente': categoriaResidente,
+      'categoriaId': categoriaId,
       'ci': ci,
       'fotoUrl': fotoUrl,
     };

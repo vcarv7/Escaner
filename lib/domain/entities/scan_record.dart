@@ -52,6 +52,14 @@ class EventoScan {
   /// (sin el campo) se leen como escaneados: no hay forma de reconstruirlo.
   final CanalIngreso canal;
 
+  /// Motivo del ingreso manual (el "torpedo" del comedor): qué pasó con esa
+  /// persona que no pudo pasar por el flujo normal.
+  ///
+  /// Es por INTENTO y no por registro: la misma persona puede entrar a mano un
+  /// evento y por cámara otro, y el motivo solo aplica al manual. Los escaneos
+  /// y los registros viejos lo dejan vacío.
+  final String? motivo;
+
   const EventoScan({
     required this.evento,
     required this.timestamp,
@@ -59,6 +67,7 @@ class EventoScan {
     this.status = ScanStatus.reserved,
     this.origen = OrigenScan.local,
     this.canal = CanalIngreso.escaneado,
+    this.motivo,
   });
 
   Map<String, dynamic> toJson() => {
@@ -70,6 +79,7 @@ class EventoScan {
     'status': status.name,
     'origen': origen.name,
     'canal': canal.name,
+    'motivo': motivo,
   };
 
   factory EventoScan.fromJson(Map<String, dynamic> json) => EventoScan(
@@ -92,6 +102,7 @@ class EventoScan {
       (c) => c.name == json['canal'],
       orElse: () => CanalIngreso.escaneado,
     ),
+    motivo: json['motivo'] as String?,
   );
 }
 
@@ -117,7 +128,11 @@ class ScanRecord {
   /// de sus primeros 6 dígitos sale la edad que muestra la card del Cajero.
   final String? personaCi;
 
-  final int categoriaResidente;
+  /// Residencia de la persona al momento del escaneo: 1 = interno, 2 = externo.
+  ///
+  /// `null` = no se sabía. No se rellena con 1: el backend cuenta la residencia
+  /// desconocida como externa, y un `?? 1` marcaba interno a quien no lo traía.
+  final int? categoriaResidente;
   final List<EventoScan> eventos;
   final ScanStatus status;
 
@@ -131,7 +146,7 @@ class ScanRecord {
     this.personaNombre,
     this.personaArea,
     this.personaCi,
-    this.categoriaResidente = 1,
+    this.categoriaResidente,
     required this.eventos,
     required this.status,
   });
@@ -348,7 +363,7 @@ class ScanRecord {
     personaNombre: json['personaNombre'] as String?,
     personaArea: json['personaArea'] as String?,
     personaCi: json['personaCi'] as String?,
-    categoriaResidente: json['categoriaResidente'] as int? ?? 1,
+    categoriaResidente: json['categoriaResidente'] as int?,
     eventos: (json['eventos'] as List<dynamic>?)
         ?.map((e) => EventoScan.fromJson(e as Map<String, dynamic>))
         .toList() ?? [],
