@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
-import '../../data/services/storage_service.dart';
+import '../../data/services/scan_record_store.dart';
 import '../../data/services/auto_delete_service.dart';
 import '../../data/services/excel_import_service.dart';
 import '../../data/services/import_merge_service.dart';
@@ -27,6 +27,11 @@ enum ScanOutcome {
 }
 
 class ScanProvider extends ChangeNotifier {
+  ScanProvider({ScanRecordStore? store})
+      : _store = store ?? const SecureScanRecordStore();
+
+  final ScanRecordStore _store;
+
   List<ScanRecord> _records = [];
   bool _isLoading = true;
   bool _initialized = false;
@@ -51,7 +56,7 @@ class ScanProvider extends ChangeNotifier {
   Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
-    _records = await StorageService.loadRecords();
+    _records = await _store.load();
     _isLoading = false;
     _applyAutoDelete();
     _autoDeleteTimer =
@@ -299,7 +304,7 @@ class ScanProvider extends ChangeNotifier {
 
   void _saveRecords() {
     _encolarSave(() async {
-      await StorageService.saveRecords(_records);
+      await _store.save(_records);
     });
   }
 }
