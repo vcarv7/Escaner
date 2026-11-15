@@ -6,148 +6,122 @@ import 'package:escaner_1/domain/entities/scan_record.dart';
 void main() {
   group('ValidationUtils', () {
     group('isValidSolapine', () {
-      test('returns true for valid solapine with 5 characters', () {
-        expect(ValidationUtils.isValidSolapine('ABC12'), isTrue);
+      test('acepta longitudes de 5 a 15 con al menos un dígito', () {
+        const validos = [
+          'ABC12', // 5
+          'ABC1234567', // 10
+          'ABC123456789012', // 15
+          '12345',
+          'AbC12',
+        ];
+
+        for (final codigo in validos) {
+          expect(
+            ValidationUtils.isValidSolapine(codigo),
+            isTrue,
+            reason: 'debería aceptar "$codigo"',
+          );
+        }
       });
 
-      test('returns true for valid solapine with 10 characters', () {
-        expect(ValidationUtils.isValidSolapine('ABC1234567'), isTrue);
-      });
+      test('rechaza vacío, longitudes fuera de rango y códigos sin dígitos',
+          () {
+        const invalidos = [
+          '',
+          'AB12', // menos de 5
+          'ABC1234567890123', // más de 15
+          'ABCDE', // sin dígitos: eso es una tarjeta
+        ];
 
-      test('returns true for valid solapine with 15 characters', () {
-        expect(ValidationUtils.isValidSolapine('ABC123456789012'), isTrue);
-      });
-
-      test('returns false for empty string', () {
-        expect(ValidationUtils.isValidSolapine(''), isFalse);
-      });
-
-      test('returns false for string shorter than 5 characters', () {
-        expect(ValidationUtils.isValidSolapine('AB12'), isFalse);
-      });
-
-      test('returns false for string longer than 15 characters', () {
-        expect(ValidationUtils.isValidSolapine('ABC1234567890123'), isFalse);
-      });
-
-      test('returns true for string with only numbers', () {
-        expect(ValidationUtils.isValidSolapine('12345'), isTrue);
-      });
-
-      test('returns true for string with mixed case', () {
-        expect(ValidationUtils.isValidSolapine('AbC12'), isTrue);
+        for (final codigo in invalidos) {
+          expect(
+            ValidationUtils.isValidSolapine(codigo),
+            isFalse,
+            reason: 'debería rechazar "$codigo"',
+          );
+        }
       });
     });
 
     group('isValidTarjeta', () {
-      test('returns true for valid tarjeta with only letters', () {
-        expect(ValidationUtils.isValidTarjeta('ABCDEF'), isTrue);
+      test('acepta solo letras entre 5 y 15 caracteres', () {
+        const validas = ['ABCDE', 'ABCDEF', 'ABCDEFGHIJKLMNO'];
+
+        for (final codigo in validas) {
+          expect(
+            ValidationUtils.isValidTarjeta(codigo),
+            isTrue,
+            reason: 'debería aceptar "$codigo"',
+          );
+        }
       });
 
-      test('returns true for valid tarjeta with minimum length', () {
-        expect(ValidationUtils.isValidTarjeta('ABCDE'), isTrue);
-      });
+      test('rechaza números, vacío y longitudes fuera de rango', () {
+        const invalidas = [
+          '',
+          'ABC12',
+          'ABCD',
+          'ABCDEFGHIJKLMNOP',
+          'A',
+        ];
 
-      test('returns true for valid tarjeta with maximum length', () {
-        expect(ValidationUtils.isValidTarjeta('ABCDEFGHIJKLMNO'), isTrue);
-      });
-
-      test('returns false for empty string', () {
-        expect(ValidationUtils.isValidTarjeta(''), isFalse);
-      });
-
-      test('returns false for string with numbers', () {
-        expect(ValidationUtils.isValidTarjeta('ABC12'), isFalse);
-      });
-
-      test('returns false for string shorter than 5 characters', () {
-        expect(ValidationUtils.isValidTarjeta('ABCD'), isFalse);
-      });
-
-      test('returns false for string longer than 15 characters', () {
-        expect(ValidationUtils.isValidTarjeta('ABCDEFGHIJKLMNOP'), isFalse);
-      });
-
-      test('returns false for single letter string', () {
-        expect(ValidationUtils.isValidTarjeta('A'), isFalse);
+        for (final codigo in invalidas) {
+          expect(
+            ValidationUtils.isValidTarjeta(codigo),
+            isFalse,
+            reason: 'debería rechazar "$codigo"',
+          );
+        }
       });
     });
 
     group('isValidCode', () {
-      test('returns true for valid solapine', () {
+      test('acepta solapines y tarjetas válidas y rechaza el resto', () {
         expect(ValidationUtils.isValidCode('ABC12'), isTrue);
-      });
-
-      test('returns true for valid tarjeta', () {
         expect(ValidationUtils.isValidCode('ABCDEF'), isTrue);
-      });
-
-      test('returns false for invalid code', () {
         expect(ValidationUtils.isValidCode('AB'), isFalse);
-      });
-
-      test('returns false for empty string', () {
         expect(ValidationUtils.isValidCode(''), isFalse);
+        expect(ValidationUtils.isValidCode('ABC1234567890123'), isFalse);
       });
     });
 
     group('detectType', () {
-      test('returns ScanType.tarjeta for valid tarjeta', () {
+      test('distingue tarjeta de solapín y usa solapín como fallback', () {
         expect(ValidationUtils.detectType('ABCDEF'), equals(ScanType.tarjeta));
-      });
-
-      test('returns ScanType.solapine for valid solapine', () {
         expect(ValidationUtils.detectType('ABC123'), equals(ScanType.solapine));
-      });
-
-      test('returns ScanType.solapine for invalid code', () {
         expect(ValidationUtils.detectType('AB'), equals(ScanType.solapine));
       });
     });
 
     group('validateCode', () {
-      test('returns null for valid code', () {
+      test('devuelve null para códigos válidos y el mensaje unificado para inválidos',
+          () {
         expect(ValidationUtils.validateCode('ABC12'), isNull);
-      });
-
-      test('returns the unified message for empty string', () {
-        expect(
-          ValidationUtils.validateCode(''),
-          equals(AppConstants.solapinInvalidoMensaje),
-        );
-      });
-
-      test('returns the unified message for short code', () {
-        expect(
-          ValidationUtils.validateCode('AB'),
-          equals(AppConstants.solapinInvalidoMensaje),
-        );
-      });
-
-      test('returns the unified message for long code', () {
-        expect(
-          ValidationUtils.validateCode('ABC1234567890123'),
-          equals(AppConstants.solapinInvalidoMensaje),
-        );
-      });
-
-      test('returns null for valid tarjeta code', () {
         expect(ValidationUtils.validateCode('ABCDEF'), isNull);
-      });
 
-      test('the unified message spells Solapín with an accent', () {
+        for (final codigo in ['', 'AB', 'ABC1234567890123']) {
+          expect(
+            ValidationUtils.validateCode(codigo),
+            equals(AppConstants.solapinInvalidoMensaje),
+            reason: 'debería rechazar "$codigo" con el mensaje unificado',
+          );
+        }
+
         expect(AppConstants.solapinInvalidoMensaje, contains('Solapín'));
-        expect(AppConstants.solapinInvalidoMensaje, isNot(contains('Solapin ')));
+        expect(
+          AppConstants.solapinInvalidoMensaje,
+          isNot(contains('Solapin ')),
+        );
       });
     });
 
     group('minLength and maxLength', () {
-      test('minLength returns 5', () {
+      test('minLength y maxLength coinciden con las constantes de la app',
+          () {
         expect(ValidationUtils.minLength, equals(5));
-      });
-
-      test('maxLength returns 15', () {
         expect(ValidationUtils.maxLength, equals(15));
+        expect(ValidationUtils.minLength, equals(AppConstants.minCodeLength));
+        expect(ValidationUtils.maxLength, equals(AppConstants.maxCodeLength));
       });
     });
   });

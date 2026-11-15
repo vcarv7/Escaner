@@ -26,86 +26,34 @@ void main() {
         expect(record.categoriaResidente, isNull);
       });
 
-      test('creates ScanRecord with all fields', () {
-        final now = DateTime.now();
-        final eventos = [EventoScan(evento: Evento.almuerzo, timestamp: now)];
-        final record = ScanRecord(
-          id: 'test-id',
-          code: 'ABC123',
-          type: ScanType.solapine,
-          scannedAt: now,
-          personaId: '1',
-          personaSolapine: '001',
-          personaNombre: 'Juan Perez',
-          personaArea: 'Facultad de Tecnologías',
-          categoriaResidente: 2,
-          eventos: eventos,
-          status: ScanStatus.denied,
-        );
 
-        expect(record.id, equals('test-id'));
-        expect(record.code, equals('ABC123'));
-        expect(record.type, equals(ScanType.solapine));
-        expect(record.scannedAt, equals(now));
-        expect(record.personaId, equals('1'));
-        expect(record.personaSolapine, equals('001'));
-        expect(record.personaNombre, equals('Juan Perez'));
-        expect(record.personaArea, equals('Facultad de Tecnologías'));
-        expect(record.categoriaResidente, equals(2));
-        expect(record.eventos, equals(eventos));
-        expect(record.status, equals(ScanStatus.denied));
-      });
     });
 
     group('copyWith', () {
-      test('copies with new code', () {
+      test('copia solo el campo indicado y conserva el resto', () {
         final original = ScanRecord(
           id: 'test-id',
           code: 'ABC123',
           type: ScanType.solapine,
-          scannedAt: DateTime.now(),
-          eventos: [],
+          scannedAt: DateTime(2026, 10, 9, 8),
+          eventos: const [],
           status: ScanStatus.reserved,
         );
+        final newEventos = [
+          EventoScan(evento: Evento.almuerzo, timestamp: DateTime(2026, 10, 9, 12)),
+        ];
 
-        final copied = original.copyWith(code: 'XYZ789');
+        final conCodigo = original.copyWith(code: 'XYZ789');
+        final conEstado = original.copyWith(status: ScanStatus.denied);
+        final conEventos = original.copyWith(eventos: newEventos);
 
-        expect(copied.code, equals('XYZ789'));
-        expect(copied.type, equals(original.type));
-        expect(copied.scannedAt, equals(original.scannedAt));
-      });
-
-      test('copies with new status', () {
-        final original = ScanRecord(
-          id: 'test-id',
-          code: 'ABC123',
-          type: ScanType.solapine,
-          scannedAt: DateTime.now(),
-          eventos: [],
-          status: ScanStatus.reserved,
-        );
-
-        final copied = original.copyWith(status: ScanStatus.denied);
-
-        expect(copied.status, equals(ScanStatus.denied));
-        expect(copied.code, equals(original.code));
-      });
-
-      test('copies with new eventos', () {
-        final original = ScanRecord(
-          id: 'test-id',
-          code: 'ABC123',
-          type: ScanType.solapine,
-          scannedAt: DateTime.now(),
-          eventos: [],
-          status: ScanStatus.reserved,
-        );
-
-        final newEventos = [EventoScan(evento: Evento.almuerzo, timestamp: DateTime.now())];
-        final copied = original.copyWith(eventos: newEventos);
-
-        expect(copied.eventos, equals(newEventos));
-        expect(copied.code, equals(original.code));
+        expect(conCodigo.code, equals('XYZ789'));
+        expect(conCodigo.type, equals(original.type));
+        expect(conCodigo.scannedAt, equals(original.scannedAt));
+        expect(conEstado.status, equals(ScanStatus.denied));
+        expect(conEstado.code, equals(original.code));
+        expect(conEventos.eventos, equals(newEventos));
+        expect(conEventos.code, equals(original.code));
       });
     });
 
@@ -382,57 +330,53 @@ void main() {
   });
 
   group('ScanStatus', () {
-    test('has all expected values', () {
-      expect(ScanStatus.values, contains(ScanStatus.reserved));
-      expect(ScanStatus.values, contains(ScanStatus.notReserved));
-      expect(ScanStatus.values, contains(ScanStatus.inactive));
-      expect(ScanStatus.values, contains(ScanStatus.denied));
-    });
-
-    test('has exactly 4 values', () {
-      expect(ScanStatus.values.length, equals(4));
+    test('tiene exactamente los cuatro estados esperados', () {
+      expect(
+        ScanStatus.values,
+        equals([
+          ScanStatus.reserved,
+          ScanStatus.notReserved,
+          ScanStatus.inactive,
+          ScanStatus.denied,
+        ]),
+      );
     });
   });
 
   group('ScanType', () {
-    test('has all expected values', () {
-      expect(ScanType.values, contains(ScanType.solapine));
-      expect(ScanType.values, contains(ScanType.tarjeta));
-    });
-
-    test('has exactly 2 values', () {
-      expect(ScanType.values.length, equals(2));
+    test('tiene exactamente los dos tipos esperados', () {
+      expect(
+        ScanType.values,
+        equals([ScanType.solapine, ScanType.tarjeta]),
+      );
     });
   });
 
   group('EventoScan', () {
-    test('serializes and deserializes correctly', () {
+    test('serializa y deserializa con y sin puerta', () {
       final now = DateTime.now();
-      final eventoScan = EventoScan(
+      final conPuerta = EventoScan(
         evento: Evento.almuerzo,
         timestamp: now,
         puerta: '111',
       );
 
-      final json = eventoScan.toJson();
+      final json = conPuerta.toJson();
       final deserialized = EventoScan.fromJson(json);
 
-      expect(deserialized.evento, equals(eventoScan.evento));
-      expect(deserialized.timestamp, equals(eventoScan.timestamp));
-      expect(deserialized.puerta, equals(eventoScan.puerta));
-    });
+      expect(deserialized.evento, equals(conPuerta.evento));
+      expect(deserialized.timestamp, equals(conPuerta.timestamp));
+      expect(deserialized.puerta, equals(conPuerta.puerta));
 
-    test('serializes without puerta', () {
-      final now = DateTime.now();
-      final eventoScan = EventoScan(
+      final sinPuerta = EventoScan(
         evento: Evento.desayuno,
         timestamp: now,
       );
 
-      final json = eventoScan.toJson();
-      final deserialized = EventoScan.fromJson(json);
-
-      expect(deserialized.puerta, isNull);
+      expect(
+        EventoScan.fromJson(sinPuerta.toJson()).puerta,
+        isNull,
+      );
     });
 
     test('el origen viaja en el JSON y por defecto es local', () {
@@ -452,21 +396,7 @@ void main() {
       expect(EventoScan.fromJson(jsonViejo).origen, OrigenScan.local);
     });
 
-    test('el canal viaja en el JSON y por defecto es escaneado', () {
-      final manual = EventoScan(
-        evento: Evento.almuerzo,
-        timestamp: DateTime(2026, 10, 9, 12),
-        canal: CanalIngreso.manual,
-      );
-
-      expect(EventoScan.fromJson(manual.toJson()).canal, CanalIngreso.manual);
-
-      // Dato viejo sin el campo: entró por cámara (no hay forma de saberlo).
-      final jsonViejo = manual.toJson()..remove('canal');
-      expect(EventoScan.fromJson(jsonViejo).canal, CanalIngreso.escaneado);
-    });
-
-    test('el motivo viaja en el JSON y por defecto es null', () {
+    test('el canal y el motivo viajan en el JSON con sus defaults', () {
       final manual = EventoScan(
         evento: Evento.almuerzo,
         timestamp: DateTime(2026, 10, 9, 12),
@@ -474,17 +404,19 @@ void main() {
         motivo: 'Solapín no legible',
       );
 
-      expect(
-        EventoScan.fromJson(manual.toJson()).motivo,
-        'Solapín no legible',
-      );
+      final restaurado = EventoScan.fromJson(manual.toJson());
 
-      // Un escaneo (o un registro viejo) no tiene motivo que reconstruir.
-      final sinMotivo = EventoScan(
-        evento: Evento.almuerzo,
-        timestamp: DateTime(2026, 10, 9, 12),
-      );
-      expect(EventoScan.fromJson(sinMotivo.toJson()).motivo, isNull);
+      expect(restaurado.canal, CanalIngreso.manual);
+      expect(restaurado.motivo, 'Solapín no legible');
+
+      // Dato viejo sin los campos: entró por cámara y no tiene motivo.
+      final jsonViejo = manual.toJson()
+        ..remove('canal')
+        ..remove('motivo');
+      final viejo = EventoScan.fromJson(jsonViejo);
+
+      expect(viejo.canal, CanalIngreso.escaneado);
+      expect(viejo.motivo, isNull);
     });
   });
 

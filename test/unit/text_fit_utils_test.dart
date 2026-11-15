@@ -29,6 +29,18 @@ void main() {
       );
 
       expect(tamano, 20);
+
+      // Un texto corto también se queda en el tamaño base.
+      expect(
+        TextFitUtils.tamanoQueCabe(
+          '111',
+          anchoDisponible: 200,
+          style: estilo,
+          textScaler: scaler,
+          pasos: pasos,
+        ),
+        20,
+      );
     });
 
     test('baja de tamaño hasta que el texto entra', () {
@@ -58,18 +70,6 @@ void main() {
       expect(tamano, 12);
     });
 
-    test('un texto corto se queda en el tamaño base', () {
-      final tamano = TextFitUtils.tamanoQueCabe(
-        '111',
-        anchoDisponible: 200,
-        style: estilo,
-        textScaler: scaler,
-        pasos: pasos,
-      );
-
-      expect(tamano, 20);
-    });
-
     test('sin pasos devuelve el tamaño del estilo', () {
       final tamano = TextFitUtils.tamanoQueCabe(
         'Doble desayuno',
@@ -84,7 +84,7 @@ void main() {
   });
 
   group('TextFitUtils.ancho', () {
-    test('la escala del sistema hace el texto más ancho', () {
+    test('el ancho crece con la escala y con el tamaño de letra', () {
       final conEscala = TextFitUtils.ancho(
         'Doble desayuno',
         fontSize: 20,
@@ -99,9 +99,6 @@ void main() {
       );
 
       expect(conEscala, greaterThan(sinEscala));
-    });
-
-    test('un tamaño de letra menor ocupa menos ancho', () {
       expect(
         ancho('Doble desayuno', fontSize: 12),
         lessThan(ancho('Doble desayuno', fontSize: 20)),
