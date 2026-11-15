@@ -9,7 +9,11 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/utils/export_filename_utils.dart';
 import '../../../data/services/excel_service.dart';
 import '../../../data/services/filter_service.dart';
+import '../../../data/services/hoja_torpedo_builder.dart';
 import '../../../data/services/pdf_service.dart';
+import '../../../domain/entities/hoja_torpedo.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/persona_provider.dart';
 import '../../providers/scan_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../overlay/overlay_message.dart';
@@ -30,6 +34,8 @@ Future<void> exportarSolapines(
 }) async {
   final scanProvider = context.read<ScanProvider>();
   final settings = context.read<SettingsProvider>();
+  final personaProvider = context.read<PersonaProvider>();
+  final auth = context.read<AuthProvider>();
   final filtro = settings.filtro;
   final itemsFiltrados = FilterService.aplicarFiltros(
     scanProvider.records,
@@ -42,6 +48,22 @@ Future<void> exportarSolapines(
     return;
   }
 
+  // La hoja oficial solo lista accesos REALES (`reserved`): un denegado no es
+  // un acceso y la plantilla no tiene columna para distinguirlo. Si el filtro
+  // deja solo denegados, no hay nada que imprimir.
+  final hojas = formato == FormatoExportacion.pdf
+      ? HojaTorpedoBuilder.build(
+          records: itemsFiltrados,
+          categoriaNombreDe: personaProvider.categoriaNombreDe,
+        )
+      : const <HojaTorpedo>[];
+
+  if (formato == FormatoExportacion.pdf && hojas.isEmpty) {
+    if (!context.mounted) return;
+    OverlayMessage.warning(context, 'No hay accesos para exportar');
+    return;
+  }
+
   _showLoadingDialog(context, formato);
 
   Uint8List? bytes;
@@ -51,8 +73,8 @@ Future<void> exportarSolapines(
         itemsFiltrados,
       ),
       FormatoExportacion.pdf => await PdfService.generatePdfBytes(
-        records: itemsFiltrados,
-        filtroResumen: ExportFilenameUtils.resumenFiltros(filtro),
+        hojas: hojas,
+        cajero: auth.username ?? '',
       ),
     };
   } catch (_) {
@@ -68,10 +90,12 @@ Future<void> exportarSolapines(
   }
 
   final dir = await getApplicationDocumentsDirectory();
-  final fileName = ExportFilenameUtils.nombreListaAccesos(
-    filtro,
-    extension: formato.extension,
-  );
+  final fileName = formato == FormatoExportacion.pdf
+      ? ExportFilenameUtils.nombreReportePdf(hojas)
+      : ExportFilenameUtils.nombreListaAccesos(
+          filtro,
+          extension: formato.extension,
+        );
   final filePath = '${dir.path}/$fileName';
 
   final success = await _saveBytes(bytes, filePath);
@@ -80,7 +104,9 @@ Future<void> exportarSolapines(
   if (success) {
     await Share.shareXFiles([
       XFile(filePath, mimeType: formato.mimeType),
-    ], text: 'Lista de accesos exportada');
+    ], text: formato == FormatoExportacion.pdf
+        ? 'Modelo de torpedos y autorizos exportado'
+        : 'Lista de accesos exportada');
   } else {
     OverlayMessage.error(context, 'Error al guardar');
   }
