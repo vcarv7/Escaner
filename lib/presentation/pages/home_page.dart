@@ -41,8 +41,19 @@ import 'login_page.dart';
 import 'reporte_page.dart';
 import 'settings_page.dart';
 
+/// Construye el widget de escaneo. El harness de integración lo sustituye por
+/// botones que entregan códigos sin depender de la cámara real.
+typedef ScannerBuilder = Widget Function(
+  BuildContext context, {
+  required void Function(String) onSolapineScanned,
+  required bool enabled,
+  Widget? blockedContent,
+});
+
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final ScannerBuilder? scannerBuilder;
+
+  const HomePage({super.key, this.scannerBuilder});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -465,11 +476,17 @@ class _HomePageState extends State<HomePage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: ScannerWidget(
-            onSolapineScanned: _onItemScanned,
-            enabled: activo && mensajeBloqueo == null,
-            blockedContent: ScannerBlockers(blockers: blockers),
-          ),
+          child: widget.scannerBuilder?.call(
+                context,
+                onSolapineScanned: _onItemScanned,
+                enabled: activo && mensajeBloqueo == null,
+                blockedContent: ScannerBlockers(blockers: blockers),
+              ) ??
+              ScannerWidget(
+                onSolapineScanned: _onItemScanned,
+                enabled: activo && mensajeBloqueo == null,
+                blockedContent: ScannerBlockers(blockers: blockers),
+              ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),

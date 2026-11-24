@@ -78,6 +78,7 @@ class _AddManualDialogState extends State<AddManualDialog> {
               Semantics(
                 label: 'Ingresa el número de solapín',
                 child: TextField(
+                  key: const ValueKey('manual_codigo'),
                   controller: _codigoController,
                   focusNode: _codigoFocus,
                   style: const TextStyle(fontSize: 20),
@@ -97,6 +98,7 @@ class _AddManualDialogState extends State<AddManualDialog> {
               Semantics(
                 label: 'Motivo del ingreso manual',
                 child: DropdownButtonFormField<String>(
+                  key: const ValueKey('manual_motivo'),
                   initialValue: _motivo,
                   isExpanded: true,
                   decoration: const InputDecoration(
@@ -127,6 +129,7 @@ class _AddManualDialogState extends State<AddManualDialog> {
                 Semantics(
                   label: 'Escribe el motivo del ingreso manual',
                   child: TextField(
+                    key: const ValueKey('manual_otro'),
                     controller: _otroController,
                     style: const TextStyle(fontSize: 16),
                     decoration: const InputDecoration(
@@ -149,6 +152,7 @@ class _AddManualDialogState extends State<AddManualDialog> {
         Semantics(
           label: 'Cancelar ingreso manual',
           child: TextButton(
+            key: const ValueKey('manual_cancelar'),
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Cancelar', style: TextStyle(fontSize: 16)),
           ),
@@ -156,6 +160,7 @@ class _AddManualDialogState extends State<AddManualDialog> {
         Semantics(
           label: 'Agregar Solapín manualmente',
           child: TextButton(
+            key: const ValueKey('manual_agregar'),
             onPressed: _puedeAgregar ? _submit : null,
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.primary,

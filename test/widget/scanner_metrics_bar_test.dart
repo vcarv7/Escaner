@@ -57,37 +57,30 @@ void main() {
   });
 
   testWidgets('quedan menos de 10: avisa en ámbar', (tester) async {
-    await montar(tester, personas: 3, consumidas: 9, limite: 10);
+    final casos = [
+      (personas: 3, consumidas: 9, limite: 10, disponibles: '1'),
+      (personas: 1, consumidas: 1, limite: 5, disponibles: '4'),
+      (personas: 3, consumidas: 3, limite: 11, disponibles: '8'),
+    ];
 
-    expect(
-      find.byKey(const ValueKey('metrics_restantes_alerta')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('metrics_restantes_agotado')),
-      findsNothing,
-    );
-    expect(find.text('1'), findsOneWidget);
-  });
+    for (final caso in casos) {
+      await montar(
+        tester,
+        personas: caso.personas,
+        consumidas: caso.consumidas,
+        limite: caso.limite,
+      );
 
-  testWidgets('un plan chico con menos de 10 también alerta', (tester) async {
-    await montar(tester, personas: 1, consumidas: 1, limite: 5);
-
-    expect(
-      find.byKey(const ValueKey('metrics_restantes_alerta')),
-      findsOneWidget,
-    );
-    expect(find.text('4'), findsOneWidget);
-  });
-
-  testWidgets('un plan de 11 con 8 disponibles avisa en ámbar', (tester) async {
-    await montar(tester, personas: 3, consumidas: 3, limite: 11);
-
-    expect(
-      find.byKey(const ValueKey('metrics_restantes_alerta')),
-      findsOneWidget,
-    );
-    expect(find.text('8'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('metrics_restantes_alerta')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('metrics_restantes_agotado')),
+        findsNothing,
+      );
+      expect(find.text(caso.disponibles), findsOneWidget);
+    }
   });
 
   testWidgets('plan agotado: el centro avisa en rojo', (tester) async {

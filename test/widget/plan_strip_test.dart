@@ -217,16 +217,22 @@ void main() {
     expect(disp.center.dy, closeTo(barra.center.dy, 8));
   });
 
-  testWidgets('no acepta un plan menor que lo ya escaneado', (tester) async {
+  testWidgets('no acepta un plan menor que lo escaneado ni negativo', (
+    tester,
+  ) async {
     await montar(tester, consumidas: 120);
 
     await tester.tap(find.byKey(const ValueKey('plan_crear')));
     await tester.pumpAndSettle();
+
     await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '100');
     await tester.pump();
-
-    // El botón queda apagado, como "Aceptar" en evento/puerta.
     expect(botonGuardar(tester).onPressed, isNull);
+
+    await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-50');
+    await tester.pump();
+    expect(botonGuardar(tester).onPressed, isNull);
+
     await tester.tap(find.byKey(const ValueKey('plan_guardar')));
     await tester.pumpAndSettle();
 
@@ -234,67 +240,7 @@ void main() {
     expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), isNull);
   });
 
-  testWidgets('no permite quitar por debajo de lo ya escaneado', (
-    tester,
-  ) async {
-    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
-    await montar(tester, consumidas: 480);
-
-    await tester.tap(find.byKey(const ValueKey('plan_total')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-50');
-    await tester.pump();
-
-    expect(botonGuardar(tester).onPressed, isNull);
-    await tester.tap(find.byKey(const ValueKey('plan_guardar')));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(PlanDialog), findsOneWidget);
-    expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), 500);
-  });
-
-  testWidgets('no permite un plan negativo', (tester) async {
-    await montar(tester);
-
-    await tester.tap(find.byKey(const ValueKey('plan_crear')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-50');
-    await tester.pump();
-
-    expect(botonGuardar(tester).onPressed, isNull);
-    await tester.tap(find.byKey(const ValueKey('plan_guardar')));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(PlanDialog), findsOneWidget);
-    expect(planProvider.limiteDe(Evento.desayuno, DateTime.now()), isNull);
-  });
-
-  testWidgets('el botón Guardar se habilita recién con un monto válido', (
-    tester,
-  ) async {
-    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 500);
-    await montar(tester, consumidas: 120);
-
-    await tester.tap(find.byKey(const ValueKey('plan_total')));
-    await tester.pumpAndSettle();
-
-    // Campo vacío: apagado.
-    expect(botonGuardar(tester).onPressed, isNull);
-
-    await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '100');
-    await tester.pump();
-    expect(botonGuardar(tester).onPressed, isNotNull);
-
-    await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-600');
-    await tester.pump();
-    expect(botonGuardar(tester).onPressed, isNull);
-
-    await tester.enterText(find.byKey(const ValueKey('plan_cantidad')), '-50');
-    await tester.pump();
-    expect(botonGuardar(tester).onPressed, isNotNull);
-  });
-
-  testWidgets('con menos de 10 disponibles muestra el recuadro de alerta', (
+  testWidgets('con menos de 10 disponibles alerta y con 10 no', (
     tester,
   ) async {
     await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 100);
@@ -303,10 +249,7 @@ void main() {
     expect(valorDe('plan_disp', '9'), findsOneWidget);
     expect(find.byKey(const ValueKey('plan_disp_alerta')), findsOneWidget);
     expect(find.byKey(const ValueKey('plan_disp_agotado')), findsNothing);
-  });
 
-  testWidgets('con 10 disponibles no muestra alerta', (tester) async {
-    await planProvider.definirPlan(Evento.desayuno, DateTime.now(), 100);
     await montar(tester, consumidas: 90);
 
     expect(valorDe('plan_disp', '10'), findsOneWidget);

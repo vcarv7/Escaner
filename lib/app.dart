@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/route_observer.dart';
+import 'data/services/export_target.dart';
 import 'presentation/providers/scan_provider.dart';
 import 'presentation/providers/settings_provider.dart';
 import 'presentation/providers/evento_provider.dart';
@@ -14,12 +16,16 @@ import 'presentation/providers/plan_provider.dart';
 import 'presentation/pages/home_page.dart';
 
 class App extends StatelessWidget {
-  const App({super.key});
+  /// Providers alternativos para tests de integración. Si es null se usa el
+  /// conjunto real de la app.
+  final List<SingleChildWidget>? providers;
 
-  @override
-  Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
+  /// Pantalla inicial alternativa; por defecto, `HomePage`.
+  final Widget? home;
+
+  const App({super.key, this.providers, this.home});
+
+  List<SingleChildWidget> _providersPorDefecto() => [
         ChangeNotifierProvider(create: (_) => ScanProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()..init()),
         ChangeNotifierProvider(create: (_) => EventoProvider()),
@@ -27,7 +33,13 @@ class App extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PersonaProvider()..init()),
         ChangeNotifierProvider(create: (_) => PuertaProvider()),
         ChangeNotifierProvider(create: (_) => PlanProvider()..init()),
-      ],
+        Provider<ExportTarget>(create: (_) => const ShareExportTarget()),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: providers ?? _providersPorDefecto(),
       child: MaterialApp(
         title: 'SIGA',
         theme: AppTheme.getTheme(),
@@ -56,7 +68,7 @@ class App extends StatelessWidget {
             child: child!,
           );
         },
-        home: const HomePage(),
+        home: home ?? const HomePage(),
       ),
     );
   }

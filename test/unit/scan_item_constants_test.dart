@@ -3,21 +3,22 @@ import 'package:escaner_1/presentation/widgets/scan_item/scan_item_constants.dar
 
 void main() {
   group('ScanItemConstants.inicialesDe', () {
-    test('dos palabras devuelven dos iniciales', () {
-      expect(ScanItemConstants.inicialesDe('Victor Cardoso'), 'VC');
-    });
+    test('toma hasta dos iniciales y devuelve vacío sin palabras', () {
+      const casos = {
+        'Victor Cardoso': 'VC',
+        'José Luis Pérez': 'JL',
+        'Pedro': 'P',
+        '': '',
+        '   ': '',
+      };
 
-    test('tres palabras se recortan a dos', () {
-      expect(ScanItemConstants.inicialesDe('José Luis Pérez'), 'JL');
-    });
-
-    test('una palabra devuelve su letra', () {
-      expect(ScanItemConstants.inicialesDe('Pedro'), 'P');
-    });
-
-    test('vacío o solo espacios devuelven cadena vacía', () {
-      expect(ScanItemConstants.inicialesDe(''), '');
-      expect(ScanItemConstants.inicialesDe('   '), '');
+      for (final caso in casos.entries) {
+        expect(
+          ScanItemConstants.inicialesDe(caso.key),
+          caso.value,
+          reason: 'iniciales de "${caso.key}"',
+        );
+      }
     });
   });
 }

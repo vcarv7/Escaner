@@ -230,6 +230,7 @@ class _LoginPageState extends State<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextFormField(
+          key: const ValueKey('login_usuario'),
           controller: _usernameController,
           focusNode: _usernameFocus,
           autofillHints: const [AutofillHints.username],
@@ -268,6 +269,7 @@ class _LoginPageState extends State<LoginPage> {
         ),
         const SizedBox(height: 14),
         TextFormField(
+          key: const ValueKey('login_password'),
           controller: _passwordController,
           focusNode: _passwordFocus,
           autofillHints: const [AutofillHints.password],
@@ -319,6 +321,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _buildLoginButton(AuthProvider authProvider) {
     return FilledButton.icon(
+      key: const ValueKey('login_submit'),
       onPressed: authProvider.isLoading ? null : _handleLogin,
       icon: authProvider.isLoading
           ? const SizedBox(

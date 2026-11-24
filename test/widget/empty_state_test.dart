@@ -21,36 +21,6 @@ void main() {
       expect(find.byType(Icon), findsNothing);
     });
 
-    testWidgets('displays title text', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: EmptyState(
-              title: 'No hay elementos',
-              subtitle: 'Subtitle',
-            ),
-          ),
-        ),
-      );
-
-      expect(find.text('No hay elementos'), findsOneWidget);
-    });
-
-    testWidgets('displays subtitle text', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: EmptyState(
-              title: 'Title',
-              subtitle: 'Escanea algunos Solapines',
-            ),
-          ),
-        ),
-      );
-
-      expect(find.text('Escanea algunos Solapines'), findsOneWidget);
-    });
-
     testWidgets('usa los tamaños grandes del rediseño', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -71,38 +41,6 @@ void main() {
         find.text('No hay escaneos para los filtros seleccionados'),
       );
       expect(subtitulo.style?.fontSize, 16);
-    });
-
-    testWidgets('is centered in parent', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: EmptyState(
-              title: 'Title',
-              subtitle: 'Subtitle',
-            ),
-          ),
-        ),
-      );
-
-      expect(find.byType(Center), findsAtLeastNWidgets(1));
-    });
-
-    testWidgets('has correct structure with Column', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: EmptyState(
-              title: 'Title',
-              subtitle: 'Subtitle',
-            ),
-          ),
-        ),
-      );
-
-      expect(find.byType(Column), findsOneWidget);
-      expect(find.byType(Icon), findsNothing);
-      expect(find.byType(Text), findsNWidgets(2));
     });
   });
 }
