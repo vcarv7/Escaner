@@ -116,7 +116,7 @@ class AppUpdateService {
   /// URL oficial del servidor de actualizaciones (fase de prueba: la PC del
   /// CI en la red interna). Es el valor por defecto cuando el teléfono no
   /// tiene una URL guardada.
-  static const String serverBaseUrl = 'http://10.11.6.253:8090';
+  static const String serverBaseUrl = 'http://10.8.46.252:8090';
 
   /// Preferencia donde se guarda la URL corregida a mano en Ajustes.
   static const String _prefsKey = 'update_base_url';
