@@ -221,6 +221,68 @@ void main() {
     );
   });
 
+  testWidgets('Reporte muestra un acceso por día de la misma persona', (
+    tester,
+  ) async {
+    final hoy = DateTime.now();
+    final ayer = DateTime(hoy.year, hoy.month, hoy.day)
+        .subtract(const Duration(days: 1));
+    // Uno de los cuatro sembrados ya había pasado el día anterior: son dos
+    // accesos distintos y el PDF los lista en dos hojas (issue #76).
+    scanProvider.processScan(
+      'ABC001',
+      Evento.desayuno,
+      '111',
+      personaProvider,
+      timestamp: ayer.add(const Duration(hours: 7)),
+    );
+
+    await montar(
+      tester,
+      filtro: FiltroData(
+        fecha: hoy,
+        tipoRango: TipoRangoFecha.personalizado,
+        fechaInicio: ayer,
+        fechaFin: DateTime(hoy.year, hoy.month, hoy.day, 23, 59, 59),
+      ),
+      limite: null,
+    );
+
+    expect(find.byType(ScanRecordCard), findsNWidgets(5));
+    // La misma persona aparece una vez por día.
+    expect(find.text('Uno'), findsNWidgets(2));
+
+    final resumenSolapines = find.byKey(
+      const ValueKey('reporte_resumen_solapines'),
+    );
+    expect(
+      find.descendant(of: resumenSolapines, matching: find.text('5')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Reporte separa los eventos del mismo día en accesos', (
+    tester,
+  ) async {
+    final hoy = DateTime.now();
+    // Dos ya comió hoy: desayuno (sembrado) y almuerzo.
+    scanProvider.processScan(
+      'ABC002',
+      Evento.almuerzo,
+      '111',
+      personaProvider,
+    );
+
+    await montar(
+      tester,
+      filtro: FiltroData(fecha: hoy),
+      limite: null,
+    );
+
+    expect(find.byType(ScanRecordCard), findsNWidgets(5));
+    expect(find.text('Dos'), findsNWidgets(2));
+  });
+
   testWidgets('sin coincidencias muestra el EmptyState', (tester) async {
     await montar(
       tester,

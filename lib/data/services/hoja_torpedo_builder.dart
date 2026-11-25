@@ -86,7 +86,7 @@ class HojaTorpedoBuilder {
     for (final item in intentos) {
       final fecha = _dia(item.intento.timestamp);
       final evento = item.intento.evento;
-      final clavePersona = '${_clavePersona(item.record)}|'
+      final clavePersona = '${item.record.clavePersona}|'
           '${evento.name}|${fecha.toIso8601String()}';
       if (!vistos.add(clavePersona)) continue;
 
@@ -147,19 +147,8 @@ class HojaTorpedoBuilder {
     );
   }
 
-  /// Identidad de la persona para deduplicar: el id del catálogo cuando
-  /// existe, si no el solapín público y, como último recurso, el código
-  /// escaneado (que nunca se muestra ni se exporta).
-  static String _clavePersona(ScanRecord record) {
-    final id = record.personaId?.trim();
-    if (id != null && id.isNotEmpty) return 'id:$id';
-
-    final credencial = record.credencialVisible?.trim().toUpperCase();
-    if (credencial != null && credencial.isNotEmpty) return 'cred:$credencial';
-
-    return 'code:${record.code.trim().toUpperCase()}';
-  }
-
+  /// Identidad de la persona para deduplicar: la resuelve el propio registro
+  /// ([ScanRecord.clavePersona]) para que la pantalla y el PDF agrupen igual.
   static DateTime _dia(DateTime valor) =>
       DateTime(valor.year, valor.month, valor.day);
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/scanner_theme.dart';
 import '../../data/services/filter_service.dart';
+import '../../domain/entities/acceso_item.dart';
 import '../../domain/entities/evento.dart';
 import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
@@ -15,8 +16,9 @@ import 'scan_item/scan_record_card.dart';
 ///
 /// - Escáner: `filtro: null` + `limite: 3` → feed de últimos escaneos, sin
 ///   filtros ni chips.
-/// - Reporte: filtro real + `limite: null` → todos los resultados del filtro,
-///   ordenados por el intento que matchea.
+/// - Reporte: filtro real + `limite: null` → todos los accesos del filtro,
+///   ordenados por el intento que matchea. Un acceso es (persona, día, evento):
+///   la misma persona con pases en dos días deja dos tarjetas.
 class SolapinesList extends StatelessWidget {
   final ScanProvider provider;
 
@@ -56,9 +58,7 @@ class SolapinesList extends StatelessWidget {
     return ListenableBuilder(
       listenable: provider,
       builder: (context, _) {
-        final List<ScanRecord> conjunto;
-        final List<ScanRecord> ordenados;
-        final List<ScanRecord> paraContar;
+        final List<AccesoItem> items;
 
         if (filtroActual == null) {
           // Feed del escáner: SOLO los escaneos de HOY del evento seleccionado
@@ -67,45 +67,47 @@ class SolapinesList extends StatelessWidget {
           // está bloqueado igual). Lo demás queda en Reporte.
           final hoy = DateTime.now();
           final evento = eventoActual;
-          conjunto = provider.records
+          final conjunto = provider.records
               .where(
                 (r) =>
                     r.tieneActividadEnDia(hoy) &&
                     (evento == null || r.tieneEventoEnDia(evento, hoy)),
               )
-              .toList();
-          ordenados = List<ScanRecord>.from(conjunto)
+              .toList()
             ..sort((a, b) => b.ultimoEscaneo.compareTo(a.ultimoEscaneo));
-          // El contador del feed salió: la franja del plan usa
-          // `pasesValidosLocales` y Reporte cuenta el conjunto filtrado.
-          paraContar = const <ScanRecord>[];
+          items = [
+            for (final record in conjunto)
+              AccesoItem(
+                record: record,
+                clave: record.ultimoEscaneo,
+                intento:
+                    evento == null ? null : record.ultimoIntentoPara([evento]),
+              ),
+          ];
         } else {
-          conjunto = FilterService.aplicarFiltros(
+          // Reporte: una tarjeta por acceso (persona, día y evento), no una
+          // por persona: el rango puede traer varios días de la misma persona.
+          items = FilterService.intentosCoincidentes(
             provider.records,
             filtroActual,
           );
-          ordenados = FilterService.ordenarPorIntentoCoincidente(
-            conjunto,
-            filtroActual,
-          );
-          paraContar = conjunto;
         }
 
         final visibles = limite == null
-            ? ordenados
-            : ordenados.take(limite!).toList();
+            ? items
+            : items.take(limite!).toList();
 
-        final solapineCount = paraContar
-            .where((r) => r.type == ScanType.solapine)
+        final solapineCount = items
+            .where((item) => item.record.type == ScanType.solapine)
             .length;
-        final tarjetaCount = paraContar
-            .where((r) => r.type == ScanType.tarjeta)
+        final tarjetaCount = items
+            .where((item) => item.record.type == ScanType.tarjeta)
             .length;
-        // Torpedos que contaron como pase dentro del filtro; los rechazados
-        // por duplicado no suman (no cogieron comida).
+        // Torpedos por acceso: los que cogieron comida con ingreso manual y
+        // que están dentro del filtro. El feed no muestra esta métrica.
         final torpedoCount = filtroActual == null
             ? 0
-            : FilterService.contarTorpedosValidos(paraContar, filtroActual);
+            : items.where((item) => item.tienePaseManualValido).length;
 
         final header = filtroActual == null
             ? _buildPlanStrip(provider)
@@ -130,7 +132,7 @@ class SolapinesList extends StatelessWidget {
   /// card. El padding inferior deja libre el FAB de Exportar.
   Widget _buildScrollable(
     BuildContext context,
-    List<ScanRecord> records,
+    List<AccesoItem> items,
     FiltroData? filtro,
     Widget header,
   ) {
@@ -138,7 +140,7 @@ class SolapinesList extends StatelessWidget {
       controller: scrollController,
       slivers: [
         SliverToBoxAdapter(child: header),
-        if (records.isEmpty)
+        if (items.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyState(
@@ -153,9 +155,9 @@ class SolapinesList extends StatelessWidget {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
             sliver: SliverList.builder(
-              itemCount: records.length,
+              itemCount: items.length,
               itemBuilder: (context, index) =>
-                  _buildCard(context, records[index], filtro),
+                  _buildCard(context, items[index], filtro),
             ),
           ),
       ],
@@ -271,21 +273,24 @@ class SolapinesList extends StatelessWidget {
     ];
   }
 
-  /// Tarjeta de un registro con la referencia resuelta por el filtro (o por el
+  /// Tarjeta de un acceso con la referencia resuelta por el filtro (o por el
   /// evento del feed). Compartida por la lista de Reporte y el panel del home.
   Widget _buildCard(
     BuildContext context,
-    ScanRecord record,
+    AccesoItem item,
     FiltroData? filtro,
   ) {
     final evento = eventoActual;
+    final referencia = item.intento;
     return ScanRecordCard(
-      record: record,
-      eventosFiltrados:
-          filtro?.eventos ?? (evento == null ? const [] : [evento]),
-      referencia: filtro == null
-          ? (evento == null ? null : record.ultimoIntentoPara([evento]))
-          : FilterService.ultimoIntentoCoincidente(record, filtro),
+      record: item.record,
+      // Reporte: la tarjeta es UN acceso, así que el bloque de eventos solo
+      // muestra el evento de su referencia (los denegados de ese evento y día).
+      // Feed: el evento seleccionado en el AppBar.
+      eventosFiltrados: filtro == null
+          ? (evento == null ? const [] : [evento])
+          : (referencia == null ? const [] : [referencia.evento]),
+      referencia: referencia,
     );
   }
 }

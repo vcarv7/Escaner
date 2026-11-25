@@ -184,6 +184,19 @@ class ScanRecord {
     return solapin;
   }
 
+  /// Identidad de la persona para agrupar accesos: el id del catálogo cuando
+  /// existe, si no el solapín público y, como último recurso, el código
+  /// escaneado (que nunca se muestra ni se exporta).
+  String get clavePersona {
+    final id = personaId?.trim();
+    if (id != null && id.isNotEmpty) return 'id:$id';
+
+    final credencial = credencialVisible?.trim().toUpperCase();
+    if (credencial != null && credencial.isNotEmpty) return 'cred:$credencial';
+
+    return 'code:${code.trim().toUpperCase()}';
+  }
+
   /// Cantidad de intentos del mismo evento en el mismo día calendario que
   /// [intento]: "cuántas veces pasó".
   int vecesEnDiaDe(EventoScan intento) {

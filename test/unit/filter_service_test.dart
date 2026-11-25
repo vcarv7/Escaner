@@ -159,17 +159,18 @@ void main() {
       expect(result, hasLength(1));
     });
 
-    test('ultimoIntentoCoincidente devuelve el escaneo que matchea', () {
-      final ref = FilterService.ultimoIntentoCoincidente(
-        multiEvento(),
+    test('intentosCoincidentes devuelve el acceso del día filtrado', () {
+      final items = FilterService.intentosCoincidentes(
+        [multiEvento()],
         FiltroData(fecha: DateTime(2026, 10, 8)),
       );
 
-      expect(ref?.evento, Evento.desayuno);
-      expect(ref?.puerta, '111');
+      expect(items, hasLength(1));
+      expect(items.single.intento?.evento, Evento.desayuno);
+      expect(items.single.intento?.puerta, '111');
     });
 
-    test('ordenarPorIntentoCoincidente usa la hora del escaneo que matchea', () {
+    test('intentosCoincidentes ordena por el intento que matchea', () {
       final conUltimaGlobalTarde = ScanRecord(
         id: 'A',
         code: 'A',
@@ -203,12 +204,12 @@ void main() {
 
       // Filtro del día 8: manda el escaneo del día 8 (B 12:00 > A 08:00),
       // aunque la última actividad global de A sea del día 9.
-      final ordenados = FilterService.ordenarPorIntentoCoincidente(
+      final ordenados = FilterService.intentosCoincidentes(
         [conUltimaGlobalTarde, conEscaneoMediodia],
         FiltroData(fecha: DateTime(2026, 10, 8)),
       );
 
-      expect(ordenados.map((r) => r.id), ['B', 'A']);
+      expect(ordenados.map((item) => item.record.id), ['B', 'A']);
     });
   });
 
@@ -410,7 +411,7 @@ void main() {
       expect(result, isEmpty);
     });
 
-    test('contarTorpedosValidos cuenta personas, no intentos', () {
+    test('intentosCoincidentes cuenta torpedos por acceso, no por persona', () {
       final dosTorpedos = conIntentos('V', [
         intento(Evento.desayuno, DateTime(2026, 10, 9, 8),
             canal: CanalIngreso.manual),
@@ -418,25 +419,52 @@ void main() {
             canal: CanalIngreso.manual),
       ]);
 
-      final count = FilterService.contarTorpedosValidos(
+      final items = FilterService.intentosCoincidentes(
         [camara, dosTorpedos],
         FiltroData(fecha: DateTime(2026, 10, 9)),
       );
 
-      expect(count, 1);
+      expect(items, hasLength(3));
+      expect(items.where((item) => item.tienePaseManualValido), hasLength(2));
     });
 
-    test('contarTorpedosValidos no suma los rechazados por duplicado', () {
-      final count = FilterService.contarTorpedosValidos(
+    test('un duplicado denegado no borra el torpedo del mismo día', () {
+      // Entró a mano (válido) y el FAB lo repitió: la referencia del acceso es
+      // el denegado, pero el torpedo sí cogió comida.
+      final torpedoRepetido = conIntentos('R', [
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8),
+            canal: CanalIngreso.manual),
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 9),
+            canal: CanalIngreso.manual, status: ScanStatus.denied),
+      ]);
+
+      final items = FilterService.intentosCoincidentes(
+        [camara, torpedoRepetido],
+        FiltroData(fecha: DateTime(2026, 10, 9)),
+      );
+
+      // Un solo acceso por (persona, día, evento)…
+      final repetido = items.firstWhere((i) => i.record.code == 'R');
+      expect(items.where((i) => i.record.code == 'R'), hasLength(1));
+      // …con la referencia denegada, pero el pase manual válido sí cuenta.
+      expect(repetido.intento?.status, ScanStatus.denied);
+      expect(repetido.tienePaseManualValido, isTrue);
+    });
+
+    test('un manual denegado no suma torpedo si el pase fue por cámara', () {
+      final items = FilterService.intentosCoincidentes(
         [camara, torpedoDuplicado],
         FiltroData(fecha: DateTime(2026, 10, 9)),
       );
 
-      expect(count, 0);
+      expect(
+        items.singleWhere((i) => i.record.code == 'D').tienePaseManualValido,
+        isFalse,
+      );
     });
 
-    test('contarTorpedosValidos respeta fecha, evento y puerta del filtro', () {
-      final count = FilterService.contarTorpedosValidos(
+    test('el torpedo respeta fecha, evento y puerta del filtro', () {
+      final items = FilterService.intentosCoincidentes(
         [torpedo],
         FiltroData(
           fecha: DateTime(2026, 10, 9),
@@ -444,7 +472,155 @@ void main() {
         ),
       );
 
-      expect(count, 0);
+      expect(items, isEmpty);
+    });
+  });
+
+  group('FilterService - un acceso por persona, día y evento', () {
+    ScanRecord persona(String code, List<EventoScan> eventos) => ScanRecord(
+          id: code,
+          code: code,
+          type: ScanType.solapine,
+          scannedAt: eventos.first.timestamp,
+          eventos: eventos,
+          status: ScanStatus.reserved,
+        );
+
+    EventoScan pase(
+      Evento evento,
+      DateTime timestamp, {
+      String puerta = '121',
+      CanalIngreso canal = CanalIngreso.escaneado,
+      ScanStatus status = ScanStatus.reserved,
+    }) =>
+        EventoScan(
+          evento: evento,
+          timestamp: timestamp,
+          puerta: puerta,
+          canal: canal,
+          status: status,
+        );
+
+    test('dos días de la misma persona dejan dos accesos, el más nuevo '
+        'primero', () {
+      // El caso del issue #76: pasó el 11 y volvió a pasar el 20.
+      final regular = persona('P', [
+        pase(Evento.desayuno, DateTime(2026, 11, 11, 7, 30)),
+        pase(Evento.desayuno, DateTime(2026, 11, 20, 7, 40)),
+      ]);
+
+      final items = FilterService.intentosCoincidentes([
+        regular,
+      ], FiltroData(
+        fecha: DateTime(2026, 11, 20),
+        tipoRango: TipoRangoFecha.personalizado,
+        fechaInicio: DateTime(2026, 11, 1),
+        fechaFin: DateTime(2026, 11, 30),
+      ));
+
+      expect(items, hasLength(2));
+      expect(
+        items.map((item) => item.intento?.timestamp.day),
+        [20, 11],
+      );
+      expect(items.every((item) => item.record.id == 'P'), isTrue);
+    });
+
+    test('desayuno y almuerzo del mismo día son dos accesos', () {
+      final regular = persona('P', [
+        pase(Evento.desayuno, DateTime(2026, 11, 11, 7, 30)),
+        pase(Evento.almuerzo, DateTime(2026, 11, 11, 12, 15)),
+      ]);
+
+      final items = FilterService.intentosCoincidentes([
+        regular,
+      ], FiltroData(fecha: DateTime(2026, 11, 11)));
+
+      expect(items, hasLength(2));
+      expect(
+        items.map((item) => item.intento?.evento),
+        [Evento.almuerzo, Evento.desayuno],
+      );
+    });
+
+    test('el mismo evento en dos puertas del día es un solo acceso', () {
+      final cruzado = persona('P', [
+        pase(Evento.desayuno, DateTime(2026, 11, 11, 7, 30), puerta: '121'),
+        pase(
+          Evento.desayuno,
+          DateTime(2026, 11, 11, 8, 0),
+          puerta: '131',
+          status: ScanStatus.denied,
+        ),
+      ]);
+
+      final items = FilterService.intentosCoincidentes([
+        cruzado,
+      ], FiltroData(fecha: DateTime(2026, 11, 11)));
+
+      expect(items, hasLength(1));
+      // La referencia es el último intento del acceso: el denegado.
+      expect(items.single.intento?.puerta, '131');
+      expect(items.single.intento?.status, ScanStatus.denied);
+    });
+
+    test('el filtro de puerta acota el acceso a esa puerta', () {
+      final regular = persona('P', [
+        pase(Evento.desayuno, DateTime(2026, 11, 11, 7, 30), puerta: '121'),
+        pase(Evento.desayuno, DateTime(2026, 11, 12, 7, 30), puerta: '131'),
+      ]);
+
+      final items = FilterService.intentosCoincidentes([
+        regular,
+      ], FiltroData(fecha: DateTime(2026, 11, 11), puertas: ['131']));
+
+      expect(items, isEmpty);
+    });
+
+    test('el filtro de tipo de denegado descarta los accesos sin clasificar',
+        () {
+      final multiple = persona('M', [
+        pase(Evento.desayuno, DateTime(2026, 11, 11, 7, 30)),
+        pase(
+          Evento.desayuno,
+          DateTime(2026, 11, 11, 8, 0),
+          status: ScanStatus.denied,
+        ),
+      ]);
+      final limpio = persona('L', [
+        pase(Evento.almuerzo, DateTime(2026, 11, 11, 12, 15)),
+      ]);
+
+      final items = FilterService.intentosCoincidentes(
+        [multiple, limpio],
+        FiltroData(
+          fecha: DateTime(2026, 11, 11),
+          tiposDenegados: [TipoDenegado.multiple],
+        ),
+      );
+
+      expect(items, hasLength(1));
+      expect(items.single.record.id, 'M');
+      expect(items.single.intento?.status, ScanStatus.denied);
+    });
+
+    test('un registro viejo sin eventos sigue listándose por su fecha', () {
+      final viejo = ScanRecord(
+        id: 'V',
+        code: 'V',
+        type: ScanType.tarjeta,
+        scannedAt: DateTime(2026, 11, 11, 9),
+        eventos: const [],
+        status: ScanStatus.reserved,
+      );
+
+      final items = FilterService.intentosCoincidentes([
+        viejo,
+      ], FiltroData(fecha: DateTime(2026, 11, 11)));
+
+      expect(items, hasLength(1));
+      expect(items.single.intento, isNull);
+      expect(items.single.clave, DateTime(2026, 11, 11, 9));
     });
   });
 }

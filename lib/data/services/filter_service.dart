@@ -1,3 +1,4 @@
+import '../../domain/entities/acceso_item.dart';
 import '../../domain/entities/scan_record.dart';
 import '../../presentation/providers/settings_provider.dart';
 
@@ -28,40 +29,67 @@ class FilterService {
     return record.eventos.any((e) => _eventoCumple(e, filtro));
   }
 
-  /// Último escaneo que cumple el filtro completo: es la referencia visual de
-  /// la tarjeta (fila, badge, fecha, denegados del día). Con tipos de denegado
-  /// seleccionados prefiere el último intento de una tupla que clasifique
-  /// (para que la tarjeta muestre el denegado que el filtro busca). Fallback
-  /// al último intento del registro; null solo si no hay eventos.
-  static EventoScan? ultimoIntentoCoincidente(
-    ScanRecord record,
-    FiltroData filtro,
-  ) {
-    if (record.eventos.isEmpty) return null;
-    if (filtro.tiposDenegados.isNotEmpty) {
-      for (final intento in record.eventos.reversed) {
-        if (!_enAlcanceDeTipo(intento, filtro)) continue;
-        final tipos = record.tiposDenegadoEnDia(intento);
-        if (tipos.any(filtro.tiposDenegados.contains)) return intento;
-      }
-    }
-    for (final intento in record.eventos.reversed) {
-      if (_eventoCumple(intento, filtro)) return intento;
-    }
-    return record.eventos.last;
-  }
-
-  /// Ordena por la hora del escaneo que matchea el filtro (más reciente
-  /// primero). El listado usa esto para el orden y el top-3 de visibles.
-  static List<ScanRecord> ordenarPorIntentoCoincidente(
+  /// Accesos del filtro: una entrada por persona, día y evento —la misma
+  /// unidad que una fila del "Modelo de Torpedos y Autorizos"—, ordenadas por
+  /// el intento más reciente.
+  ///
+  /// [aplicarFiltros] devuelve personas, no accesos: una persona con pases en
+  /// varios días del rango quedaba como una sola tarjeta (la del último
+  /// intento) aunque el PDF las listara todas. También ocultaba el segundo
+  /// evento del día (desayuno y almuerzo) bajo una sola tarjeta.
+  ///
+  /// La referencia de cada acceso es el último intento del grupo que matchea el
+  /// filtro completo (fecha + evento + puerta + canal). Con tipos de denegado
+  /// seleccionados solo entran los grupos cuya tupla (evento, día) clasifica.
+  ///
+  /// Sin eventos (datos viejos) no hay día/evento por el que agrupar: se lista
+  /// un acceso con la fecha del escaneo, igual que antes.
+  static List<AccesoItem> intentosCoincidentes(
     List<ScanRecord> records,
     FiltroData filtro,
   ) {
-    DateTime clave(ScanRecord record) =>
-        ultimoIntentoCoincidente(record, filtro)?.timestamp ?? record.scannedAt;
+    final items = <AccesoItem>[];
 
-    return List<ScanRecord>.from(records)
-      ..sort((a, b) => clave(b).compareTo(clave(a)));
+    for (final record in records) {
+      if (record.eventos.isEmpty) {
+        if (filtro.eventos.isEmpty &&
+            filtro.puertas.isEmpty &&
+            filtro.canales.isEmpty &&
+            filtro.tiposDenegados.isEmpty &&
+            filtro.fechaEnRango(record.scannedAt)) {
+          items.add(AccesoItem(record: record, clave: record.scannedAt));
+        }
+        continue;
+      }
+
+      final grupos = <String, _GrupoAcceso>{};
+      for (final intento in record.eventos) {
+        if (!_eventoCumple(intento, filtro)) continue;
+        if (!_tipoDenegadoEnIntento(record, intento, filtro)) continue;
+        final dia = DateTime(
+          intento.timestamp.year,
+          intento.timestamp.month,
+          intento.timestamp.day,
+        );
+        final clave = '${dia.toIso8601String()}|${intento.evento.name}';
+        grupos.putIfAbsent(clave, () => _GrupoAcceso()).registrar(intento);
+      }
+
+      for (final grupo in grupos.values) {
+        final referencia = grupo.referencia!;
+        items.add(
+          AccesoItem(
+            record: record,
+            intento: referencia,
+            clave: referencia.timestamp,
+            tienePaseManualValido: grupo.tienePaseManualValido,
+          ),
+        );
+      }
+    }
+
+    items.sort((a, b) => b.clave.compareTo(a.clave));
+    return items;
   }
 
   static bool _eventoCumple(EventoScan intento, FiltroData filtro) {
@@ -71,30 +99,23 @@ class FilterService {
         (filtro.canales.isEmpty || filtro.canales.contains(intento.canal));
   }
 
-  /// Torpedos que contaron como pase: personas con al menos un intento manual
-  /// concedido dentro del alcance del filtro (fecha + evento + puerta).
-  ///
-  /// Se cuentan personas, igual que solapines y tarjetas. Un manual rechazado
-  /// por duplicado no suma —ya no cogió comida—, pero sí aparece al filtrar
-  /// por el canal manual.
-  static int contarTorpedosValidos(
-    List<ScanRecord> records,
+  /// Con tipos de denegado seleccionados, el intento debe pertenecer a una
+  /// tupla (evento, día) que clasifique con alguno de esos tipos. La puerta no
+  /// restringe acá: el cruce es, por definición, entre puertas.
+  static bool _tipoDenegadoEnIntento(
+    ScanRecord record,
+    EventoScan intento,
     FiltroData filtro,
   ) {
-    return records.where((record) {
-      return record.eventos.any(
-        (intento) =>
-            intento.canal == CanalIngreso.manual &&
-            intento.status == ScanStatus.reserved &&
-            _eventoCumple(intento, filtro),
-      );
-    }).length;
+    if (filtro.tiposDenegados.isEmpty) return true;
+    return record
+        .tiposDenegadoEnDia(intento)
+        .any(filtro.tiposDenegados.contains);
   }
 
   /// Con tipos de denegado seleccionados, el registro debe tener alguna tupla
   /// (evento, día) —en alcance de fecha y evento— con al menos uno de esos
-  /// tipos. La puerta no restringe acá: el cruce es, por definición, entre
-  /// puertas.
+  /// tipos.
   static bool _tipoDenegadoCumple(ScanRecord record, FiltroData filtro) {
     if (filtro.tiposDenegados.isEmpty) return true;
     for (final intento in record.eventos) {
@@ -109,5 +130,24 @@ class FilterService {
   static bool _enAlcanceDeTipo(EventoScan intento, FiltroData filtro) {
     return filtro.fechaEnRango(intento.timestamp) &&
         (filtro.eventos.isEmpty || filtro.eventos.contains(intento.evento));
+  }
+}
+
+/// Acumula los intentos de un mismo (persona, día, evento) mientras se recorre
+/// un registro: se queda con el más reciente como referencia y recuerda si
+/// alguno cogió comida con ingreso manual.
+class _GrupoAcceso {
+  EventoScan? referencia;
+  bool tienePaseManualValido = false;
+
+  void registrar(EventoScan intento) {
+    final actual = referencia;
+    if (actual == null || intento.timestamp.isAfter(actual.timestamp)) {
+      referencia = intento;
+    }
+    if (intento.canal == CanalIngreso.manual &&
+        intento.status == ScanStatus.reserved) {
+      tienePaseManualValido = true;
+    }
   }
 }
