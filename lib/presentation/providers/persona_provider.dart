@@ -28,6 +28,7 @@ class PersonaProvider extends ChangeNotifier {
   Map<String, Persona> _byCodigoSolapin = {};
   Map<String, Persona> _bySolapin = {};
   Map<String, Persona> _byId = {};
+  Map<String, Persona> _byCi = {};
 
   /// Nomenclador de categorías por id. Sin esto el PDF oficial no puede
   /// clasificar: la persona solo trae el id de su categoría.
@@ -441,6 +442,27 @@ class PersonaProvider extends ChangeNotifier {
     return _byCodigoSolapin[lower] ?? _bySolapin[lower];
   }
 
+  /// Persona por id del catálogo (el hash que entrega el API).
+  ///
+  /// Lo usa la resolución de tarjetas: en las tarjetas de tipo `persona` ese
+  /// `personaAsignadaId` es exactamente este id.
+  Persona? findPersonaPorId(String id) {
+    final clave = id.trim();
+    if (clave.isEmpty) return null;
+    return _byId[clave];
+  }
+
+  /// Persona por CI.
+  ///
+  /// Es el único puente entre una tarjeta de `torpedo` y el catálogo: los ids
+  /// de los torpedos viven en otra tabla del backend y no existen acá. Si dos
+  /// personas comparten CI (pasa), se devuelve la primera del catálogo.
+  Persona? findPersonaPorCi(String ci) {
+    final clave = ci.trim();
+    if (clave.isEmpty) return null;
+    return _byCi[clave];
+  }
+
   /// Nombre de la categoría de una persona (`visitante`, `estudiante`...).
   ///
   /// La hoja oficial clasifica por NOMBRE y no por id: los ids del nomenclador
@@ -471,6 +493,7 @@ class PersonaProvider extends ChangeNotifier {
     _byCodigoSolapin = {};
     _bySolapin = {};
     _byId = {};
+    _byCi = {};
     for (final persona in personas) {
       if (persona.codigoSolapin.isNotEmpty) {
         _byCodigoSolapin[persona.codigoSolapin.toLowerCase()] = persona;
@@ -480,6 +503,11 @@ class PersonaProvider extends ChangeNotifier {
       }
       final id = persona.idPersona.trim();
       if (id.isNotEmpty) _byId[id] = persona;
+      final ci = persona.ci?.trim() ?? '';
+      // La CI no es única en el catálogo (hay personas distintas con la misma
+      // CI): se queda la primera que llega y se usa solo como puente para
+      // cruzar una tarjeta con su persona.
+      if (ci.isNotEmpty) _byCi.putIfAbsent(ci, () => persona);
     }
   }
 }

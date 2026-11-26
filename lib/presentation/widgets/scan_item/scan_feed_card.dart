@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/scanner_theme.dart';
+import '../../../core/utils/date_utils.dart' as app_date;
 import '../../../core/utils/edad_utils.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';
@@ -94,8 +95,26 @@ class ScanFeedCard extends StatelessWidget {
     // solapín queda solo en el bloque de datos, junto a la foto.
     final titulo = sinPersona ? null : nombre;
     // Sin persona no hay categoría: no se inventa Interno/Externo para un
-    // ingreso manual.
-    final tipo = sinPersona ? null : (record.categoriaResidente == 1 ? 'Interno' : 'Externo');
+    // ingreso manual. En una tarjeta la categoría solo se conoce si su dueño
+    // está en el catálogo de personas: sin ese dato no se muestra nada, en vez
+    // de dar por externo a quien no se sabe.
+    final String? tipo;
+    if (sinPersona) {
+      tipo = null;
+    } else if (record.esTarjeta && record.categoriaResidente == null) {
+      tipo = null;
+    } else {
+      tipo = record.categoriaResidente == 1 ? 'Interno' : 'Externo';
+    }
+    // Estado, tipo y vencimiento de la tarjeta: solo existen si el registro
+    // entró por una tarjeta del catálogo.
+    final datosTarjeta = record.tieneDatosTarjeta
+        ? _InfoTarjeta(
+            estado: record.tarjetaEstado,
+            tipo: record.tarjetaTipo,
+            vence: record.tarjetaVence,
+          )
+        : null;
     final status = intento?.status ?? record.status;
     final estado = _estado(status);
     final fecha = intento?.timestamp ?? record.ultimoEscaneo;
@@ -125,6 +144,7 @@ class ScanFeedCard extends StatelessWidget {
         evento: eventoMostrado,
         puerta: puertaMostrada,
         estado: estado.texto,
+        tarjeta: datosTarjeta?.etiqueta,
       ),
       child: Material(
         key: ValueKey('scan_feed_card_${record.id}'),
@@ -172,6 +192,7 @@ class ScanFeedCard extends StatelessWidget {
                 evento: eventoMostrado,
                 puerta: puertaMostrada,
                 fecha: fecha,
+                datosTarjeta: datosTarjeta,
               ),
             ),
             _Resultado(
@@ -214,11 +235,13 @@ class ScanFeedCard extends StatelessWidget {
     required String? evento,
     required String? puerta,
     required String estado,
+    String? tarjeta,
   }) {
     final partes = <String>[
       ?titulo,
       codigo,
       ?tipo,
+      ?tarjeta,
       if (edad != null) '$edad años',
       ?evento,
       if (puerta != null) 'Puerta $puerta',
@@ -279,6 +302,9 @@ class _Cuerpo extends StatelessWidget {
   /// Fecha y hora del escaneo: va bajo el evento, en la columna de la foto.
   final DateTime fecha;
 
+  /// Estado, tipo y vencimiento de la tarjeta. Null en los solapines.
+  final _InfoTarjeta? datosTarjeta;
+
   const _Cuerpo({
     super.key,
     required this.record,
@@ -288,6 +314,7 @@ class _Cuerpo extends StatelessWidget {
     required this.evento,
     required this.puerta,
     required this.fecha,
+    this.datosTarjeta,
   });
 
   @override
@@ -345,6 +372,7 @@ class _Cuerpo extends StatelessWidget {
                       tipo: tipo,
                       edad: edad,
                       puerta: puerta,
+                      datosTarjeta: datosTarjeta,
                       // La puerta sube lo que ocupa la fila de fecha y la
                       // holgura inferior, para quedar al mismo nivel que el
                       // evento.
@@ -508,6 +536,11 @@ class _ColumnaDatos extends StatelessWidget {
   final int? edad;
   final String? puerta;
 
+  /// Datos de la tarjeta. Cuando vienen, ocupan el lugar del badge de
+  /// categoría y de la edad: en una tarjeta manda su estado y su vencimiento,
+  /// y la categoría y la edad se muestran dentro de ese bloque.
+  final _InfoTarjeta? datosTarjeta;
+
   /// Alto que se reserva abajo, debajo de la puerta: es lo que ocupa la fila
   /// de fecha y hora en la otra columna. Sin esta reserva la puerta quedaría
   /// un escalón más abajo que el evento.
@@ -519,10 +552,12 @@ class _ColumnaDatos extends StatelessWidget {
     required this.edad,
     required this.puerta,
     required this.reservaFecha,
+    this.datosTarjeta,
   });
 
   @override
   Widget build(BuildContext context) {
+    final datos = datosTarjeta;
     return Padding(
       padding: EdgeInsets.only(bottom: reservaFecha),
       child: Column(
@@ -539,25 +574,30 @@ class _ColumnaDatos extends StatelessWidget {
               color: ScannerTheme.inkSoft,
             ),
           ),
-          if (tipo != null) ...[
+          if (datos != null) ...[
             const SizedBox(height: _gapDatos),
-            _BadgeTipo(texto: tipo!),
-          ],
-          if (edad != null) ...[
-            const SizedBox(height: _gapDatos),
-            // La edad va como texto, sin icono: es un dato más de la persona y
-            // se alinea con el solapín y el badge, arriba de la columna.
-            Text(
-              '$edad años',
-              key: const ValueKey('scan_feed_edad'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: ScannerTheme.inkSoft,
+            _BloqueTarjeta(datos: datos, categoria: tipo, edad: edad),
+          ] else ...[
+            if (tipo != null) ...[
+              const SizedBox(height: _gapDatos),
+              _BadgeTipo(texto: tipo!),
+            ],
+            if (edad != null) ...[
+              const SizedBox(height: _gapDatos),
+              // La edad va como texto, sin icono: es un dato más de la persona
+              // y se alinea con el solapín y el badge, arriba de la columna.
+              Text(
+                '$edad años',
+                key: const ValueKey('scan_feed_edad'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: ScannerTheme.inkSoft,
+                ),
               ),
-            ),
+            ],
           ],
           // El alto sobrante se absorbe en un solo punto, entre los datos de
           // la persona y la puerta: así la separación entre datos es siempre
@@ -649,6 +689,156 @@ class _Resultado extends StatelessWidget {
     );
   }
 
+}
+
+/// Datos de la tarjeta de alimentación que muestra la card: su estado, su tipo
+/// y hasta cuándo está configurada.
+class _InfoTarjeta {
+  final String? estado;
+  final String? tipo;
+  final DateTime? vence;
+
+  const _InfoTarjeta({this.estado, this.tipo, this.vence});
+
+  /// Texto para el lector de pantalla: "Con Acceso, Nuevo Ingreso, vence
+  /// 25/10/2026".
+  String get etiqueta {
+    final partes = <String>[
+      if ((estado ?? '').trim().isNotEmpty) estado!.trim(),
+      if ((tipo ?? '').trim().isNotEmpty) tipo!.trim(),
+      'vence ${_venceTexto(vence)}',
+    ];
+    return partes.join(', ');
+  }
+}
+
+/// Fecha de vencimiento de la tarjeta. Sin fecha se dice explícitamente: es un
+/// dato del servidor que puede venir vacío y no se inventa.
+String _venceTexto(DateTime? vence) =>
+    vence == null ? 'Sin Fecha' : app_date.DateUtils.formatDateOnly(vence);
+
+/// Bloque de datos de la tarjeta: estado, tipo y vencimiento, más la categoría
+/// y la edad cuando la persona asignada está en el catálogo de personas.
+///
+/// Los chips van en un Wrap para que entren en una o dos líneas según el ancho
+/// de la columna; el vencimiento va debajo, junto a la edad.
+class _BloqueTarjeta extends StatelessWidget {
+  final _InfoTarjeta datos;
+  final String? categoria;
+  final int? edad;
+
+  const _BloqueTarjeta({
+    required this.datos,
+    this.categoria,
+    this.edad,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final estado = (datos.estado ?? '').trim();
+    final tipo = (datos.tipo ?? '').trim();
+    final edad = this.edad;
+    final categoria = this.categoria;
+
+    return Column(
+      key: const ValueKey('scan_feed_tarjeta'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (estado.isNotEmpty || tipo.isNotEmpty || categoria != null)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (estado.isNotEmpty)
+                _ChipTarjeta(texto: estado, tono: _tonoEstado(estado)),
+              if (tipo.isNotEmpty)
+                _ChipTarjeta(texto: tipo, tono: _tonoNeutro()),
+              if (categoria != null)
+                _ChipTarjeta(texto: categoria, tono: _tonoCategoria(categoria)),
+            ],
+          ),
+        const SizedBox(height: 8),
+        Text(
+          'Vence ${_venceTexto(datos.vence)}'
+          '${edad == null ? '' : ' · $edad años'}',
+          key: const ValueKey('scan_feed_tarjeta_vence'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: ScannerTheme.inkSoft,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Chip compacto del bloque de tarjeta. A diferencia de [_BadgeTipo] no ocupa
+/// todo el ancho: van varios en la misma línea.
+class _ChipTarjeta extends StatelessWidget {
+  final String texto;
+  final ({Color fondo, Color borde, Color color}) tono;
+
+  const _ChipTarjeta({required this.texto, required this.tono});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: tono.fondo,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: tono.borde),
+      ),
+      child: Text(
+        texto,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          height: 1,
+          color: tono.color,
+        ),
+      ),
+    );
+  }
+}
+
+/// El nomenclador del servidor solo tiene dos estados: "Con Acceso" y "Sin
+/// Acceso". Cualquier otro texto se muestra como advertencia para no dar por
+/// bueno algo que no se conoce.
+({Color fondo, Color borde, Color color}) _tonoEstado(String estado) {
+  final sinAcceso = estado.toLowerCase().contains('sin acceso');
+  return sinAcceso
+      ? (
+          fondo: ScannerTheme.dangerBg,
+          borde: ScannerTheme.dangerBorder,
+          color: ScannerTheme.dangerFg,
+        )
+      : (
+          fondo: ScannerTheme.okBg,
+          borde: ScannerTheme.okBorder,
+          color: ScannerTheme.okFg,
+        );
+}
+
+({Color fondo, Color borde, Color color}) _tonoNeutro() => (
+  fondo: ScannerTheme.neutralBg,
+  borde: ScannerTheme.hairline,
+  color: ScannerTheme.neutralFg,
+);
+
+({Color fondo, Color borde, Color color}) _tonoCategoria(String categoria) {
+  return categoria == 'Interno'
+      ? _tonoNeutro()
+      : (
+          fondo: ScannerTheme.warnBg,
+          borde: ScannerTheme.warnBorder,
+          color: ScannerTheme.warnFg,
+        );
 }
 
 class _BadgeTipo extends StatelessWidget {

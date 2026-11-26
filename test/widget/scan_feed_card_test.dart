@@ -382,4 +382,82 @@ void main() {
     await montar(tester, record(ci: 'no-es-un-ci'));
     expect(find.textContaining('años'), findsNothing);
   });
+
+  group('tarjeta de alimentación', () {
+    ScanRecord recordTarjeta({
+      int? categoria,
+      String? ci,
+      bool sinFecha = false,
+      String? estado,
+      String? tipo,
+    }) {
+      final ahora = DateTime.now();
+      final fecha = DateTime(ahora.year, ahora.month, ahora.day, 12, 30);
+      return ScanRecord(
+        id: 't1',
+        code: 'TAE0DDBJX20',
+        type: ScanType.tarjeta,
+        scannedAt: fecha,
+        personaId: '0fa9dce430598b4a2d26fb6e9ce1320a',
+        personaSolapine: 'TAE0DDBJX20',
+        personaNombre: 'Meliza Diaz Blanco',
+        personaCi: ci,
+        categoriaResidente: categoria,
+        tarjetaId: '1632',
+        tarjetaEstado: estado ?? 'Con Acceso',
+        tarjetaTipo: tipo ?? 'Nuevo Ingreso',
+        tarjetaVence: sinFecha ? null : DateTime(2026, 10, 25),
+        eventos: [
+          EventoScan(
+            evento: Evento.almuerzo,
+            timestamp: fecha,
+            puerta: '111',
+            status: ScanStatus.reserved,
+          ),
+        ],
+        status: ScanStatus.reserved,
+      );
+    }
+
+    testWidgets('muestra nombre, estado, tipo y vencimiento', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(400, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await montar(tester, recordTarjeta());
+
+      expect(find.text('Meliza Diaz Blanco'), findsOneWidget);
+      // El número de la tarjeta es su credencial visible.
+      expect(find.text('TAE0DDBJX20'), findsOneWidget);
+      expect(find.text('Con Acceso'), findsOneWidget);
+      expect(find.text('Nuevo Ingreso'), findsOneWidget);
+      expect(find.text('Vence 25/10/2026'), findsOneWidget);
+      expect(find.byKey(const ValueKey('scan_feed_tarjeta')), findsOneWidget);
+    });
+
+    testWidgets('sin la persona en el catálogo no inventa Interno/Externo', (
+      tester,
+    ) async {
+      await montar(tester, recordTarjeta());
+
+      expect(find.text('Externo'), findsNothing);
+      expect(find.text('Interno'), findsNothing);
+    });
+
+    testWidgets('con la persona en el catálogo muestra categoría y edad', (
+      tester,
+    ) async {
+      const ci = '010426789';
+      await montar(tester, recordTarjeta(categoria: 1, ci: ci));
+
+      final edad = EdadUtils.edadDesdeCi(ci);
+      expect(edad, isNotNull);
+      expect(find.text('Interno'), findsOneWidget);
+      expect(find.textContaining('$edad años'), findsOneWidget);
+    });
+
+    testWidgets('sin fecha de configuración dice "Sin Fecha"', (tester) async {
+      await montar(tester, recordTarjeta(sinFecha: true));
+
+      expect(find.text('Vence Sin Fecha'), findsOneWidget);
+    });
+  });
 }

@@ -10,6 +10,7 @@ import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
 import '../providers/evento_provider.dart';
 import '../providers/persona_provider.dart';
+import '../providers/tarjeta_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/puerta_provider.dart';
 import '../providers/plan_provider.dart';
@@ -131,8 +132,9 @@ class _HomePageState extends State<HomePage> {
       }
       if (autoSync) {
         final persona = context.read<PersonaProvider>();
-        if (!persona.isSyncing) {
-          unawaited(sincronizarPersonas(context, persona));
+        final tarjetas = context.read<TarjetaProvider>();
+        if (!persona.isSyncing && !tarjetas.isSyncing) {
+          unawaited(sincronizarPersonas(context, persona, tarjetas));
         }
       }
     });

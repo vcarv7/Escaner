@@ -30,7 +30,7 @@ void main() {
           '',
           'AB12', // menos de 5
           'ABC1234567890123', // más de 15
-          'ABCDE', // sin dígitos: eso es una tarjeta
+          'ABCDE', // sin dígitos: no es un solapín
         ];
 
         for (final codigo in invalidos) {
@@ -43,31 +43,39 @@ void main() {
       });
     });
 
-    group('isValidTarjeta', () {
-      test('acepta solo letras entre 5 y 15 caracteres', () {
-        const validas = ['ABCDE', 'ABCDEF', 'ABCDEFGHIJKLMNO'];
+    group('esCodigoTarjeta', () {
+      test('acepta TA + 9 alfanuméricos', () {
+        const validas = [
+          'TAE0DDBJX20',
+          'TAA836LSO4B',
+          'TA22UTWFV6N',
+          'tae0ddbjx20', // el escaneo normaliza a mayúsculas
+        ];
 
         for (final codigo in validas) {
           expect(
-            ValidationUtils.isValidTarjeta(codigo),
+            ValidationUtils.esCodigoTarjeta(codigo),
             isTrue,
             reason: 'debería aceptar "$codigo"',
           );
         }
       });
 
-      test('rechaza números, vacío y longitudes fuera de rango', () {
+      test('rechaza códigos de otra forma', () {
         const invalidas = [
           '',
-          'ABC12',
-          'ABCD',
-          'ABCDEFGHIJKLMNOP',
-          'A',
+          'ABCDEF', // puras letras: no es un código de tarjeta real
+          'TAE0DDBJX2', // 10 caracteres
+          'TAE0DDBJX200', // 12 caracteres
+          'TAE0DDBJX-0', // guion
+          'XE0DDBJX200', // sin el prefijo
+          'E524755', // solapín público
+          'T1120224', // codigoSolapin: empieza por T, no por TA
         ];
 
         for (final codigo in invalidas) {
           expect(
-            ValidationUtils.isValidTarjeta(codigo),
+            ValidationUtils.esCodigoTarjeta(codigo),
             isFalse,
             reason: 'debería rechazar "$codigo"',
           );
@@ -78,7 +86,9 @@ void main() {
     group('isValidCode', () {
       test('acepta solapines y tarjetas válidas y rechaza el resto', () {
         expect(ValidationUtils.isValidCode('ABC12'), isTrue);
-        expect(ValidationUtils.isValidCode('ABCDEF'), isTrue);
+        expect(ValidationUtils.isValidCode('E524755'), isTrue);
+        expect(ValidationUtils.isValidCode('TAE0DDBJX20'), isTrue);
+        expect(ValidationUtils.isValidCode('ABCDEF'), isFalse);
         expect(ValidationUtils.isValidCode('AB'), isFalse);
         expect(ValidationUtils.isValidCode(''), isFalse);
         expect(ValidationUtils.isValidCode('ABC1234567890123'), isFalse);
@@ -86,10 +96,16 @@ void main() {
     });
 
     group('detectType', () {
-      test('distingue tarjeta de solapín y usa solapín como fallback', () {
-        expect(ValidationUtils.detectType('ABCDEF'), equals(ScanType.tarjeta));
+      test('reconoce la tarjeta por el prefijo TA y cae a solapín', () {
+        expect(
+          ValidationUtils.detectType('TAE0DDBJX20'),
+          equals(ScanType.tarjeta),
+        );
         expect(ValidationUtils.detectType('ABC123'), equals(ScanType.solapine));
         expect(ValidationUtils.detectType('AB'), equals(ScanType.solapine));
+        // Antes un código de puras letras se clasificaba como tarjeta; ahora la
+        // forma real de una tarjeta es TA + 9 alfanuméricos.
+        expect(ValidationUtils.detectType('ABCDEF'), equals(ScanType.solapine));
       });
     });
 

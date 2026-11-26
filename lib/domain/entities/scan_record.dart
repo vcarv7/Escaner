@@ -133,6 +133,23 @@ class ScanRecord {
   /// `null` = no se sabía. No se rellena con 1: el backend cuenta la residencia
   /// desconocida como externa, y un `?? 1` marcaba interno a quien no lo traía.
   final int? categoriaResidente;
+
+  /// Datos de la TARJETA de alimentación, cuando el registro entró por una.
+  ///
+  /// Son un snapshot, igual que el nombre y el solapín: si después se cambia
+  /// el estado de la tarjeta en el servidor, el registro sigue diciendo con qué
+  /// estado pasó esa persona. En un solapín quedan todos en `null`.
+  final String? tarjetaId;
+  final String? tarjetaEstado;
+  final String? tarjetaTipo;
+
+  /// Hasta cuándo estaba configurada la tarjeta al momento del escaneo.
+  ///
+  /// Solo se muestra: hoy hay tarjetas con esta fecha vencida que el servidor
+  /// sigue sirviendo como activas, así que usarla para denegar el pase dejaría
+  /// fuera a casi todo el mundo.
+  final DateTime? tarjetaVence;
+
   final List<EventoScan> eventos;
   final ScanStatus status;
 
@@ -147,9 +164,22 @@ class ScanRecord {
     this.personaArea,
     this.personaCi,
     this.categoriaResidente,
+    this.tarjetaId,
+    this.tarjetaEstado,
+    this.tarjetaTipo,
+    this.tarjetaVence,
     required this.eventos,
     required this.status,
   });
+
+  /// true si se registró con una tarjeta de alimentación.
+  bool get esTarjeta => type == ScanType.tarjeta;
+
+  /// true si el registro trae los datos de la tarjeta (o sea, entró por una
+  /// tarjeta que sí estaba en el catálogo). Un ingreso manual con un código de
+  /// tarjeta desconocida no los trae.
+  bool get tieneDatosTarjeta =>
+      tarjetaEstado != null || tarjetaTipo != null || tarjetaVence != null;
 
   /// Timestamp del [EventoScan] más reciente (incluye intentos denegados).
   /// Ordena la lista —la actividad más reciente primero— y fecha la card.
@@ -332,6 +362,10 @@ class ScanRecord {
     String? personaArea,
     String? personaCi,
     int? categoriaResidente,
+    String? tarjetaId,
+    String? tarjetaEstado,
+    String? tarjetaTipo,
+    DateTime? tarjetaVence,
     List<EventoScan>? eventos,
     ScanStatus? status,
   }) {
@@ -346,6 +380,10 @@ class ScanRecord {
       personaArea: personaArea ?? this.personaArea,
       personaCi: personaCi ?? this.personaCi,
       categoriaResidente: categoriaResidente ?? this.categoriaResidente,
+      tarjetaId: tarjetaId ?? this.tarjetaId,
+      tarjetaEstado: tarjetaEstado ?? this.tarjetaEstado,
+      tarjetaTipo: tarjetaTipo ?? this.tarjetaTipo,
+      tarjetaVence: tarjetaVence ?? this.tarjetaVence,
       eventos: eventos ?? this.eventos,
       status: status ?? this.status,
     );
@@ -362,6 +400,12 @@ class ScanRecord {
     'personaArea': personaArea,
     'personaCi': personaCi,
     'categoriaResidente': categoriaResidente,
+    // Solo en los registros con tarjeta; en los viejos la clave ni aparece y
+    // el lector los trata como null.
+    if (tarjetaId != null) 'tarjetaId': tarjetaId,
+    if (tarjetaEstado != null) 'tarjetaEstado': tarjetaEstado,
+    if (tarjetaTipo != null) 'tarjetaTipo': tarjetaTipo,
+    if (tarjetaVence != null) 'tarjetaVence': tarjetaVence!.toIso8601String(),
     'eventos': eventos.map((e) => e.toJson()).toList(),
     'status': status.name,
   };
@@ -377,6 +421,12 @@ class ScanRecord {
     personaArea: json['personaArea'] as String?,
     personaCi: json['personaCi'] as String?,
     categoriaResidente: json['categoriaResidente'] as int?,
+    tarjetaId: json['tarjetaId'] as String?,
+    tarjetaEstado: json['tarjetaEstado'] as String?,
+    tarjetaTipo: json['tarjetaTipo'] as String?,
+    tarjetaVence: json['tarjetaVence'] == null
+        ? null
+        : DateTime.tryParse(json['tarjetaVence'] as String)?.toLocal(),
     eventos: (json['eventos'] as List<dynamic>?)
         ?.map((e) => EventoScan.fromJson(e as Map<String, dynamic>))
         .toList() ?? [],

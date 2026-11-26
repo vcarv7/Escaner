@@ -7,6 +7,8 @@ import '../../../core/theme/settings_theme.dart';
 import '../../pages/login_page.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/persona_provider.dart';
+import '../../providers/tarjeta_provider.dart';
+import '../scan_item/scan_item_constants.dart';
 import '../sync_progress_inline.dart';
 import 'settings_card.dart';
 import 'settings_progress_bar.dart';
@@ -24,6 +26,11 @@ class SyncCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final personaProvider = context.watch<PersonaProvider>();
+    // La sincronización de tarjetas es una fase de la MISMA acción: mientras
+    // cualquiera de las dos corre, la card muestra el progreso y no el panel.
+    final tarjetasProvider = context.watch<TarjetaProvider?>();
+    final sincronizando =
+        personaProvider.isSyncing || (tarjetasProvider?.isSyncing ?? false);
     final haySesion = context.watch<AuthProvider>().isAuthenticated;
     final error = personaProvider.error;
     final errorVisual = error == null
@@ -45,7 +52,7 @@ class SyncCard extends StatelessWidget {
               ),
               // Mientras sincroniza, el progreso inline ya avisa del estado:
               // el chip sobraría y repetiría el aviso.
-              if (!personaProvider.isSyncing)
+              if (!sincronizando)
                 SyncStatusChip(
                   label: status.label,
                   background: status.background,
@@ -54,7 +61,7 @@ class SyncCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (personaProvider.isSyncing)
+          if (sincronizando)
             const SyncProgressInline()
           else
             _SyncStatusPanel(
@@ -112,41 +119,37 @@ class SyncCard extends StatelessWidget {
             ),
           ],
           if (personaProvider.hasPersonas)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  margin: const EdgeInsets.only(top: 6),
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: SettingsTheme.successDot,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${personaProvider.totalCount}',
-                          style: SettingsTheme.metaCount,
-                        ),
-                        TextSpan(
-                          text: personaProvider.lastSync != null
-                              ? ' personas cargadas correctamente'
-                              : ' personas en caché local',
-                          style: SettingsTheme.meta,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            _LineaConteo(
+              cantidad: personaProvider.totalCount,
+              etiqueta: personaProvider.lastSync != null
+                  ? ' personas cargadas correctamente'
+                  : ' personas en caché local',
+              color: SettingsTheme.successDot,
             )
           else
             const Text('Sin personas cargadas', style: SettingsTheme.meta),
+          // Las tarjetas son un catálogo aparte: con la misma acción de
+          // sincronización, su estado se lee en su propia línea.
+          if (tarjetasProvider != null) ...[
+            const SizedBox(height: 2),
+            if (tarjetasProvider.hasTarjetas)
+              _LineaConteo(
+                cantidad: tarjetasProvider.totalCount,
+                etiqueta: tarjetasProvider.lastSync != null
+                    ? ' tarjetas cargadas correctamente'
+                    : ' tarjetas en caché local',
+                color: ScanItemColors.tarjeta,
+              )
+            else
+              const Text('Sin tarjetas cargadas', style: SettingsTheme.meta),
+            if (tarjetasProvider.error != null)
+              Text(
+                'Tarjetas: ${tarjetasProvider.error}',
+                style: SettingsTheme.meta.copyWith(
+                  color: SettingsTheme.danger,
+                ),
+              ),
+          ],
           if (errorVisual != null) ...[
             const SizedBox(height: 8),
             Row(
@@ -182,7 +185,8 @@ class SyncCard extends StatelessWidget {
       );
       return;
     }
-    unawaited(sincronizarPersonas(context, personaProvider));
+    final tarjetas = context.read<TarjetaProvider>();
+    unawaited(sincronizarPersonas(context, personaProvider, tarjetas));
   }
 
   ({String label, Color background, Color foreground}) _statusFor(
@@ -218,6 +222,48 @@ class SyncCard extends StatelessWidget {
 
   String _formatDateTime(DateTime dt) {
     return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+/// Línea de conteo del catálogo: punto de color, número y texto.
+class _LineaConteo extends StatelessWidget {
+  final int cantidad;
+  final String etiqueta;
+  final Color color;
+
+  const _LineaConteo({
+    required this.cantidad,
+    required this.etiqueta,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(top: 6),
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '$cantidad',
+                  style: SettingsTheme.metaCount,
+                ),
+                TextSpan(text: etiqueta, style: SettingsTheme.meta),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
