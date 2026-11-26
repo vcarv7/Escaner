@@ -73,6 +73,13 @@ class HojaTorpedoBuilder {
   }) {
     final intentos = <_Intento>[];
     for (final record in records) {
+      // Las tarjetas de alimentación se escanean y se reportan, pero la
+      // plantilla oficial del Sistema Integrado de Alimentación no tiene
+      // columna para el tipo de credencial: meterlas acá imprimiría el número
+      // de tarjeta como NOMBRE y como "No. Solapín", y la clasificaría como
+      // T.Ext sumándola al total de autorizados. Hasta que se defina su lugar
+      // en el modelo, quedan fuera del PDF (en el Excel sí se listan).
+      if (record.esTarjeta) continue;
       for (final intento in record.eventos) {
         if (intento.status != ScanStatus.reserved) continue;
         intentos.add(_Intento(record, intento));

@@ -19,16 +19,25 @@ enum FormatoExportacion {
 }
 
 /// Bottom sheet con las dos opciones de exportación.
-Future<FormatoExportacion?> showExportFormatSheet(BuildContext context) {
+///
+/// [tarjetas] es cuántos accesos con tarjeta de alimentación hay en el filtro
+/// activo. Solo se usa para avisar que el modelo oficial todavía no las
+/// contempla; el Excel sí las incluye.
+Future<FormatoExportacion?> showExportFormatSheet(
+  BuildContext context, {
+  int tarjetas = 0,
+}) {
   return showModalBottomSheet<FormatoExportacion>(
     context: context,
     showDragHandle: true,
-    builder: (_) => const _ExportFormatSheet(),
+    builder: (_) => _ExportFormatSheet(tarjetas: tarjetas),
   );
 }
 
 class _ExportFormatSheet extends StatelessWidget {
-  const _ExportFormatSheet();
+  final int tarjetas;
+
+  const _ExportFormatSheet({this.tarjetas = 0});
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +76,32 @@ class _ExportFormatSheet extends StatelessWidget {
               subtitle: const Text('Documento para imprimir o compartir'),
               onTap: () => Navigator.pop(context, FormatoExportacion.pdf),
             ),
+            if (tarjetas > 0) ...[
+              const SizedBox(height: 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 16,
+                    color: ScannerTheme.warnFg,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      tarjetas == 1
+                          ? '1 acceso con tarjeta no entra al PDF oficial '
+                                '(el Excel sí lo incluye).'
+                          : '$tarjetas accesos con tarjeta no entran al PDF '
+                                'oficial (el Excel sí los incluye).',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: ScannerTheme.warnFg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

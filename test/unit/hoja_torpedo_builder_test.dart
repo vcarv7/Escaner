@@ -373,4 +373,48 @@ void main() {
       );
     });
   });
+
+  group('tarjetas de alimentación fuera del modelo oficial', () {
+    ScanRecord tarjeta({String id = 't1'}) => ScanRecord(
+      id: id,
+      code: 'TAE0DDBJX20',
+      type: ScanType.tarjeta,
+      scannedAt: DateTime(2026, 11, 9, 8, 0),
+      personaId: 'p1',
+      personaNombre: 'Melisa Diaz Blanco',
+      personaSolapine: 'TAE0DDBJX20',
+      tarjetaId: '1632',
+      tarjetaEstado: 'Con Acceso',
+      tarjetaTipo: 'Nuevo Ingreso',
+      tarjetaVence: DateTime(2026, 10, 25),
+      eventos: [intento()],
+      status: ScanStatus.reserved,
+    );
+
+    // La plantilla oficial no tiene columna para el tipo de credencial: sin
+    // esta exclusión la tarjeta saldría con su número como NOMBRE y como "No.
+    // Solapín", clasificada T.Ext y sumada al total de autorizados.
+    test('una tarjeta no genera hoja ni fila en el PDF', () {
+      final hojas = HojaTorpedoBuilder.build(
+        records: [tarjeta()],
+        categoriaNombreDe: (_) => null,
+      );
+
+      expect(hojas, isEmpty);
+    });
+
+    test('mezclada con solapines solo imprime los solapines', () {
+      final hojas = HojaTorpedoBuilder.build(
+        records: [
+          record(id: 's1', nombre: 'Ana Pérez', solapin: 'S1', eventos: [intento()]),
+          tarjeta(),
+        ],
+        categoriaNombreDe: (_) => null,
+      );
+
+      expect(hojas, hasLength(1));
+      expect(hojas.single.filas, hasLength(1));
+      expect(hojas.single.filas.single.nombre, 'Ana Pérez');
+    });
+  });
 }

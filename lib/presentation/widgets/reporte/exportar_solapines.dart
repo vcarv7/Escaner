@@ -19,9 +19,24 @@ import 'export_format_sheet.dart';
 
 /// Pregunta el formato y exporta la lista de accesos del filtro activo.
 Future<void> elegirYExportar(BuildContext context) async {
-  final formato = await showExportFormatSheet(context);
+  final formato = await showExportFormatSheet(
+    context,
+    tarjetas: _accesosConTarjeta(context),
+  );
   if (formato == null || !context.mounted) return;
   await exportarSolapines(context, formato: formato);
+}
+
+/// Accesos del filtro activo que entraron con tarjeta de alimentación.
+///
+/// Solo sirve para avisar en la hoja de formatos que el modelo oficial todavía
+/// no las contempla: el Excel las lista igual.
+int _accesosConTarjeta(BuildContext context) {
+  final records = context.read<ScanProvider>().records;
+  final filtro = context.read<SettingsProvider>().filtro;
+  return FilterService.aplicarFiltros(records, filtro)
+      .where((record) => record.esTarjeta)
+      .length;
 }
 
 /// Exporta a Excel o PDF la lista de accesos (los escaneos del filtro activo)
