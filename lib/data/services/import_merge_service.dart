@@ -153,18 +153,26 @@ class ImportMergeService {
         // venir con el código de barras). `code` conserva la credencial del
         // archivo para que la reimportación siga reconociendo la fila.
         final solapinCatalogo = persona?.solapin.trim() ?? '';
+        final esTarjeta = primera.tipoCredencial == ScanType.tarjeta;
         actualizado = ScanRecord(
           id: const Uuid().v4(),
           code: entry.key,
-          type: ScanType.solapine,
+          // El tipo del archivo manda al CREAR. Los archivos viejos traen
+          // solapín por default, así que siguen creando solapines.
+          type: primera.tipoCredencial,
           scannedAt: eventos.first.timestamp,
           personaId: persona?.idPersona,
-          personaSolapine:
-              solapinCatalogo.isEmpty ? primera.credencial : solapinCatalogo,
+          // En una tarjeta la credencial presentada es su número impreso, no
+          // el solapín público de la persona (que además no se podría resolver
+          // desde el número en un equipo sin catálogo).
+          personaSolapine: !esTarjeta && solapinCatalogo.isNotEmpty
+              ? solapinCatalogo
+              : primera.credencial,
           personaNombre: primera.nombre,
           personaArea: primera.area.isEmpty ? null : primera.area,
           personaCi: persona?.ci,
           categoriaResidente: persona?.categoriaResidente,
+          tarjetaTipo: esTarjeta ? primera.tipoTarjeta : null,
           eventos: eventos,
           status: eventos.last.status,
         );
@@ -178,6 +186,10 @@ class ImportMergeService {
           // Rellena el CI que le falte al registro (el que no tenía la app
           // cuando se escaneó) sin tocar el que ya tenía.
           personaCi: existente.personaCi ?? persona?.ci,
+          // Tampoco se tocan `type` ni `tarjetaTipo`: un solapín ya escaneado
+          // no se convierte en tarjeta por reimportar un archivo, y una
+          // tarjeta local no se degrada a solapín. Reescribirlo alteraría el
+          // historial de la credencial.
         );
         records[index] = actualizado;
       }

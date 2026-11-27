@@ -52,10 +52,13 @@ Uint8List? _generateExcelBytesSync(List<ScanRecord> records) {
 class ExcelService {
   /// Encabezados de la lista de accesos: el mismo formato que el reporte
   /// "Lista de accesos" del Sistema Integrado de Alimentación, más las
-  /// columnas `Estado` y `Origen` al final.
+  /// columnas `Estado`, `Origen`, `Tipo de credencial` y `Tipo de tarjeta` al
+  /// final.
   ///
-  /// `Origen` va al final a propósito: las nueve primeras columnas son las
-  /// del sistema oficial y su parser puede ser posicional. Agregar al final no
+  /// Estas cuatro van al final a propósito: las nueve primeras columnas son
+  /// las del sistema oficial y su parser puede ser posicional. `Estado` y
+  /// `Origen` se agregaron antes; los tipos son el par que permite reimportar
+  /// una tarjeta en otro equipo sin degradarla a solapín. Agregar al final no
   /// corre nada.
   static const List<String> headers = [
     'Nombre',
@@ -69,6 +72,8 @@ class ExcelService {
     'Puerta',
     'Estado',
     'Origen',
+    'Tipo de credencial',
+    'Tipo de tarjeta',
   ];
 
   /// Filas del export, en el formato de la lista de accesos oficial más la
@@ -86,6 +91,9 @@ class ExcelService {
   ///   mano). Es lo que permite que el otro equipo conserve el canal al
   ///   importar. Un registro viejo sin eventos no tiene intento ni canal: esa
   ///   fila viaja vacía.
+  /// - `Tipo de credencial` / `Tipo de tarjeta`: el par que conserva el tipo al
+  ///   importar. Un torpedo es un canal, no una credencial: sale como Solapín
+  ///   con tipo de tarjeta vacío y se reconoce por `Origen = Torpedo`.
   /// - Un registro viejo sin eventos (dato corrupto) deja una fila con la
   ///   fecha/hora del escaneo y sin datos de evento, si quedó accesible o
   ///   denegado.
@@ -94,10 +102,13 @@ class ExcelService {
 
     for (final record in records) {
       final nombre = record.personaNombre ?? '';
-      // La credencial que viaja es la PÚBLICA (el solapín). El código
-      // escaneado —el código de barras— nunca sale del teléfono.
+      // La credencial que viaja es la que se presentó: el solapín público o,
+      // en una tarjeta, su número impreso. El código de barras nunca sale del
+      // teléfono.
       final credencial = record.credencialVisible ?? '';
       final area = record.personaArea ?? '';
+      final tipoCredencial = _tipoCredencial(record);
+      final tipoTarjeta = record.tarjetaTipo ?? '';
 
       if (record.eventos.isEmpty) {
         if (record.status != ScanStatus.reserved &&
@@ -119,6 +130,8 @@ class ExcelService {
             '',
             record.status == ScanStatus.reserved ? 'Acceso' : 'Denegado',
             '',
+            tipoCredencial,
+            tipoTarjeta,
           ],
         ));
         continue;
@@ -142,6 +155,8 @@ class ExcelService {
             puerta,
             eventoScan.status == ScanStatus.reserved ? 'Acceso' : 'Denegado',
             eventoScan.canal.displayName,
+            tipoCredencial,
+            tipoTarjeta,
           ],
         ));
       }
@@ -150,6 +165,11 @@ class ExcelService {
     filas.sort((a, b) => b.$1.compareTo(a.$1));
     return [for (final fila in filas) fila.$2];
   }
+
+  /// `Tipo de credencial` del registro: una tarjeta sigue siendo tarjeta
+  /// aunque su credencial visible sea el número impreso en ella.
+  static String _tipoCredencial(ScanRecord record) =>
+      record.type == ScanType.tarjeta ? 'Tarjeta' : 'Solapín';
 
   /// Complejo y comedor codificados en el número de puerta: '121' → 'CC1' y
   /// 'C2'. Sin número válido (dato viejo) ambas celdas quedan vacías.

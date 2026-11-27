@@ -12,11 +12,14 @@ void main() {
     required DateTime scannedAt,
     required List<EventoScan> eventos,
     ScanStatus status = ScanStatus.reserved,
+    ScanType type = ScanType.solapine,
+    String? tipoTarjeta,
   }) {
     return ScanRecord(
       id: code,
       code: code,
-      type: ScanType.solapine,
+      type: type,
+      tarjetaTipo: tipoTarjeta,
       scannedAt: scannedAt,
       personaNombre: nombre,
       personaSolapine: solapin,
@@ -40,6 +43,8 @@ void main() {
         'Puerta',
         'Estado',
         'Origen',
+        'Tipo de credencial',
+        'Tipo de tarjeta',
       ]);
     });
   });
@@ -83,6 +88,8 @@ void main() {
           '132',
           'Acceso',
           'Escaneado',
+          'Solapín',
+          '',
         ]);
         expect(rows[1], [
           'Juan Perez',
@@ -96,6 +103,8 @@ void main() {
           '121',
           'Acceso',
           'Escaneado',
+          'Solapín',
+          '',
         ]);
       },
     );
@@ -338,6 +347,71 @@ void main() {
 
       expect(rows.single[1], isEmpty);
       expect(rows.single.contains('T1118643'), isFalse);
+    });
+  });
+
+  group('ExcelService.buildRows conserva el tipo de credencial', () {
+    test('una tarjeta exporta Tarjeta y su tipo al final', () {
+      final r = record(
+        code: 'TAE0DDBJX20',
+        solapin: 'TAE0DDBJX20',
+        type: ScanType.tarjeta,
+        tipoTarjeta: 'Nuevo Ingreso',
+        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 9, 8, 0),
+            puerta: '111',
+          ),
+        ],
+      );
+
+      final fila = ExcelService.buildRows([r]).single;
+
+      expect(fila, hasLength(13));
+      expect(fila[11], 'Tarjeta');
+      expect(fila[12], 'Nuevo Ingreso');
+      expect(fila[1], 'TAE0DDBJX20');
+    });
+
+    test('un solapín exporta Solapín y una celda vacía', () {
+      final r = record(
+        code: 'S1',
+        solapin: 'S1',
+        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        eventos: [
+          EventoScan(
+            evento: Evento.desayuno,
+            timestamp: DateTime(2026, 10, 9, 8, 0),
+            puerta: '111',
+          ),
+        ],
+      );
+
+      final fila = ExcelService.buildRows([r]).single;
+
+      expect(fila, hasLength(13));
+      expect(fila[11], 'Solapín');
+      expect(fila[12], isEmpty);
+    });
+
+    test('un registro sin eventos también exporta el tipo', () {
+      final r = ScanRecord(
+        id: 'V',
+        code: 'TAE0DDBJX20',
+        type: ScanType.tarjeta,
+        tarjetaTipo: 'Familiar',
+        scannedAt: DateTime(2026, 10, 9, 8, 0),
+        eventos: const [],
+        status: ScanStatus.reserved,
+      );
+
+      final fila = ExcelService.buildRows([r]).single;
+
+      expect(fila, hasLength(13));
+      expect(fila[11], 'Tarjeta');
+      expect(fila[12], 'Familiar');
     });
   });
 }

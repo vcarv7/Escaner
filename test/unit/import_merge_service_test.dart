@@ -14,6 +14,8 @@ void main() {
     String nombre = 'Juan Perez',
     String area = 'Facultad',
     CanalIngreso canal = CanalIngreso.escaneado,
+    ScanType tipoCredencial = ScanType.solapine,
+    String? tipoTarjeta,
   }) {
     return FilaImportada(
       credencial: credencial,
@@ -23,6 +25,8 @@ void main() {
       timestamp: timestamp,
       puerta: puerta,
       canal: canal,
+      tipoCredencial: tipoCredencial,
+      tipoTarjeta: tipoTarjeta,
     );
   }
 
@@ -466,6 +470,100 @@ void main() {
       );
 
       expect(result.records.single.personaCi, '999999999');
+    });
+  });
+
+  group('ImportMergeService tipo de credencial', () {
+    test('un archivo de tarjeta crea la tarjeta con su tipo', () {
+      final result = ImportMergeService.merge(
+        [],
+        [
+          fila(
+            'TAE0DDBJX20',
+            Evento.desayuno,
+            DateTime(2026, 10, 9, 8, 0, 5),
+            tipoCredencial: ScanType.tarjeta,
+            tipoTarjeta: 'Nuevo Ingreso',
+          ),
+        ],
+        sinResolver,
+      );
+
+      final creada = result.records.single;
+      expect(creada.type, ScanType.tarjeta);
+      expect(creada.tarjetaTipo, 'Nuevo Ingreso');
+      expect(creada.code, 'TAE0DDBJX20');
+      expect(creada.personaSolapine, 'TAE0DDBJX20');
+    });
+
+    test('la credencial de la tarjeta manda aunque el catálogo resuelva', () {
+      final result = ImportMergeService.merge(
+        [],
+        [
+          fila(
+            'TAE0DDBJX20',
+            Evento.desayuno,
+            DateTime(2026, 10, 9, 8, 0, 5),
+            tipoCredencial: ScanType.tarjeta,
+            tipoTarjeta: 'Familiar',
+          ),
+        ],
+        (codigo) => const Persona(
+          idPersona: 'p1',
+          codigoSolapin: 'C1',
+          solapin: 'S1',
+          nombreCompleto: 'Juan Perez',
+        ),
+      );
+
+      expect(result.records.single.type, ScanType.tarjeta);
+      expect(result.records.single.personaSolapine, 'TAE0DDBJX20');
+    });
+
+    test('un solapín existente no se convierte en tarjeta', () {
+      final local = record('T1', [
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5), puerta: '132'),
+      ]);
+
+      final result = ImportMergeService.merge(
+        [local],
+        [
+          fila(
+            'T1',
+            Evento.almuerzo,
+            DateTime(2026, 10, 9, 12, 0, 5),
+            tipoCredencial: ScanType.tarjeta,
+            tipoTarjeta: 'Nuevo Ingreso',
+          ),
+        ],
+        sinResolver,
+      );
+
+      expect(result.records.single.type, ScanType.solapine);
+      expect(result.records.single.tarjetaTipo, isNull);
+      expect(result.records.single.eventos, hasLength(2));
+    });
+
+    test('una tarjeta existente no se degrada a solapín', () {
+      final local = record('T1', [
+        intento(Evento.desayuno, DateTime(2026, 10, 9, 8, 0, 5), puerta: '132'),
+      ]).copyWith(type: ScanType.tarjeta, tarjetaTipo: 'Familiar');
+
+      final result = ImportMergeService.merge(
+        [local],
+        [
+          fila(
+            'T1',
+            Evento.almuerzo,
+            DateTime(2026, 10, 9, 12, 0, 5),
+          ),
+        ],
+        sinResolver,
+      );
+
+      expect(result.records.single.type, ScanType.tarjeta);
+      expect(result.records.single.tarjetaTipo, 'Familiar');
+      expect(result.records.single.eventos, hasLength(2));
     });
   });
 }

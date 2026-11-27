@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:excel_community/excel_community.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:escaner_1/data/services/excel_import_service.dart';
+import 'package:escaner_1/data/services/excel_service.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/domain/entities/scan_record.dart';
 
@@ -385,6 +386,89 @@ void main() {
         ExcelImportService.normalizarEncabezado('Hora de acceso'),
         'hora de acceso',
       );
+    });
+  });
+
+  group('ExcelImportService tipo de credencial', () {
+    ScanRecord tarjeta() => ScanRecord(
+      id: 't1',
+      code: 'TAE0DDBJX20',
+      type: ScanType.tarjeta,
+      personaNombre: 'Raynel Jesus Rodriguez',
+      personaSolapine: 'TAE0DDBJX20',
+      tarjetaTipo: 'Nuevo Ingreso',
+      scannedAt: DateTime(2026, 10, 9, 8, 0),
+      eventos: [
+        EventoScan(
+          evento: Evento.desayuno,
+          timestamp: DateTime(2026, 10, 9, 8, 0),
+          puerta: '111',
+        ),
+      ],
+      status: ScanStatus.reserved,
+    );
+
+    test('round-trip export→import conserva tarjeta y su tipo', () {
+      final filas = ExcelService.buildRows([tarjeta()]);
+      final bytes = buildXlsx([ExcelService.headers, ...filas]);
+
+      final result = ExcelImportService.parse(bytes);
+
+      expect(result, isNotNull);
+      expect(result!.invalidas, 0);
+      expect(result.filas, hasLength(1));
+      expect(result.filas.single.tipoCredencial, ScanType.tarjeta);
+      expect(result.filas.single.tipoTarjeta, 'Nuevo Ingreso');
+      expect(result.filas.single.credencial, 'TAE0DDBJX20');
+    });
+
+    test('un archivo viejo sin las columnas se lee como solapín', () {
+      final bytes = buildXlsx([
+        headers,
+        [
+          'Lester Rodriguez',
+          'T103602',
+          'Dirección de Gestión',
+          '06/10/2026',
+          '08:58:25',
+          'Desayuno',
+          'CC1',
+          'C3',
+          '132',
+        ],
+      ]);
+
+      final result = ExcelImportService.parse(bytes);
+
+      expect(result, isNotNull);
+      expect(result!.filas.single.tipoCredencial, ScanType.solapine);
+      expect(result.filas.single.tipoTarjeta, isNull);
+    });
+
+    test('tolera mayúsculas en los encabezados nuevos', () {
+      final filas = ExcelService.buildRows([tarjeta()]);
+      final cabecera = [
+        for (final nombre in ExcelService.headers) nombre.toUpperCase(),
+      ];
+      final bytes = buildXlsx([cabecera, ...filas]);
+
+      final result = ExcelImportService.parse(bytes);
+
+      expect(result, isNotNull);
+      expect(result!.filas.single.tipoCredencial, ScanType.tarjeta);
+      expect(result.filas.single.tipoTarjeta, 'Nuevo Ingreso');
+    });
+
+    test('un valor desconocido en tipo de credencial cae a solapín', () {
+      final filas = ExcelService.buildRows([tarjeta()]);
+      final cabecera = List<String>.from(ExcelService.headers);
+      final fila = List<String>.from(filas.single)
+        ..[11] = 'Credencial desconocida';
+      final bytes = buildXlsx([cabecera, fila]);
+
+      final result = ExcelImportService.parse(bytes);
+
+      expect(result!.filas.single.tipoCredencial, ScanType.solapine);
     });
   });
 }

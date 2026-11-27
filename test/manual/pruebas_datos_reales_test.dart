@@ -213,12 +213,14 @@ void main() {
     // Excel: los 10 accesos y el denegado, una fila por intento.
     final filasExcel = ExcelService.buildRows([...escaneos, denegado]);
     expect(filasExcel, hasLength(11));
-    expect(filasExcel.every((f) => f.length == 11), isTrue);
+    expect(filasExcel.every((f) => f.length == 13), isTrue);
     final filaTarjeta = filasExcel.firstWhere(
       (f) => f[1] == _texto(tarjetas[0]['codigo']),
     );
     expect(filaTarjeta[0], _texto(tarjetas[0]['personaAsignadaNombre']));
     expect(filaTarjeta[9], 'Acceso');
+    expect(filaTarjeta[11], 'Tarjeta');
+    expect(filaTarjeta[12], _texto(tarjetas[0]['tipoTarjetaNombre']));
 
     // Artefactos para revisión visual.
     final carpeta = Directory(_carpetaSalida)..createSync(recursive: true);
