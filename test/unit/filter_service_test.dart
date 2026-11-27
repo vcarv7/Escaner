@@ -12,11 +12,14 @@ void main() {
     Evento? evento,
     String? puerta,
     DateTime? scannedAt,
+    ScanType type = ScanType.solapine,
+    String? tarjetaTipo,
   }) {
     return ScanRecord(
       id: code,
       code: code,
-      type: ScanType.solapine,
+      type: type,
+      tarjetaTipo: tarjetaTipo,
       scannedAt: scannedAt ?? dia,
       eventos: [
         if (evento != null)
@@ -621,6 +624,126 @@ void main() {
       expect(items, hasLength(1));
       expect(items.single.intento, isNull);
       expect(items.single.clave, DateTime(2026, 11, 11, 9));
+    });
+  });
+
+  group('FilterService por credencial', () {
+    final registros = [
+      record(code: 'SOL', evento: Evento.desayuno),
+      record(
+        code: 'TAR-NUEVO',
+        evento: Evento.desayuno,
+        type: ScanType.tarjeta,
+        tarjetaTipo: 'Nuevo Ingreso',
+      ),
+      record(
+        code: 'TAR-FAM',
+        evento: Evento.desayuno,
+        type: ScanType.tarjeta,
+        tarjetaTipo: 'Familiar',
+      ),
+    ];
+
+    FiltroData porCredencial(
+      List<ScanType> credenciales, {
+      List<String> tiposTarjeta = const [],
+    }) {
+      return FiltroData(
+        fecha: DateTime(2026, 10, 9),
+        credenciales: credenciales,
+        tiposTarjeta: tiposTarjeta,
+      );
+    }
+
+    test('solo tarjetas deja las tarjetas', () {
+      final result = FilterService.aplicarFiltros(
+        registros,
+        porCredencial([ScanType.tarjeta]),
+      );
+
+      expect(result.map((r) => r.code), ['TAR-NUEVO', 'TAR-FAM']);
+    });
+
+    test('solo solapines deja los solapines', () {
+      final result = FilterService.aplicarFiltros(
+        registros,
+        porCredencial([ScanType.solapine]),
+      );
+
+      expect(result.map((r) => r.code), ['SOL']);
+    });
+
+    test('sin credenciales elegidas no restringe', () {
+      final result = FilterService.aplicarFiltros(registros, porCredencial([]));
+
+      expect(result, hasLength(3));
+    });
+
+    test('el tipo de tarjeta compara sin mayúsculas ni tildes', () {
+      final result = FilterService.aplicarFiltros(
+        registros,
+        porCredencial(const [], tiposTarjeta: ['nuévo ingreso']),
+      );
+
+      expect(result.map((r) => r.code), ['TAR-NUEVO']);
+    });
+
+    test('el tipo de tarjeta excluye los solapines', () {
+      final result = FilterService.aplicarFiltros(
+        registros,
+        porCredencial(const [], tiposTarjeta: ['Familiar']),
+      );
+
+      expect(result.map((r) => r.code), ['TAR-FAM']);
+    });
+
+    test('sin tarjeta seleccionada el tipo de tarjeta se ignora', () {
+      final result = FilterService.aplicarFiltros(
+        registros,
+        porCredencial([ScanType.solapine], tiposTarjeta: ['Familiar']),
+      );
+
+      expect(result.map((r) => r.code), ['SOL']);
+    });
+
+    test('una tarjeta sin tipo no matchea un tipo elegido', () {
+      final sinTipo = record(
+        code: 'TAR-VIEJA',
+        evento: Evento.desayuno,
+        type: ScanType.tarjeta,
+      );
+
+      final result = FilterService.aplicarFiltros(
+        [sinTipo],
+        porCredencial(const [], tiposTarjeta: ['Familiar']),
+      );
+
+      expect(result, isEmpty);
+    });
+
+    test('intentosCoincidentes respeta la credencial', () {
+      final items = FilterService.intentosCoincidentes(
+        registros,
+        porCredencial([ScanType.tarjeta]),
+      );
+
+      expect(
+        items.map((item) => item.record.code),
+        unorderedEquals(['TAR-NUEVO', 'TAR-FAM']),
+      );
+    });
+
+    test('un registro sin eventos también respeta la credencial', () {
+      final viejo = record(code: 'V', type: ScanType.tarjeta);
+
+      expect(
+        FilterService.aplicarFiltros([viejo], porCredencial([ScanType.solapine])),
+        isEmpty,
+      );
+      expect(
+        FilterService.aplicarFiltros([viejo], porCredencial([ScanType.tarjeta])),
+        hasLength(1),
+      );
     });
   });
 }

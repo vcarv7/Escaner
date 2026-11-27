@@ -197,6 +197,8 @@ class SolapinesList extends StatelessWidget {
         filtro.puertas.isEmpty &&
         filtro.tiposDenegados.isEmpty &&
         filtro.canales.isEmpty &&
+        filtro.credenciales.isEmpty &&
+        filtro.tiposTarjeta.isEmpty &&
         !mostrarChipFecha) {
       return const [];
     }
@@ -266,6 +268,41 @@ class SolapinesList extends StatelessWidget {
               filtro.copyWith(
                 canales:
                     filtro.canales.where((c) => c != canal).toList(),
+              ),
+            );
+          },
+        ),
+      for (final credencial in filtro.credenciales)
+        _FiltroChip(
+          label: credencial == ScanType.tarjeta ? 'Tarjeta' : 'Solapín',
+          semanticsLabel:
+              'Quitar filtro de credencial: '
+              '${credencial == ScanType.tarjeta ? 'Tarjeta' : 'Solapín'}',
+          onDeleted: () {
+            final credenciales = filtro.credenciales
+                .where((c) => c != credencial)
+                .toList();
+            context.read<SettingsProvider>().setFiltro(
+              filtro.copyWith(
+                credenciales: credenciales,
+                // Sin tarjeta no hay tipo que filtrar: se limpia junto con el
+                // chip de la credencial.
+                tiposTarjeta: credenciales.contains(ScanType.tarjeta)
+                    ? filtro.tiposTarjeta
+                    : const <String>[],
+              ),
+            );
+          },
+        ),
+      for (final tipo in filtro.tiposTarjeta)
+        _FiltroChip(
+          label: tipo,
+          semanticsLabel: 'Quitar filtro de tipo de tarjeta: $tipo',
+          onDeleted: () {
+            context.read<SettingsProvider>().setFiltro(
+              filtro.copyWith(
+                tiposTarjeta:
+                    filtro.tiposTarjeta.where((t) => t != tipo).toList(),
               ),
             );
           },

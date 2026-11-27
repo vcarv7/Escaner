@@ -48,6 +48,13 @@ CanalIngreso? _canalPorNombre(String name) {
   return null;
 }
 
+ScanType? _credencialPorNombre(String name) {
+  for (final tipo in ScanType.values) {
+    if (tipo.name == name) return tipo;
+  }
+  return null;
+}
+
 class SettingsProvider extends ChangeNotifier {
   /// Rutas de los audios (bajo `assets/`). Hay un test que verifica que los
   /// archivos existen: un sonido renombrado o borrado dejaba el aviso en
@@ -65,6 +72,8 @@ class SettingsProvider extends ChangeNotifier {
   static const _keyFiltroPuertas = 'filtro_puertas';
   static const _keyFiltroDenegados = 'filtro_denegados';
   static const _keyFiltroCanales = 'filtro_canales';
+  static const _keyFiltroCredenciales = 'filtro_credenciales';
+  static const _keyFiltroTiposTarjeta = 'filtro_tipos_tarjeta';
   // Claves viejas (un solo valor): solo se leen para migrar filtros guardados.
   static const _keyFiltroEvento = 'filtro_evento';
   static const _keyFiltroPuerta = 'filtro_puerta';
@@ -101,6 +110,10 @@ class SettingsProvider extends ChangeNotifier {
         prefs.getStringList(_keyFiltroDenegados) ?? const [];
     final canalesGuardados =
         prefs.getStringList(_keyFiltroCanales) ?? const [];
+    final credencialesGuardadas =
+        prefs.getStringList(_keyFiltroCredenciales) ?? const [];
+    final tiposTarjetaGuardados =
+        prefs.getStringList(_keyFiltroTiposTarjeta) ?? const [];
 
     // "Única" es rodante: arranca siempre en HOY, ignorando la fecha guardada
     // (evita que la lista quede pegada al día en que se usó el filtro por
@@ -125,6 +138,11 @@ class SettingsProvider extends ChangeNotifier {
           .toList(),
       canales:
           canalesGuardados.map(_canalPorNombre).whereType<CanalIngreso>().toList(),
+      credenciales: credencialesGuardadas
+          .map(_credencialPorNombre)
+          .whereType<ScanType>()
+          .toList(),
+      tiposTarjeta: tiposTarjetaGuardados,
     );
 
     notifyListeners();
@@ -160,6 +178,10 @@ class SettingsProvider extends ChangeNotifier {
         _keyFiltroDenegados, filtro.tiposDenegados.map((t) => t.name).toList());
     await prefs.setStringList(
         _keyFiltroCanales, filtro.canales.map((c) => c.name).toList());
+    await prefs.setStringList(
+        _keyFiltroCredenciales,
+        filtro.credenciales.map((c) => c.name).toList());
+    await prefs.setStringList(_keyFiltroTiposTarjeta, filtro.tiposTarjeta);
     // Claves del formato viejo: ya migradas, no dejarlas crecer.
     await prefs.remove(_keyFiltroEvento);
     await prefs.remove(_keyFiltroPuerta);
