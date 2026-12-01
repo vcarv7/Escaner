@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'core/constants/api_constants.dart';
 import 'core/utils/app_logger.dart';
 import 'data/services/tls/tls_trust.dart';

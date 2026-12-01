@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tokens del rediseño del escáner (Stitch "SIGA - Escáner de Solapín").
 ///

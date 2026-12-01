@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:escaner_1/core/theme/app_theme.dart';
 import 'package:escaner_1/presentation/widgets/dialogs/puerta_selector_dialog.dart';

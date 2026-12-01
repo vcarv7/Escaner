@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+// `GlobalMaterialLocalizations` sale de material_ui; de Flutter solo el
+// delegate de widgets, y el de Cupertino del paquete aparte.
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:escaner_1/presentation/providers/settings_provider.dart';
 import 'package:escaner_1/presentation/widgets/filtros/filtro_fecha_section.dart';

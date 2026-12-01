@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Diálogo genérico para una sección de filtro que aplica en vivo: el
 /// contenido actualiza `SettingsProvider.filtro` por su cuenta y acá solo se

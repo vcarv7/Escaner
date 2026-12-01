@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Barra de progreso común de la app: 8 dp, extremos redondeados y fondo
 /// tintado del mismo color.

@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+// Material trae su propio `GlobalMaterialLocalizations`; de las localizaciones
+// de Flutter solo hace falta el delegate de widgets.
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'core/constants/app_constants.dart';

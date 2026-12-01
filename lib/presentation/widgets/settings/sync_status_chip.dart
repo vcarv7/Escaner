@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Píldora de estado de la lista de personas.
 class SyncStatusChip extends StatelessWidget {
