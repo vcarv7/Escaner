@@ -1,7 +1,7 @@
 name: escaner_1
 description: "Escáner de solapines"
 publish_to: 'none'
-version: 0.11.5+122
+version: 0.11.6+123
 
 environment:
   sdk: ^3.10.7
