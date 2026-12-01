@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'app_theme.dart';
 import 'app_typography.dart';
 
 /// Tokens del rediseño de Configuración, tomados del mock Stitch
@@ -11,7 +12,8 @@ class SettingsTheme {
   const SettingsTheme._();
 
   // Superficies
-  static const Color background = Color(0xFFF8F7F8);
+  /// Fondo de la pantalla: el fondo global de la app ([AppTheme.appBackground]).
+  static const Color background = AppTheme.appBackground;
   static const Color card = Color(0xFFFFFFFF);
   static const Color cardBorder = Color(0xFFF5F5F5);
   static const Color panel = Color(0xFFFAFAFA);

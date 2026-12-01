@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_theme.dart';
+
 /// Tokens del rediseño del escáner (Stitch "SIGA - Escáner de Solapín").
 ///
 /// Son aditivos: no reemplazan [AppTheme] todavía, así que Reporte y Ajustes
@@ -9,8 +11,8 @@ import 'package:material_ui/material_ui.dart';
 class ScannerTheme {
   const ScannerTheme._();
 
-  // Fondo de la pantalla: blanco cálido (#FBF9F9).
-  static const Color background = Color(0xFFFBF9F9);
+  /// Fondo de la pantalla: el fondo global de la app ([AppTheme.appBackground]).
+  static const Color background = AppTheme.appBackground;
 
   // Escala brand (rose de Tailwind).
   static const Color brand50 = Color(0xFFFFF1F2);

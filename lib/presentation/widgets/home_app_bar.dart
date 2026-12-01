@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/theme/scanner_theme.dart';
 import '../../core/utils/text_fit_utils.dart';
@@ -119,7 +120,8 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       toolbarHeight: _height,
       elevation: 0,
       scrolledUnderElevation: 0,
-      backgroundColor: ScannerTheme.background,
+      // La AppBar se queda blanca, sobre el fondo gris global.
+      backgroundColor: AppTheme.lightSurface,
       surfaceTintColor: Colors.transparent,
       title: titulo,
       actions: [...extraActions, const SizedBox(width: 4)],

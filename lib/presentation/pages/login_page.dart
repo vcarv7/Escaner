@@ -21,8 +21,6 @@ class _LoginPageState extends State<LoginPage> {
   /// margen suficiente; en pantallas más angostas se recorta solo.
   static const double _formWidth = 300;
 
-  /// Fondo de la pantalla, más limpio que el rosado del tema general.
-  static const Color _background = Color(0xFFFAF8F8);
   static const Color _muted = Color(0xFF6C757D);
 
   final _formKey = GlobalKey<FormState>();
@@ -117,7 +115,8 @@ class _LoginPageState extends State<LoginPage> {
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
-      backgroundColor: _background,
+      // Fondo global de la app (no el rosado del tema original).
+      backgroundColor: AppTheme.appBackground,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
