@@ -21,6 +21,23 @@ class ApiConstants {
   /// trae cada persona es un id y sin este catálogo no se puede clasificar.
   static const String categorias = '/api/v1/base/categorias/';
 
+  /// Catálogo de tarjetas de alimentación.
+  ///
+  /// Es una credencial aparte del solapín: el operador la escanea igual, pero
+  /// el código de barras es el de la tarjeta y su catálogo viaja por otro
+  /// endpoint (el de cajero). Se descarga en la MISMA sincronización que las
+  /// personas, en su propia fase.
+  static const String tarjetas = '/api/v1/cajero/tarjeta-alimentacion/';
+
+  /// Registros por página para las tarjetas. Sin fotos pesan poco (la página
+  /// completa ronda los 50 KB) y el servidor de preview sirve las 520 activas
+  /// en tres páginas de 200.
+  static const int tarjetasPageSize = 200;
+
+  /// Tope de seguridad de páginas de tarjetas: si el backend devolviera `next`
+  /// apuntando a sí mismo, el bucle termina igual.
+  static const int tarjetasMaxPaginas = 30;
+
   /// Registros por página para el nomenclador de categorías. El backend topa
   /// `page_size` en 200; con 13 categorías en producción sobra una página.
   static const int categoriasPageSize = 200;

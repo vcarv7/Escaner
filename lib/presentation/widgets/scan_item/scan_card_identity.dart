@@ -3,7 +3,6 @@ import '../../../core/theme/scanner_theme.dart';
 import '../../../domain/entities/scan_record.dart';
 import 'scan_avatar.dart';
 import 'scan_item_constants.dart';
-
 /// Identidad del registro en la tarjeta: avatar (foto o iniciales), nombre
 /// según el estado, credencial (solapín/tarjeta) y categoría.
 class ScanCardIdentity extends StatelessWidget {
@@ -32,12 +31,19 @@ class ScanCardIdentity extends StatelessWidget {
               Row(
                 children: [
                   Expanded(child: _buildCredencial()),
-                  if (!record.sinPersona) ...[
+                  // En una tarjeta la categoría solo se conoce si su dueño
+                  // está en el catálogo: sin el dato no se inventa "Externo".
+                  if (!record.sinPersona &&
+                      !(record.esTarjeta && record.categoriaResidente == null)) ...[
                     const SizedBox(width: 8),
                     _buildCategoria(),
                   ],
                 ],
               ),
+              if (record.tieneDatosTarjeta) ...[
+                const SizedBox(height: 4),
+                _buildTarjetaInfo(),
+              ],
             ],
           ),
         ),
@@ -135,6 +141,25 @@ class ScanCardIdentity extends StatelessWidget {
       ),
       overflow: TextOverflow.ellipsis,
       maxLines: 1,
+    );
+  }
+
+  /// Datos propios de la tarjeta de alimentación, en una línea: estado, tipo y
+  /// vencimiento. En un solapín no se dibuja nada.
+  Widget _buildTarjetaInfo() {
+    final texto = ScanItemConstants.descripcionTarjeta(record);
+    if (texto == null) return const SizedBox.shrink();
+
+    return Text(
+      texto,
+      key: const ValueKey('scan_card_tarjeta'),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontSize: ScanItemConstants.infoFontSize,
+        fontWeight: FontWeight.w600,
+        color: ScannerTheme.inkSoft,
+      ),
     );
   }
 

@@ -7,6 +7,7 @@ import '../../../core/theme/settings_theme.dart';
 import '../../pages/login_page.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/persona_provider.dart';
+import '../../providers/tarjeta_provider.dart';
 import '../dialogs/logout_dialog.dart';
 import '../overlay/overlay_message.dart';
 
@@ -123,9 +124,11 @@ class SessionMenuButton extends StatelessWidget {
     await context.read<AuthProvider>().logout();
     if (!context.mounted) return;
     // `clearSession` solo aborta el sync en vuelo: NO borra el catálogo de
-    // personas. Sin conexión el operador debe seguir escaneando aunque cierre
-    // sesión sin querer.
+    // personas (ni el de tarjetas). Sin conexión el operador debe seguir
+    // escaneando aunque cierre sesión sin querer.
     await context.read<PersonaProvider>().clearSession();
+    if (!context.mounted) return;
+    await context.read<TarjetaProvider?>()?.clearSession();
     if (!context.mounted) return;
     OverlayMessage.success(context, 'Sesión cerrada correctamente');
   }

@@ -8,6 +8,7 @@ import '../../data/services/import_merge_service.dart';
 import '../../domain/entities/scan_record.dart';
 import '../../domain/entities/evento.dart';
 import '../../domain/entities/persona.dart';
+import '../../domain/entities/tarjeta.dart';
 import '../../core/utils/validation_utils.dart';
 import '../providers/persona_provider.dart';
 
@@ -21,6 +22,11 @@ enum ScanOutcome {
 
   /// Solapín fuera del catálogo: no se registra nada, solo se avisa.
   inactivo,
+
+  /// Tarjeta fuera del catálogo de tarjetas: no se registra nada, solo se
+  /// avisa. Se distingue de [inactivo] para que el operador no lea "Usuario
+  /// Inactivo" cuando lo que no está activa es la tarjeta.
+  tarjetaInactiva,
 
   /// Código con formato inválido: no se registra nada.
   invalido,
@@ -84,8 +90,13 @@ class ScanProvider extends ChangeNotifier {
   ///
   /// [motivo] es el motivo del ingreso manual (ver `MotivoManual`). Solo tiene
   /// sentido con [manual]; se guarda por intento y no se propaga a los demás.
+  ///
+  /// [tarjeta] llega ya resuelta por el llamador: el catálogo de tarjetas vive
+  /// en su propio provider y acá solo se decide qué se registra. Null para un
+  /// solapín o para un código que no es de ninguna tarjeta del catálogo.
   ScanOutcome processScan(String code, Evento evento, String? puerta, PersonaProvider personaProvider,
-      {DateTime? timestamp, bool permitirDesconocido = false, bool manual = false, String? motivo}) {
+      {DateTime? timestamp, bool permitirDesconocido = false, bool manual = false, String? motivo,
+      TarjetaEscaneada? tarjeta}) {
     final codeNormalized = code.toUpperCase();
     if (!_isValidCode(codeNormalized)) return ScanOutcome.invalido;
 
@@ -94,23 +105,33 @@ class ScanProvider extends ChangeNotifier {
     // ningún registro viejo lo reconstruye.
     final motivoIntento = manual ? motivo : null;
 
-    final persona = personaProvider.findPersona(codeNormalized);
-    if (persona == null && !permitirDesconocido) {
-      // Solapín fuera del catálogo (el sync baja solo activos): no se registra
-      // nada ni se toca el historial; la UI solo avisa "Usuario Inactivo".
-      return ScanOutcome.inactivo;
+    // Con tarjeta en el catálogo la identidad la da la tarjeta; si no, se busca
+    // el solapín en el catálogo de personas.
+    final persona = tarjeta == null ? personaProvider.findPersona(codeNormalized) : null;
+    if (tarjeta == null && persona == null && !permitirDesconocido) {
+      // Código fuera del catálogo (el sync baja solo activos): no se registra
+      // nada ni se toca el historial. La UI solo avisa, y el aviso distingue
+      // una tarjeta inactiva de un usuario inactivo.
+      return ValidationUtils.esCodigoTarjeta(codeNormalized)
+          ? ScanOutcome.tarjetaInactiva
+          : ScanOutcome.inactivo;
     }
 
-    final tipo = ValidationUtils.detectType(codeNormalized);
-    // Credencial que se guarda y se muestra: el solapín PÚBLICO. El código
-    // escaneado es el código de barras privado (`codigoSolapin`) y nunca
-    // sustituye al solapín.
+    final tipo = tarjeta != null
+        ? ScanType.tarjeta
+        : ValidationUtils.detectType(codeNormalized);
+    // Credencial que se guarda y se muestra: el solapín PÚBLICO o, en una
+    // tarjeta, su propio número. El código de barras del solapín es privado y
+    // nunca sustituye al solapín.
     final credencial = _credencialVisible(
       persona: persona,
       codigo: codeNormalized,
       tipo: tipo,
       manual: manual,
     );
+    final identidad = tarjeta != null
+        ? _Identidad.deTarjeta(tarjeta)
+        : _Identidad.dePersona(persona);
 
     // [timestamp] es un hook de test para simular otro día; en producción es ahora.
     final now = timestamp ?? DateTime.now();
@@ -123,7 +144,13 @@ class ScanProvider extends ChangeNotifier {
 
     // CASO A: Verificar duplicado por persona + evento + MISMA FECHA (día)
     final existingIndex = _records.indexWhere(
-      (r) => _esMismaPersona(r, persona, codeNormalized, credencial) &&
+      (r) => _esMismaPersona(
+                 r,
+                 idPersona: identidad.personaId,
+                 solapinPersona: identidad.solapinPersona,
+                 codigo: codeNormalized,
+                 credencial: credencial,
+               ) &&
              r.eventos.any((e) => e.evento == evento &&
                  // Barrera inicial cerrada: un escaneo a las 00:00:00.000
                  // exactas también cuenta para el dedup del día.
@@ -154,7 +181,13 @@ class ScanProvider extends ChangeNotifier {
 
     // Buscar si la persona ya tiene registro (para agregar evento al existente)
     final sameCodeIndex = _records.indexWhere(
-      (r) => _esMismaPersona(r, persona, codeNormalized, credencial)
+      (r) => _esMismaPersona(
+        r,
+        idPersona: identidad.personaId,
+        solapinPersona: identidad.solapinPersona,
+        codigo: codeNormalized,
+        credencial: credencial,
+      )
     );
 
     if (sameCodeIndex != -1) {
@@ -176,19 +209,23 @@ class ScanProvider extends ChangeNotifier {
     }
 
     // CASO C: Persona nueva. La credencial que se guarda es el solapín
-    // público; el código escaneado se queda solo en `code`, que sirve para
-    // resolver y deduplicar (nunca se muestra).
+    // público (o el número de la tarjeta); el código escaneado se queda solo en
+    // `code`, que sirve para resolver y deduplicar (nunca se muestra).
     _records.add(ScanRecord(
       id: const Uuid().v4(),
       code: codeNormalized,
       type: tipo,
       scannedAt: now,
-      personaId: persona?.idPersona,
+      personaId: identidad.personaId,
       personaSolapine: credencial,
-      personaNombre: persona?.nombreCompleto,
-      personaArea: persona?.area,
-      personaCi: persona?.ci,
-      categoriaResidente: persona?.categoriaResidente,
+      personaNombre: identidad.nombre,
+      personaArea: identidad.area,
+      personaCi: identidad.ci,
+      categoriaResidente: identidad.categoriaResidente,
+      tarjetaId: identidad.tarjetaId,
+      tarjetaEstado: identidad.tarjetaEstado,
+      tarjetaTipo: identidad.tarjetaTipo,
+      tarjetaVence: identidad.tarjetaVence,
       eventos: [EventoScan(
         evento: evento,
         timestamp: now,
@@ -261,22 +298,24 @@ class ScanProvider extends ChangeNotifier {
     return manual ? codigo : null;
   }
 
-  /// true si el registro [r] es de la misma persona que el escaneo actual.
+  /// true si el registro [r] es del mismo sujeto que el escaneo actual.
   ///
   /// Compara por persona y no solo por el código escaneado: un registro
   /// importado guarda el solapín público como `code` y un escaneo guarda el
   /// código de barras, así que comparar solo `code` abría una tarjeta
-  /// duplicada para la misma persona.
+  /// duplicada para la misma persona. Con la tarjeta pasa lo mismo: la misma
+  /// persona puede pasar con solapín o con tarjeta, y es una sola comida.
   bool _esMismaPersona(
-    ScanRecord r,
-    Persona? persona,
-    String codigo,
+    ScanRecord r, {
+    required String? idPersona,
+    required String? solapinPersona,
+    required String codigo,
     String? credencial,
-  ) {
-    if (persona != null) {
-      if (r.personaId != null) return r.personaId == persona.idPersona;
+  }) {
+    if (idPersona != null) {
+      if (r.personaId != null) return r.personaId == idPersona;
       // Registro viejo sin id: lo identifican el solapín público y el código.
-      return _mismoTexto(r.personaSolapine, persona.solapin) ||
+      return _mismoTexto(r.personaSolapine, solapinPersona) ||
           _mismoTexto(r.code, codigo);
     }
     // Sin persona en el catálogo (ingreso manual): el código escrito.
@@ -306,5 +345,93 @@ class ScanProvider extends ChangeNotifier {
     _encolarSave(() async {
       await _store.save(_records);
     });
+  }
+}
+
+/// Quién es el sujeto del escaneo y qué se guarda como snapshot.
+///
+/// Separa el armado de la identidad del flujo de dedup para que `processScan`
+/// no tenga que saber si vino por solapín o por tarjeta.
+class _Identidad {
+  /// Clave de deduplicación contra el resto del historial.
+  final String? personaId;
+
+  /// Solapín público de la persona, para reconocer registros viejos sin id.
+  final String? solapinPersona;
+
+  final String? nombre;
+  final String? area;
+  final String? ci;
+  final int? categoriaResidente;
+  final String? tarjetaId;
+  final String? tarjetaEstado;
+  final String? tarjetaTipo;
+  final DateTime? tarjetaVence;
+
+  const _Identidad({
+    this.personaId,
+    this.solapinPersona,
+    this.nombre,
+    this.area,
+    this.ci,
+    this.categoriaResidente,
+    this.tarjetaId,
+    this.tarjetaEstado,
+    this.tarjetaTipo,
+    this.tarjetaVence,
+  });
+
+  /// Identidad de un solapín (o de un ingreso manual sin catálogo).
+  factory _Identidad.dePersona(Persona? persona) {
+    if (persona == null) return const _Identidad();
+    return _Identidad(
+      personaId: persona.idPersona,
+      solapinPersona: persona.solapin,
+      nombre: persona.nombreCompleto,
+      area: persona.area,
+      ci: persona.ci,
+      categoriaResidente: persona.categoriaResidente,
+    );
+  }
+
+  /// Identidad de una tarjeta.
+  ///
+  /// El nombre y la CI salen de la propia tarjeta: vienen siempre, incluso
+  /// cuando su dueño no está en el catálogo de personas. Cuando la persona sí
+  /// se resolvió, se completa con lo que solo el catálogo sabe (categoría de
+  /// residencia y el nombre del área).
+  factory _Identidad.deTarjeta(TarjetaEscaneada escaneada) {
+    final tarjeta = escaneada.tarjeta;
+    final persona = escaneada.persona;
+    final nombreTarjeta = tarjeta.personaAsignadaNombre.trim();
+    final ciTarjeta = tarjeta.personaAsignadaCi?.trim();
+    final areaTarjeta = tarjeta.personaAsignadaEstructura?.trim();
+
+    return _Identidad(
+      // El id del catálogo manda cuando se pudo resolver: es la misma clave
+      // que usa el registro del solapín de esa persona. Si no, se usa el id
+      // que trae la tarjeta (en las de tipo `persona` ES el del catálogo; en
+      // las de `torpedo` vive en otra tabla, pero igual sirve para agrupar sus
+      // propios accesos).
+      personaId: _personaIdDe(tarjeta, persona),
+      solapinPersona: persona?.solapin,
+      nombre: nombreTarjeta.isNotEmpty
+          ? nombreTarjeta
+          : persona?.nombreCompleto,
+      area: (persona?.area.isNotEmpty ?? false) ? persona!.area : areaTarjeta,
+      ci: persona?.ci ?? ciTarjeta,
+      categoriaResidente: persona?.categoriaResidente,
+      tarjetaId: tarjeta.id.toString(),
+      tarjetaEstado: tarjeta.estadoNombre,
+      tarjetaTipo: tarjeta.tipoNombre,
+      tarjetaVence: tarjeta.fechaFinConfiguracion,
+    );
+  }
+
+  static String? _personaIdDe(Tarjeta tarjeta, Persona? persona) {
+    final idPersona = persona?.idPersona.trim() ?? '';
+    if (idPersona.isNotEmpty) return idPersona;
+    final idTarjeta = tarjeta.personaAsignadaId.trim();
+    return idTarjeta.isEmpty ? null : idTarjeta;
   }
 }

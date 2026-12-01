@@ -9,6 +9,7 @@ import '../../providers/plan_provider.dart';
 import '../../providers/puerta_provider.dart';
 import '../../providers/scan_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/tarjeta_provider.dart';
 import '../dialogs/puerta_selector_dialog.dart';
 import '../overlay/overlay_message.dart';
 
@@ -57,6 +58,16 @@ Future<void> registrarScan(
   final personaProvider = context.read<PersonaProvider>();
   final provider = context.read<ScanProvider>();
 
+  // El catálogo de tarjetas es opcional en el árbol (tests de la card): si no
+  // está, el flujo se comporta como antes y todo código se busca entre las
+  // personas.
+  final tarjetaProvider = context.read<TarjetaProvider?>();
+  final tarjeta = tarjetaProvider?.resolver(
+    codigo,
+    personaPorId: personaProvider.findPersonaPorId,
+    personaPorCi: personaProvider.findPersonaPorCi,
+  );
+
   // Refuerzo del bloqueo por plan: la cámara ya está apagada y el chip del
   // plan explica el motivo; un escaneo en vuelo no debe colarse.
   final planProvider = context.read<PlanProvider>();
@@ -86,6 +97,7 @@ Future<void> registrarScan(
     permitirDesconocido: manual,
     manual: manual,
     motivo: manual ? motivo : null,
+    tarjeta: tarjeta,
   );
 
   _showScanFeedback(context, outcome);
@@ -108,6 +120,11 @@ void _showScanFeedback(
   if (outcome == ScanOutcome.inactivo) {
     context.read<SettingsProvider>().playErrorFeedback();
     OverlayMessage.warning(context, 'Usuario Inactivo');
+    return;
+  }
+  if (outcome == ScanOutcome.tarjetaInactiva) {
+    context.read<SettingsProvider>().playErrorFeedback();
+    OverlayMessage.warning(context, 'Tarjeta Inactiva');
     return;
   }
   if (outcome == ScanOutcome.invalido) return;

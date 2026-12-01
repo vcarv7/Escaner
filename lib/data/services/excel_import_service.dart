@@ -1,5 +1,6 @@
 import 'package:excel_community/excel_community.dart';
 import 'package:flutter/foundation.dart';
+import '../../core/utils/texto_utils.dart';
 import '../../domain/entities/evento.dart';
 import '../../domain/entities/scan_record.dart';
 
@@ -22,6 +23,15 @@ class FilaImportada {
   /// oficial) se leen como escaneados: no hay forma de reconstruirlo.
   final CanalIngreso canal;
 
+  /// Credencial declarada (columna `Tipo de credencial`). Los archivos sin
+  /// esa columna (formato viejo) se leen como solapines: es el único valor
+  /// seguro para no cambiar el tipo de lo que ya estaba.
+  final ScanType tipoCredencial;
+
+  /// Nombre del nomenclador en `Tipo de tarjeta`. Vacío/null en solapines y
+  /// en archivos sin la columna.
+  final String? tipoTarjeta;
+
   const FilaImportada({
     required this.credencial,
     required this.nombre,
@@ -31,6 +41,8 @@ class FilaImportada {
     required this.puerta,
     this.status = ScanStatus.reserved,
     this.canal = CanalIngreso.escaneado,
+    this.tipoCredencial = ScanType.solapine,
+    this.tipoTarjeta,
   });
 }
 
@@ -134,6 +146,8 @@ class ExcelImportService {
           puerta: textoDe('puerta'),
           status: _estadoDe(textoDe('estado')),
           canal: _canalDe(textoDe('origen')),
+          tipoCredencial: _tipoCredencialDe(textoDe('tipo de credencial')),
+          tipoTarjeta: _tipoTarjetaDe(textoDe('tipo de tarjeta')),
         ),
       );
     }
@@ -174,6 +188,21 @@ class ExcelImportService {
     return normalizado == 'torpedo' || normalizado == 'manual'
         ? CanalIngreso.manual
         : CanalIngreso.escaneado;
+  }
+
+  /// Tipo de credencial del archivo: solo "Tarjeta" marca una tarjeta; todo
+  /// lo demás —incluidas las celdas vacías de los archivos viejos— es solapín.
+  /// Se compara normalizado para tolerar tildes y mayúsculas.
+  static ScanType _tipoCredencialDe(String texto) =>
+      normalizarTexto(texto) == 'tarjeta'
+          ? ScanType.tarjeta
+          : ScanType.solapine;
+
+  /// Tipo de tarjeta del nomenclador: texto libre, se conserva tal cual
+  /// (recortado). Vacío → null.
+  static String? _tipoTarjetaDe(String texto) {
+    final limpio = texto.trim();
+    return limpio.isEmpty ? null : limpio;
   }
 
   /// Fecha de la celda: texto `dd/MM/yyyy` (o `dd/MM/yy`) o fecha nativa.

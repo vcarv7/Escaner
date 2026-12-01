@@ -3,6 +3,7 @@ import 'package:mockito/mockito.dart';
 import 'package:escaner_1/domain/entities/evento.dart';
 import 'package:escaner_1/domain/entities/persona.dart';
 import 'package:escaner_1/domain/entities/scan_record.dart';
+import 'package:escaner_1/domain/entities/tarjeta.dart';
 import 'package:escaner_1/data/services/excel_import_service.dart';
 import 'package:escaner_1/presentation/providers/persona_provider.dart';
 import 'package:escaner_1/presentation/providers/scan_provider.dart';
@@ -483,6 +484,172 @@ void main() {
       );
 
       expect(scanProvider.pasesValidosLocales(Evento.almuerzo, hoy), 0);
+      expect(scanProvider.pasesValidosLocales(Evento.desayuno, hoy), 1);
+    });
+  });
+
+  group('processScan - tarjetas de alimentación', () {
+    /// Tarjeta ya resuelta, como la entrega `TarjetaProvider.resolver`.
+    TarjetaEscaneada escaneada({
+      Persona? persona,
+      String codigo = 'TAE0DDBJX20',
+      String personaId = '1',
+      String nombre = 'Juan Perez',
+      String? ci = '06091769049',
+      DateTime? vence,
+      String? estado,
+      String? tipo,
+    }) {
+      return TarjetaEscaneada(
+        tarjeta: Tarjeta(
+          id: 1623,
+          codigo: codigo,
+          numeroSerie: '000001',
+          estadoNombre: estado ?? 'Con Acceso',
+          tipoNombre: tipo ?? 'Nuevo Ingreso',
+          personaAsignadaId: personaId,
+          personaAsignadaTipo: persona == null ? 'torpedo' : 'persona',
+          personaAsignadaNombre: nombre,
+          personaAsignadaCi: ci,
+          personaAsignadaEstructura: 'CDFB107',
+          fechaFinConfiguracion: vence ?? DateTime(2026, 10, 25),
+        ),
+        persona: persona,
+      );
+    }
+
+    test('registra la tarjeta con su estado, tipo y vencimiento', () {
+      final outcome = scanProvider.processScan(
+        'TAE0DDBJX20',
+        Evento.desayuno,
+        '1',
+        personaProvider,
+        tarjeta: escaneada(),
+      );
+
+      expect(outcome, ScanOutcome.registrado);
+      final record = scanProvider.records.single;
+      expect(record.type, ScanType.tarjeta);
+      expect(record.esTarjeta, isTrue);
+      expect(record.tarjetaEstado, 'Con Acceso');
+      expect(record.tarjetaTipo, 'Nuevo Ingreso');
+      expect(record.tarjetaVence, DateTime(2026, 10, 25));
+      expect(record.tieneDatosTarjeta, isTrue);
+      // Nombre y CI salen de la propia tarjeta: no dependen del catálogo.
+      expect(record.personaNombre, 'Juan Perez');
+      expect(record.personaCi, '06091769049');
+      // Lo que se muestra como credencial es el número de la tarjeta.
+      expect(record.credencialVisible, 'TAE0DDBJX20');
+      expect(record.personaSolapine, 'TAE0DDBJX20');
+      // Sin persona en el catálogo no hay categoría de residencia inventada.
+      expect(record.categoriaResidente, isNull);
+    });
+
+    test('si la persona está en el catálogo se muestra su categoría y área', () {
+      final persona = Persona(
+        idPersona: '1',
+        codigoSolapin: 'ABC001',
+        solapin: '001',
+        nombreCompleto: 'Juan Perez',
+        area: 'Dirección de Prueba',
+        categoriaResidente: 1,
+      );
+
+      scanProvider.processScan(
+        'TAE0DDBJX20',
+        Evento.desayuno,
+        '1',
+        personaProvider,
+        tarjeta: escaneada(persona: persona),
+      );
+
+      final record = scanProvider.records.single;
+      expect(record.categoriaResidente, 1);
+      expect(record.personaArea, 'Dirección de Prueba');
+      // El nombre que manda es el de la tarjeta.
+      expect(record.personaNombre, 'Juan Perez');
+    });
+
+    test('la misma persona con solapín y con tarjeta es un solo pase', () {
+      // El solapín del catálogo es de la persona con id '1'.
+      scanProvider.processScan(
+        'ABC001',
+        Evento.desayuno,
+        '1',
+        personaProvider,
+        timestamp: DateTime(hoy.year, hoy.month, hoy.day, 7, 0),
+      );
+
+      // La tarjeta está asignada a esa misma persona: es la misma comida.
+      final outcome = scanProvider.processScan(
+        'TAE0DDBJX20',
+        Evento.desayuno,
+        '2',
+        personaProvider,
+        timestamp: DateTime(hoy.year, hoy.month, hoy.day, 7, 5),
+        tarjeta: escaneada(personaId: '1'),
+      );
+
+      expect(outcome, ScanOutcome.duplicado);
+      expect(scanProvider.records, hasLength(1));
+      final record = scanProvider.records.single;
+      expect(record.eventos, hasLength(2));
+      expect(record.eventos.last.status, ScanStatus.denied);
+    });
+
+    test('una tarjeta fuera del catálogo avisa "Tarjeta Inactiva" y no registra',
+        () {
+      final outcome = scanProvider.processScan(
+        'TAZZZZZZZZ9',
+        Evento.desayuno,
+        '1',
+        personaProvider,
+      );
+
+      expect(outcome, ScanOutcome.tarjetaInactiva);
+      expect(scanProvider.records, isEmpty);
+    });
+
+    test('un solapín desconocido sigue avisando "Usuario Inactivo"', () {
+      final outcome = scanProvider.processScan(
+        'ZZ999',
+        Evento.desayuno,
+        '1',
+        personaProvider,
+      );
+
+      expect(outcome, ScanOutcome.inactivo);
+    });
+
+    test('el ingreso manual de un código de tarjeta desconocido se registra '
+        'sin datos de tarjeta', () {
+      final outcome = scanProvider.processScan(
+        'TAZZZZZZZZ9',
+        Evento.desayuno,
+        '1',
+        personaProvider,
+        permitirDesconocido: true,
+        manual: true,
+        motivo: 'No trajo la tarjeta',
+      );
+
+      expect(outcome, ScanOutcome.registrado);
+      final record = scanProvider.records.single;
+      expect(record.type, ScanType.tarjeta);
+      expect(record.tieneDatosTarjeta, isFalse);
+      expect(record.credencialVisible, 'TAZZZZZZZZ9');
+      expect(record.eventos.single.canal, CanalIngreso.manual);
+    });
+
+    test('la tarjeta suma al plan de comidas igual que un solapín', () {
+      scanProvider.processScan(
+        'TAE0DDBJX20',
+        Evento.desayuno,
+        '1',
+        personaProvider,
+        tarjeta: escaneada(),
+      );
+
       expect(scanProvider.pasesValidosLocales(Evento.desayuno, hoy), 1);
     });
   });

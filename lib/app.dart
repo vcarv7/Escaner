@@ -17,6 +17,7 @@ import 'presentation/providers/auth_provider.dart';
 import 'presentation/providers/persona_provider.dart';
 import 'presentation/providers/puerta_provider.dart';
 import 'presentation/providers/plan_provider.dart';
+import 'presentation/providers/tarjeta_provider.dart';
 import 'presentation/pages/home_page.dart';
 
 class App extends StatelessWidget {
@@ -35,6 +36,9 @@ class App extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => EventoProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => PersonaProvider()..init()),
+        // Catálogo de tarjetas: viaja aparte del de personas pero se descarga
+        // con la misma acción de sincronización.
+        ChangeNotifierProvider(create: (_) => TarjetaProvider()..init()),
         ChangeNotifierProvider(create: (_) => PuertaProvider()),
         ChangeNotifierProvider(create: (_) => PlanProvider()..init()),
         Provider<ExportTarget>(create: (_) => const ShareExportTarget()),

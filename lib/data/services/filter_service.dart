@@ -1,3 +1,4 @@
+import '../../core/utils/texto_utils.dart';
 import '../../domain/entities/acceso_item.dart';
 import '../../domain/entities/scan_record.dart';
 import '../../presentation/providers/settings_provider.dart';
@@ -16,9 +17,13 @@ class FilterService {
   /// Con tipos de denegado seleccionados se exige además una tupla (evento,
   /// día) con alguno de esos tipos, en alcance de fecha y evento.
   ///
+  /// La credencial (solapín / tarjeta) y el tipo de tarjeta se evalúan por
+  /// registro, antes de mirar eventos: un registro entró con UNA credencial.
+  ///
   /// Sin eventos (datos viejos) solo se evalúa la fecha del registro y se
   /// exige que no haya filtros de evento ni puerta.
   static bool coincide(ScanRecord record, FiltroData filtro) {
+    if (!_credencialCumple(record, filtro)) return false;
     if (!_tipoDenegadoCumple(record, filtro)) return false;
     if (record.eventos.isEmpty) {
       return filtro.eventos.isEmpty &&
@@ -51,6 +56,7 @@ class FilterService {
     final items = <AccesoItem>[];
 
     for (final record in records) {
+      if (!_credencialCumple(record, filtro)) continue;
       if (record.eventos.isEmpty) {
         if (filtro.eventos.isEmpty &&
             filtro.puertas.isEmpty &&
@@ -97,6 +103,29 @@ class FilterService {
         (filtro.eventos.isEmpty || filtro.eventos.contains(intento.evento)) &&
         (filtro.puertas.isEmpty || filtro.puertas.contains(intento.puerta)) &&
         (filtro.canales.isEmpty || filtro.canales.contains(intento.canal));
+  }
+
+  /// Credencial y tipo de tarjeta, en alcance de registro.
+  ///
+  /// [FiltroData.tiposTarjeta] solo restringe cuando la tarjeta está incluida
+  /// (o no hay filtro de credencial). Si el estado quedara inconsistente —
+  /// tipo de tarjeta elegido pero solo solapines seleccionados — se ignora el
+  /// tipo en vez de dejar la lista vacía: la UI limpia el tipo al destildar
+  /// Tarjeta, así que ese estado no se puede producir desde la app.
+  static bool _credencialCumple(ScanRecord record, FiltroData filtro) {
+    if (filtro.credenciales.isNotEmpty &&
+        !filtro.credenciales.contains(record.type)) {
+      return false;
+    }
+    if (filtro.tiposTarjeta.isEmpty) return true;
+    if (filtro.credenciales.isNotEmpty &&
+        !filtro.credenciales.contains(ScanType.tarjeta)) {
+      return true;
+    }
+    if (record.type != ScanType.tarjeta) return false;
+    final tipo = normalizarTexto(record.tarjetaTipo);
+    if (tipo.isEmpty) return false;
+    return filtro.tiposTarjeta.any((elegido) => normalizarTexto(elegido) == tipo);
   }
 
   /// Con tipos de denegado seleccionados, el intento debe pertenecer a una

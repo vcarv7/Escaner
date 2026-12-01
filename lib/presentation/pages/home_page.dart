@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/scanner_theme.dart';
 import '../../core/utils/scan_gate.dart';
+import '../../core/utils/texto_utils.dart';
 import '../../data/services/auto_delete_service.dart';
 import '../../domain/entities/evento.dart';
 import '../../domain/entities/scan_record.dart';
 import '../providers/scan_provider.dart';
 import '../providers/evento_provider.dart';
 import '../providers/persona_provider.dart';
+import '../providers/tarjeta_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/puerta_provider.dart';
 import '../providers/plan_provider.dart';
@@ -34,6 +36,7 @@ import '../widgets/common/siga_fab.dart';
 import '../widgets/filtros/filtro_eventos_section.dart';
 import '../widgets/filtros/filtro_fecha_section.dart';
 import '../widgets/filtros/filtro_puertas_section.dart';
+import '../widgets/filtros/filtro_credencial_section.dart';
 import '../widgets/filtros/filtro_denegados_section.dart';
 import '../widgets/reporte/exportar_solapines.dart';
 import '../widgets/reporte/reporte_export_fab.dart';
@@ -131,8 +134,9 @@ class _HomePageState extends State<HomePage> {
       }
       if (autoSync) {
         final persona = context.read<PersonaProvider>();
-        if (!persona.isSyncing) {
-          unawaited(sincronizarPersonas(context, persona));
+        final tarjetas = context.read<TarjetaProvider>();
+        if (!persona.isSyncing && !tarjetas.isSyncing) {
+          unawaited(sincronizarPersonas(context, persona, tarjetas));
         }
       }
     });
@@ -251,7 +255,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       Semantics(
-        label: 'Filtrar por tipo y origen del acceso',
+        label: 'Filtrar por credencial, tipo y origen del acceso',
         child: IconButton(
           icon: const Icon(Icons.contact_page),
           iconSize: HomeAppBar.actionIconSize,
@@ -260,15 +264,50 @@ class _HomePageState extends State<HomePage> {
             context,
             titulo: 'Filtros de acceso',
             child: Consumer<SettingsProvider>(
-              builder: (context, s, _) => FiltroDenegadosSection(
-                filtro: s.filtro,
-                onChanged: (nuevo) => s.setFiltro(nuevo),
-              ),
+              builder: (context, s, _) {
+                final tipos = _tiposDeTarjetaEn(context);
+                final conTipos =
+                    s.filtro.credenciales.contains(ScanType.tarjeta) &&
+                    tipos.isNotEmpty;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FiltroCredencialSection(
+                      filtro: s.filtro,
+                      tiposTarjeta: tipos,
+                      mostrarAyuda: false,
+                      onChanged: (nuevo) => s.setFiltro(nuevo),
+                    ),
+                    const SizedBox(height: 16),
+                    FiltroDenegadosSection(
+                      filtro: s.filtro,
+                      numeroBase: conTipos ? 3 : 2,
+                      onChanged: (nuevo) => s.setFiltro(nuevo),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
       ),
     ];
+  }
+
+  /// Tipos de tarjeta distintos entre los registros cargados, con el nombre
+  /// original del nomenclador. Se deduplican normalizados (mayúsculas y
+  /// tildes) y se ordenan para que el filtro no cambie de orden entre
+  /// aperturas.
+  List<String> _tiposDeTarjetaEn(BuildContext context) {
+    final tipos = <String, String>{};
+    for (final record in context.watch<ScanProvider>().records) {
+      final tipo = record.tarjetaTipo?.trim();
+      if (tipo == null || tipo.isEmpty) continue;
+      tipos.putIfAbsent(normalizarTexto(tipo), () => tipo);
+    }
+    final lista = tipos.values.toList()
+      ..sort((a, b) => normalizarTexto(a).compareTo(normalizarTexto(b)));
+    return lista;
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:escaner_1/domain/entities/scan_record.dart';
 import 'package:escaner_1/presentation/providers/settings_provider.dart';
 
 void main() {
@@ -76,6 +77,37 @@ void main() {
         fechaFin: DateTime(2026, 12, 24),
       );
       expect(soloFin.fechaDisplayText, '… - 24/12');
+    });
+  });
+
+  group('FiltroData copyWith de credencial', () {
+    test('sin argumentos conserva las dos listas', () {
+      final filtro = FiltroData(
+        fecha: DateTime(2026, 10, 9),
+        credenciales: [ScanType.tarjeta],
+        tiposTarjeta: ['Familiar'],
+      );
+
+      final nuevo = filtro.copyWith(fecha: DateTime(2026, 10, 10));
+
+      expect(nuevo.credenciales, [ScanType.tarjeta]);
+      expect(nuevo.tiposTarjeta, ['Familiar']);
+    });
+
+    test('pasar listas vacías las limpia (sentinel)', () {
+      final filtro = FiltroData(
+        fecha: DateTime(2026, 10, 9),
+        credenciales: [ScanType.tarjeta],
+        tiposTarjeta: ['Familiar'],
+      );
+
+      final nuevo = filtro.copyWith(
+        credenciales: const <ScanType>[],
+        tiposTarjeta: const <String>[],
+      );
+
+      expect(nuevo.credenciales, isEmpty);
+      expect(nuevo.tiposTarjeta, isEmpty);
     });
   });
 }

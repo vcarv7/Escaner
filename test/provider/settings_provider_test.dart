@@ -109,6 +109,34 @@ void main() {
 
       expect(provider.filtro.canales, [CanalIngreso.manual]);
     });
+
+    test('las credenciales y los tipos de tarjeta persisten', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final provider = SettingsProvider();
+      await provider.init();
+      await provider.setFiltro(FiltroData(
+        fecha: DateTime.now(),
+        credenciales: [ScanType.tarjeta],
+        tiposTarjeta: ['Nuevo Ingreso'],
+      ));
+
+      final provider2 = SettingsProvider();
+      await provider2.init();
+      expect(provider2.filtro.credenciales, [ScanType.tarjeta]);
+      expect(provider2.filtro.tiposTarjeta, ['Nuevo Ingreso']);
+    });
+
+    test('una credencial guardada que ya no existe se descarta', () async {
+      SharedPreferences.setMockInitialValues({
+        'filtro_credenciales': ['tarjeta', 'telepatia'],
+      });
+
+      final provider = SettingsProvider();
+      await provider.init();
+
+      expect(provider.filtro.credenciales, [ScanType.tarjeta]);
+    });
   });
 
   group('SettingsProvider - feedback del escaneo', () {

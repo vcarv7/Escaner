@@ -9,14 +9,21 @@ import 'grupo_opciones.dart';
 ///
 /// Grupo 1: tipo de acceso denegado (múltiple / cruzado). Grupo 2: origen del
 /// acceso (escaneado por cámara o torpedo del FAB).
+///
+/// [numeroBase] permite combinar esta sección con otras en la misma hoja de
+/// filtros sin repetir los badges numerados.
 class FiltroDenegadosSection extends StatelessWidget {
   final FiltroData filtro;
   final ValueChanged<FiltroData> onChanged;
+
+  /// Número del primer grupo de la sección.
+  final int numeroBase;
 
   const FiltroDenegadosSection({
     super.key,
     required this.filtro,
     required this.onChanged,
+    this.numeroBase = 1,
   });
 
   @override
@@ -25,7 +32,7 @@ class FiltroDenegadosSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GrupoOpciones(
-          numero: '1',
+          numero: '$numeroBase',
           titulo: 'Tipo de acceso',
           opciones: [
             _buildOpcion(TipoDenegado.multiple, 'Acceso múltiple'),
@@ -34,7 +41,7 @@ class FiltroDenegadosSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         GrupoOpciones(
-          numero: '2',
+          numero: '${numeroBase + 1}',
           titulo: 'Origen del acceso',
           opciones: [
             _buildOpcionCanal(CanalIngreso.escaneado, 'Escaneado'),

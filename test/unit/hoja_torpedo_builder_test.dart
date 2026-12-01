@@ -373,4 +373,85 @@ void main() {
       );
     });
   });
+
+  group('tarjetas de alimentación en el modelo oficial', () {
+    ScanRecord tarjeta({
+      String id = 't1',
+      String personaId = 'p2',
+      ScanStatus status = ScanStatus.reserved,
+      int? residente,
+    }) => ScanRecord(
+      id: id,
+      code: 'TAE0DDBJX20',
+      type: ScanType.tarjeta,
+      scannedAt: DateTime(2026, 11, 9, 8, 0),
+      personaId: personaId,
+      personaNombre: 'Melisa Diaz Blanco',
+      personaSolapine: 'TAE0DDBJX20',
+      tarjetaId: '1632',
+      tarjetaEstado: 'Con Acceso',
+      tarjetaTipo: 'Nuevo Ingreso',
+      tarjetaVence: DateTime(2026, 10, 25),
+      categoriaResidente: residente,
+      eventos: [intento(status: status)],
+      status: status,
+    );
+
+    // La tarjeta es un acceso que cuenta: esa comida se sirvió. Entra con el
+    // nombre de la persona asignada y su número como credencial.
+    test('una tarjeta genera una fila con su nombre y su número', () {
+      final hojas = HojaTorpedoBuilder.build(
+        records: [tarjeta()],
+        categoriaNombreDe: (_) => null,
+      );
+
+      expect(hojas, hasLength(1));
+      final fila = hojas.single.filas.single;
+      expect(fila.nombre, 'Melisa Diaz Blanco');
+      expect(fila.solapin, 'TAE0DDBJX20');
+      // Sin persona en el catálogo, la residencia desconocida cuenta externa.
+      expect(fila.categoria, TipoCategoria.trabajadorExterno);
+      expect(hojas.single.total, 1);
+    });
+
+    test('la categoría sale del nomenclador de la persona asignada', () {
+      final hojas = HojaTorpedoBuilder.build(
+        records: [tarjeta()],
+        categoriaNombreDe: (_) => 'estudiante',
+      );
+
+      expect(hojas.single.filas.single.categoria, TipoCategoria.estudiante);
+    });
+
+    test('mezclada con solapines imprime las dos', () {
+      final hojas = HojaTorpedoBuilder.build(
+        records: [
+          record(
+            id: 's1',
+            nombre: 'Ana Pérez',
+            solapin: 'S1',
+            eventos: [intento()],
+          ),
+          tarjeta(),
+        ],
+        categoriaNombreDe: (_) => null,
+      );
+
+      expect(hojas, hasLength(1));
+      expect(hojas.single.filas, hasLength(2));
+      expect(
+        hojas.single.filas.map((fila) => fila.nombre),
+        containsAll(['Ana Pérez', 'Melisa Diaz Blanco']),
+      );
+    });
+
+    test('una tarjeta denegada no entra: no cogió comida', () {
+      final hojas = HojaTorpedoBuilder.build(
+        records: [tarjeta(status: ScanStatus.denied)],
+        categoriaNombreDe: (_) => null,
+      );
+
+      expect(hojas, isEmpty);
+    });
+  });
 }

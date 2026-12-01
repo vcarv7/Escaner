@@ -120,6 +120,28 @@ class ScanItemConstants {
     return 'Acceso cruzado';
   }
 
+  /// Datos de la tarjeta de alimentación en una sola línea: estado, tipo y
+  /// vencimiento ("Con Acceso · Nuevo Ingreso · Vence 25/10/2026").
+  ///
+  /// Null en un solapín o en un ingreso manual con un código de tarjeta que no
+  /// estaba en el catálogo: en esos casos no hay ninguno de los tres datos y no
+  /// se inventa nada.
+  static String? descripcionTarjeta(
+    ScanRecord record, {
+    String separador = ' · ',
+  }) {
+    if (!record.tieneDatosTarjeta) return null;
+
+    final estado = (record.tarjetaEstado ?? '').trim();
+    final tipo = (record.tarjetaTipo ?? '').trim();
+    final vence = record.tarjetaVence;
+    return [
+      if (estado.isNotEmpty) estado,
+      if (tipo.isNotEmpty) tipo,
+      'Vence ${vence == null ? 'Sin Fecha' : app_date.DateUtils.formatDateOnly(vence)}',
+    ].join(separador);
+  }
+
   /// Etiqueta de accesibilidad de la tarjeta: persona, solapín, categoría,
   /// eventos denegados del día (con su conteo, "vez/veces"), origen del
   /// ingreso y estado. La referencia agrega su evento solo si no está ya entre
@@ -157,19 +179,28 @@ class ScanItemConstants {
     final visible = record.credencialVisible;
     final numero =
         visible == null ? ScanItemConstants.sinCredencial : '$credencial $visible';
+    final tarjetaInfo = ScanItemConstants.descripcionTarjeta(
+      record,
+      separador: ', ',
+    );
+    final tarjetaText = tarjetaInfo == null ? '' : ', $tarjetaInfo';
 
     // Un ingreso manual no tiene persona: la identidad es la credencial y no
     // hay nombre ni categoría que anunciar.
     if (record.sinPersona) {
-      return '$numero$eventosText$origenText, $statusText';
+      return '$numero$tarjetaText$eventosText$origenText, $statusText';
     }
 
-    final categoriaText = record.categoriaResidente == 1
-        ? 'Interno'
-        : 'Externo';
+    // La categoría solo se anuncia si se conoce: en una tarjeta cuya persona no
+    // está en el catálogo no se sabe, y no se inventa "Externo".
+    final categoriaConocida =
+        record.categoriaResidente != null || !record.esTarjeta;
+    final categoriaText = categoriaConocida
+        ? ', ${record.categoriaResidente == 1 ? 'Interno' : 'Externo'}'
+        : '';
     final nombre = record.personaNombre?.trim();
     final nombreText = nombre == null || nombre.isEmpty ? statusText : nombre;
-    return '$nombreText, $numero, $categoriaText'
+    return '$nombreText, $numero$tarjetaText$categoriaText'
         '$eventosText$origenText, $statusText';
   }
 }

@@ -1,5 +1,5 @@
 class AppConstants {
-  static const String appVersion = '0.11.6';
+  static const String appVersion = '0.12.0';
 
   /// Nombre de la app. Debe coincidir con `android:label` del manifest y con
   /// el título del login. Hay un test que verifica que no se desincronicen.
@@ -39,6 +39,12 @@ class AppConstants {
 
   static const int minCodeLength = 5;
   static const int maxCodeLength = 15;
+
+  /// Largo del código de barras de una tarjeta de alimentación: `TA` + 9
+  /// alfanuméricos. Medido contra el servidor de preview (520 de 520 códigos
+  /// activos con este formato).
+  static const int longitudCodigoTarjeta = 11;
+
   static const int pageSize = 50;
   static const Duration scanCooldown = Duration(milliseconds: 2800);
 

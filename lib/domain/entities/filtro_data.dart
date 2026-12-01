@@ -13,7 +13,8 @@ class _Sentinel {
 const _sentinel = _Sentinel();
 
 /// Filtro de la lista de escaneos (fecha + eventos + puertas + tipo de
-/// denegado + canal de ingreso). Listas vacías = sin filtro ("todos").
+/// denegado + canal de ingreso + credencial). Listas vacías = sin filtro
+/// ("todos").
 class FiltroData {
   final DateTime fecha;
   final TipoRangoFecha tipoRango;
@@ -33,6 +34,17 @@ class FiltroData {
   /// origen.
   final List<CanalIngreso> canales;
 
+  /// Credenciales presentadas (solapín / tarjeta). Vacía = todas.
+  ///
+  /// Es un filtro de dos niveles: [credenciales] responde "cómo entró" y
+  /// [tiposTarjeta] responde "qué tipo de tarjeta". Los tipos son texto libre
+  /// del nomenclador del servidor, no un enum: se comparan normalizados.
+  final List<ScanType> credenciales;
+
+  /// Tipos de tarjeta de alimentación a listar (nombre del nomenclador). Vacía
+  /// = todos. Solo aplica cuando la tarjeta está incluida en [credenciales].
+  final List<String> tiposTarjeta;
+
   FiltroData({
     required this.fecha,
     this.tipoRango = TipoRangoFecha.unico,
@@ -43,10 +55,13 @@ class FiltroData {
     this.puertas = const [],
     this.tiposDenegados = const [],
     this.canales = const [],
+    this.credenciales = const [],
+    this.tiposTarjeta = const [],
   });
 
-  // El patrón sentinel permite vaciar las listas (`copyWith(eventos: [])`) y
-  // anular fechaInicio/fechaFin, distinguiéndolo de "no pasar el argumento".
+  // El patrón sentinel permite vaciar las listas pasando una lista TIPADA,
+  // p. ej. `copyWith(credenciales: <ScanType>[])`. Ojo: `copyWith(x: [])` infiere
+  // `List<dynamic>` porque el parámetro es `Object?` y revienta en el cast.
   FiltroData copyWith({
     DateTime? fecha,
     TipoRangoFecha? tipoRango,
@@ -57,6 +72,8 @@ class FiltroData {
     Object? puertas = _sentinel,
     Object? tiposDenegados = _sentinel,
     Object? canales = _sentinel,
+    Object? credenciales = _sentinel,
+    Object? tiposTarjeta = _sentinel,
   }) {
     return FiltroData(
       fecha: fecha ?? this.fecha,
@@ -80,6 +97,12 @@ class FiltroData {
       canales: identical(canales, _sentinel)
           ? this.canales
           : canales as List<CanalIngreso>,
+      credenciales: identical(credenciales, _sentinel)
+          ? this.credenciales
+          : credenciales as List<ScanType>,
+      tiposTarjeta: identical(tiposTarjeta, _sentinel)
+          ? this.tiposTarjeta
+          : tiposTarjeta as List<String>,
     );
   }
 

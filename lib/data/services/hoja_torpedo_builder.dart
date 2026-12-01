@@ -73,6 +73,11 @@ class HojaTorpedoBuilder {
   }) {
     final intentos = <_Intento>[];
     for (final record in records) {
+      // Las tarjetas de alimentación entran igual que el solapín y el torpedo:
+      // son accesos que cuentan (esa comida se sirvió). "No. Solapín" lleva el
+      // número de la tarjeta, que es la credencial impresa en ella, y la
+      // categoría sale del nomenclador de la persona asignada; si no se
+      // resolvió, cae por residencia como cualquier otro acceso.
       for (final intento in record.eventos) {
         if (intento.status != ScanStatus.reserved) continue;
         intentos.add(_Intento(record, intento));
