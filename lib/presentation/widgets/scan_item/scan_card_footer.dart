@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/scanner_theme.dart';
 import '../../../domain/entities/evento.dart';
 import '../../../domain/entities/scan_record.dart';

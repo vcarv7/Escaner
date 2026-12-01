@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_typography.dart';
 
 /// Tema SIGA.
@@ -35,8 +35,15 @@ class AppTheme {
   static const Color borderCard = Color(0x80999999); // rgba(153,153,153,0.5)
   static const Color dividerColor = Color(0xFFE5E7EB);
 
+  /// Fondo global de la app (#D0D0D0).
+  ///
+  /// Único origen del color de fondo: `scaffoldBackgroundColor`, los temas
+  /// propios (scanner, ajustes) y el login apuntan aquí. Las superficies
+  /// (tarjetas, paneles, AppBar, diálogos) siguen en blanco.
+  static const Color appBackground = Color(0xFFD0D0D0);
+
   // Superficies
-  static const Color lightBackground = Color(0xFFF6EFF0);
+  static const Color lightBackground = appBackground;
   static const Color lightOnBackground = Color(0xFF3D3D3D);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightOnSurface = Color(0xFF3D3D3D);
