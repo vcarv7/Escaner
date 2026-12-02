@@ -1,0 +1,204 @@
+name: Release APK
+
+# Compila la APK de release y la publica como assets de un GitHub Release.
+# La PC de la red UCI sincroniza esos assets y los sirve en el puerto 8090
+# (ver README → «CI/CD en GitHub»).
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Compilar sin crear el release (solo artefactos)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Version de pubspec
+        id: version
+        run: |
+          set -euo pipefail
+          line="$(grep -E '^version:' pubspec.yaml | head -1 | cut -d: -f2- | xargs)"
+          name="${line%%+*}"
+          code="${line##*+}"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Version de pubspec: $name ($code)"
+
+      - name: Guard de tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          expected="v${{ steps.version.outputs.name }}"
+          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
+            echo "El tag $GITHUB_REF_NAME no coincide con pubspec ($expected)." >&2
+            exit 1
+          fi
+
+      - name: Guard de versionCode
+        run: |
+          set -euo pipefail
+          code="${{ steps.version.outputs.code }}"
+          prev="$(mktemp)"
+          if curl -fsSL "https://github.com/${{ github.repository }}/releases/latest/download/latest.json" -o "$prev"; then
+            prevcode="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["versionCode"])' "$prev")"
+            echo "Publicado: $prevcode | Nuevo: $code"
+            if [ "$code" -le "$prevcode" ]; then
+              echo "versionCode $code no supera al publicado ($prevcode). Sube el +N de pubspec.yaml." >&2
+              exit 1
+            fi
+          else
+            echo "No hay release previo; se omite el guard."
+          fi
+
+      - name: Dependencias, analisis y tests
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Firma
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEY_PROPERTIES_B64: ${{ secrets.KEY_PROPERTIES_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ] || [ -z "${KEY_PROPERTIES_B64:-}" ]; then
+            echo "Faltan los secrets KEYSTORE_B64 / KEY_PROPERTIES_B64." >&2
+            exit 1
+          fi
+          umask 077
+          mkdir -p android/keystore
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/keystore/siga-escaner-release.keystore
+          printf '%s' "$KEY_PROPERTIES_B64" | base64 -d > android/key.properties
+          # key.properties puede traer una ruta Windows (C:\...); en Linux se
+          # normaliza a la ruta relativa que resuelve Gradle desde android/app.
+          sed -i 's|^storeFile=.*|storeFile=../keystore/siga-escaner-release.keystore|' android/key.properties
+          size="$(stat -c%s android/keystore/siga-escaner-release.keystore)"
+          if [ "$size" -lt 1024 ]; then
+            echo "El keystore decodificado pesa $size bytes: KEYSTORE_B64 esta incompleto." >&2
+            exit 1
+          fi
+          for k in storeFile storePassword keyAlias keyPassword; do
+            if ! grep -qE "^[[:space:]]*$k[[:space:]]*=" android/key.properties; then
+              echo "key.properties no define '$k'." >&2
+              exit 1
+            fi
+          done
+          echo "Firma lista: keystore de $size bytes y key.properties con las 4 claves."
+
+      - name: Build release
+        run: |
+          set -euo pipefail
+          flutter build apk --release --no-pub --split-per-abi \
+            --target-platform android-arm,android-arm64,android-x64
+
+      - name: Assets y latest.json
+        id: assets
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          aapt="$(find "$sdk/build-tools" -name aapt -type f | sort -V | tail -1)"
+          if [ -z "$aapt" ]; then
+            echo "No se encontro aapt en el Android SDK." >&2
+            exit 1
+          fi
+          out=release-assets
+          mkdir -p "$out"
+          declare -A abis=(
+            [armeabi-v7a]=siga-armeabi-v7a.apk
+            [arm64-v8a]=siga-arm64-v8a.apk
+            [x86_64]=siga-x86_64.apk
+          )
+          files=""
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            src="build/app/outputs/flutter-apk/app-$abi-release.apk"
+            if [ ! -f "$src" ]; then
+              echo "Falta la APK para $abi ($src)." >&2
+              exit 1
+            fi
+            code="$("$aapt" dump badging "$src" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+            if [ -z "$code" ]; then
+              echo "No se pudo leer el versionCode de $abi." >&2
+              exit 1
+            fi
+            cp "$src" "$out/${abis[$abi]}"
+            files+="\"$abi\":{\"file\":\"${abis[$abi]}\",\"versionCode\":$code},"
+          done
+          notes="$(git log -1 --pretty=%s)"
+          python3 - "${{ steps.version.outputs.name }}" "${{ steps.version.outputs.code }}" \
+            "$notes" "{${files%,}}" "$out/latest.json" <<'PY'
+          import json, sys
+          name, base, notes, files, dest = sys.argv[1:6]
+          json.dump(
+              {
+                  "versionCode": int(base),
+                  "versionName": name,
+                  "notes": notes,
+                  "files": json.loads(files),
+              },
+              open(dest, "w"),
+              ensure_ascii=False,
+              indent=2,
+          )
+          PY
+          echo "latest.json:"
+          cat "$out/latest.json"
+          echo "notes=$notes" >> "$GITHUB_OUTPUT"
+
+      - name: Verificar firma
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          signer="$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          for f in release-assets/siga-*.apk; do
+            echo "== $f"
+            "$signer" verify --print-certs "$f" | head -2
+          done
+
+      - name: Artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: siga-apk-${{ github.run_number }}
+          retention-days: 90
+          path: release-assets/*
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v') && (github.event_name != 'workflow_dispatch' || inputs.dry_run == false)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: SIGA ${{ steps.version.outputs.name }}
+          body: ${{ steps.assets.outputs.notes }}
+          files: release-assets/*
