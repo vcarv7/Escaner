@@ -465,13 +465,64 @@ suben: `android/key.properties` y `android/keystore/` están en `.gitignore`.
    release activa `isMinifyEnabled` y `isShrinkResources` con R8.
 
 > **Guarda el keystore en un lugar seguro.** Si se pierde, no podrás actualizar la
-> app en Play Store con la misma firma.
->
-> **Aviso conocido:** `android/app/proguard-rules.pro` está listado en `.gitignore`
-> (regla heredada del template de Flutter) pero `build.gradle.kts` lo referencia en
-> `proguardFiles`. El archivo no está trackeado, así que un clone limpio no puede
-> compilar release. Hay que quitar esa línea del `.gitignore` y commitear el
-> archivo antes del próximo release.
+> app con la misma firma.
+
+## CI/CD en GitHub
+
+El pipeline vive en `.github/workflows/release.yml`. Reemplaza al antiguo
+`.gitlab-ci.yml` (que corría en un runner Windows).
+
+### Disparadores
+
+| Evento | Efecto |
+|--------|--------|
+| push de un tag `v*` | compila, verifica y publica un GitHub Release |
+| `workflow_dispatch` | compila y sube artefactos; con `dry_run` no crea release |
+
+### Secretos
+
+*Settings → Secrets and variables → Actions → **Secrets***:
+
+| Secret | Contenido |
+|--------|-----------|
+| `KEYSTORE_B64` | `base64 -w0 android/keystore/siga-escaner-release.keystore` |
+| `KEY_PROPERTIES_B64` | `base64 -w0 android/key.properties` |
+
+Los secretos **no** van en la pestaña *Variables*: esa se guarda en texto plano,
+no se enmascara en los logs y el workflow no la lee (`vars.*` ≠ `secrets.*`).
+
+### Qué hace el job
+
+1. `flutter analyze` y `flutter test`.
+2. Reconstruye el keystore y `key.properties` desde los secretos y valida el
+   tamaño del keystore y las 4 claves de firma.
+3. `flutter build apk --release --no-pub --split-per-abi` para
+   `armeabi-v7a`, `arm64-v8a` y `x86_64`.
+4. Lee con `aapt` el `versionCode` **real** de cada APK (offset por ABI),
+   renombra a `siga-<abi>.apk` y escribe `latest.json`.
+5. Verifica la firma con `apksigner`, sube los artefactos (90 días) y crea el
+   Release con los 4 assets.
+
+### Servidor de actualizaciones
+
+La PC de la red interna sincroniza los assets del último release con
+`~/tools/siga-apk-sync.sh` (timer de systemd cada 5 minutos) y los sirve en
+`http://10.8.46.252:8090` con `python3 -m http.server`. La sincronización copia
+primero las APKs y **al final** `latest.json`, para que ningún teléfono vea un
+manifiesto sin APKs, y no retrocede de `versionCode`.
+
+### Publicar un release
+
+```bash
+# 1. Subir el +N en pubspec.yaml y el nombre en app_constants.dart
+# 2. Commit y tag
+git commit -am "chore(release): 0.12.1+124"
+git tag v0.12.1
+git push origin main --tags
+```
+
+El job falla si el tag no coincide con `pubspec.yaml` o si el `versionCode` no
+supera al del release anterior.
 
 ## Permisos y plataforma
 
