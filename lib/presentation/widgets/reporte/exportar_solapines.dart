@@ -36,23 +36,47 @@ Future<void> exportarSolapines(
   final auth = context.read<AuthProvider>();
   final exportTarget = context.read<ExportTarget>();
   final filtro = settings.filtro;
-  final itemsFiltrados = FilterService.aplicarFiltros(
+
+  // El export trabaja por INTENTO, no por registro: un registro acumula todos
+  // los eventos de la persona y volcarlos enteros exportaba eventos ajenos al
+  // filtro (issue #82) y, con filtro de duplicados, también los pases válidos
+  // (issue #83).
+  final ProyeccionExport proyeccion;
+  if (formato == FormatoExportacion.pdf) {
+    proyeccion = ProyeccionExport.accesosOficiales;
+  } else if (filtro.tiposDenegados.isEmpty) {
+    proyeccion = ProyeccionExport.listaCompleta;
+  } else {
+    proyeccion = ProyeccionExport.soloDenegados;
+  }
+
+  final registrosFiltrados = FilterService.proyectarIntentos(
     scanProvider.records,
     filtro,
+    proyeccion,
   );
 
-  if (itemsFiltrados.isEmpty) {
+  if (registrosFiltrados.isEmpty) {
     if (!context.mounted) return;
-    OverlayMessage.warning(context, 'No hay Solapines para exportar');
+    final String mensajeVacio;
+    if (filtro.tiposDenegados.isNotEmpty) {
+      mensajeVacio = 'No hay duplicados para exportar';
+    } else if (formato == FormatoExportacion.pdf) {
+      mensajeVacio = 'No hay accesos para exportar';
+    } else {
+      mensajeVacio = 'No hay Solapines para exportar';
+    }
+    OverlayMessage.warning(context, mensajeVacio);
     return;
   }
 
   // La hoja oficial solo lista accesos REALES (`reserved`): un denegado no es
-  // un acceso y la plantilla no tiene columna para distinguirlo. Si el filtro
-  // deja solo denegados, no hay nada que imprimir.
+  // un acceso y la plantilla no tiene columna para distinguirlo. La
+  // proyección deja las tuplas del filtro con todos sus intentos; el builder
+  // descarta los denegados y conserva el pase válido.
   final hojas = formato == FormatoExportacion.pdf
       ? HojaTorpedoBuilder.build(
-          records: itemsFiltrados,
+          records: registrosFiltrados,
           categoriaNombreDe: personaProvider.categoriaNombreDe,
         )
       : const <HojaTorpedo>[];
@@ -69,7 +93,7 @@ Future<void> exportarSolapines(
   try {
     bytes = switch (formato) {
       FormatoExportacion.excel => await ExcelService.generateExcelBytes(
-        itemsFiltrados,
+        registrosFiltrados,
       ),
       FormatoExportacion.pdf => await PdfService.generatePdfBytes(
         hojas: hojas,

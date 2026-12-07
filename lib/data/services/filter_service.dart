@@ -3,8 +3,26 @@ import '../../domain/entities/acceso_item.dart';
 import '../../domain/entities/scan_record.dart';
 import '../../presentation/providers/settings_provider.dart';
 
+/// Cómo recortar los intentos de cada registro para una exportación.
+enum ProyeccionExport {
+  /// Excel sin filtro de tipo: todos los intentos que cumplen el filtro,
+  /// incluidos los denegados (viajan con `Estado = Denegado`).
+  listaCompleta,
+
+  /// Excel con "Acceso múltiple"/"cruzado": solo los intentos denegados de
+  /// las tuplas que clasifican con los tipos elegidos.
+  soloDenegados,
+
+  /// PDF oficial: selecciona las tuplas que cumplen el filtro y conserva
+  /// todos sus intentos para que el builder resuelva el acceso válido.
+  accesosOficiales,
+}
+
 class FilterService {
-  static List<ScanRecord> aplicarFiltros(List<ScanRecord> records, FiltroData filtro) {
+  static List<ScanRecord> aplicarFiltros(
+    List<ScanRecord> records,
+    FiltroData filtro,
+  ) {
     return records.where((record) => coincide(record, filtro)).toList();
   }
 
@@ -98,6 +116,133 @@ class FilterService {
     return items;
   }
 
+  /// Recorta cada registro a los intentos que corresponden a la exportación.
+  ///
+  /// La exportación no puede trabajar con registros completos: un registro
+  /// acumula TODOS los intentos de la persona y los exportadores volcarían
+  /// eventos de otros días o eventos no seleccionados. Esta proyección deja
+  /// en cada copia solo los intentos del filtro.
+  ///
+  /// - [ProyeccionExport.listaCompleta]: todos los intentos que cumplen
+  ///   fecha/evento/puerta/canal. Los denegados se conservan para que el Excel
+  ///   los muestre con `Estado = Denegado`.
+  /// - [ProyeccionExport.soloDenegados]: solo los intentos `denied` de tuplas
+  ///   que clasifican con [FiltroData.tiposDenegados]. Es el export "solo
+  ///   duplicados".
+  /// - [ProyeccionExport.accesosOficiales]: para el PDF. Selecciona las tuplas
+  ///   (persona, evento, día) que cumplen el filtro y conserva todos sus
+  ///   intentos, incluidos los denegados. El builder se queda con el `reserved`
+  ///   y así imprime el acceso real aunque el filtro haya matcheado por el
+  ///   intento denegado (cruzado en otra puerta, torpedo duplicado, etc.).
+  ///
+  /// Los registros viejos sin eventos solo se conservan en
+  /// [ProyeccionExport.listaCompleta]: no hay intento que proyectar y el Excel
+  /// los exporta como una fila sin datos de evento.
+  static List<ScanRecord> proyectarIntentos(
+    List<ScanRecord> records,
+    FiltroData filtro,
+    ProyeccionExport proyeccion,
+  ) {
+    final proyectados = <ScanRecord>[];
+
+    for (final record in records) {
+      if (!_credencialCumple(record, filtro)) continue;
+
+      if (record.eventos.isEmpty) {
+        if (proyeccion == ProyeccionExport.listaCompleta &&
+            coincide(record, filtro)) {
+          proyectados.add(record);
+        }
+        continue;
+      }
+
+      final intentos = switch (proyeccion) {
+        ProyeccionExport.listaCompleta => _intentosDeLista(record, filtro),
+        ProyeccionExport.soloDenegados => _intentosDenegados(record, filtro),
+        ProyeccionExport.accesosOficiales => _intentosDeAcceso(record, filtro),
+      };
+
+      if (intentos.isEmpty) continue;
+      proyectados.add(record.copyWith(eventos: intentos));
+    }
+
+    return proyectados;
+  }
+
+  /// Intentos del Excel sin filtro de tipo: todo lo que cumple el filtro,
+  /// incluidos los rechazos.
+  static List<EventoScan> _intentosDeLista(
+    ScanRecord record,
+    FiltroData filtro,
+  ) {
+    return [
+      for (final intento in record.eventos)
+        if (_eventoCumple(intento, filtro) &&
+            _tipoDenegadoEnIntento(record, intento, filtro))
+          intento,
+    ];
+  }
+
+  /// Intentos del Excel con filtro de duplicados: solo los rechazos de las
+  /// tuplas que clasifican con el tipo elegido.
+  static List<EventoScan> _intentosDenegados(
+    ScanRecord record,
+    FiltroData filtro,
+  ) {
+    return [
+      for (final intento in record.eventos)
+        if (intento.status == ScanStatus.denied &&
+            _eventoCumple(intento, filtro) &&
+            _tipoDenegadoEnIntento(record, intento, filtro))
+          intento,
+    ];
+  }
+
+  /// Intentos del PDF: si una tupla (evento, día) cumple el filtro y el tipo,
+  /// viajan TODOS sus intentos. El builder elige el `reserved`.
+  static List<EventoScan> _intentosDeAcceso(
+    ScanRecord record,
+    FiltroData filtro,
+  ) {
+    final porTupla = <String, List<EventoScan>>{};
+    for (final intento in record.eventos) {
+      final dia = DateTime(
+        intento.timestamp.year,
+        intento.timestamp.month,
+        intento.timestamp.day,
+      );
+      porTupla
+          .putIfAbsent(
+            '${dia.toIso8601String()}|${intento.evento.name}',
+            () => [],
+          )
+          .add(intento);
+    }
+
+    return [
+      for (final intentos in porTupla.values)
+        if (_tuplaCumple(record, intentos, filtro)) ...intentos,
+    ];
+  }
+
+  /// Una tupla cumple si algún intento entra por fecha/evento/puerta/canal y,
+  /// con tipos elegidos, además clasifica con alguno de ellos.
+  ///
+  /// La puerta/canal se evalúan en la SELECCIÓN de la tupla, no en el intento
+  /// que se termina imprimiendo: en un cruce, la válida puede estar en otra
+  /// puerta y la persona que comió no puede desaparecer del PDF.
+  static bool _tuplaCumple(
+    ScanRecord record,
+    List<EventoScan> intentos,
+    FiltroData filtro,
+  ) {
+    if (!intentos.any((intento) => _eventoCumple(intento, filtro))) {
+      return false;
+    }
+    if (filtro.tiposDenegados.isEmpty) return true;
+    return _tipoDenegadoEnIntento(record, intentos.first, filtro);
+  }
+
   static bool _eventoCumple(EventoScan intento, FiltroData filtro) {
     return filtro.fechaEnRango(intento.timestamp) &&
         (filtro.eventos.isEmpty || filtro.eventos.contains(intento.evento)) &&
@@ -125,7 +270,9 @@ class FilterService {
     if (record.type != ScanType.tarjeta) return false;
     final tipo = normalizarTexto(record.tarjetaTipo);
     if (tipo.isEmpty) return false;
-    return filtro.tiposTarjeta.any((elegido) => normalizarTexto(elegido) == tipo);
+    return filtro.tiposTarjeta.any(
+      (elegido) => normalizarTexto(elegido) == tipo,
+    );
   }
 
   /// Con tipos de denegado seleccionados, el intento debe pertenecer a una
