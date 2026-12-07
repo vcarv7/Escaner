@@ -7,6 +7,7 @@ import 'package:escaner_1/core/constants/app_constants.dart';
 import 'package:escaner_1/data/services/app_update_service.dart';
 import 'package:escaner_1/presentation/widgets/settings/about_card.dart';
 import 'package:escaner_1/presentation/widgets/settings/update_control.dart';
+import 'package:escaner_1/presentation/providers/update_monitor.dart';
 
 /// Servicio falso: sin red ni canal nativo.
 class FakeAppUpdateService extends AppUpdateService {
@@ -285,5 +286,80 @@ void main() {
 
     expect(find.text('Versión'), findsOneWidget);
     expect(find.text(AppConstants.appVersion), findsOneWidget);
+  });
+
+  Future<UpdateMonitor> montarConMonitor(
+    WidgetTester tester, {
+    UpdateCheck? chequeoPrevio,
+  }) async {
+    final monitor = UpdateMonitor(service: service);
+    addTearDown(monitor.dispose);
+    if (chequeoPrevio != null) monitor.registrar(chequeoPrevio);
+
+    await tester.binding.setSurfaceSize(const Size(600, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: UpdateControl(service: service, monitor: monitor),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    return monitor;
+  }
+
+  testWidgets('un chequeo automático disponible ya ofrece actualizar', (
+    tester,
+  ) async {
+    await montarConMonitor(tester, chequeoPrevio: _check());
+
+    expect(find.text('Nueva versión: 0.9.1 (1103)'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings_update_download_button')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('un chequeo automático posterior actualiza la tarjeta', (
+    tester,
+  ) async {
+    service.checkResult = _check();
+    final monitor = await montarConMonitor(tester);
+
+    await monitor.revisar();
+    await tester.pump();
+
+    expect(find.text('Nueva versión: 0.9.1 (1103)'), findsOneWidget);
+  });
+
+  testWidgets('la búsqueda manual comparte el resultado con el monitor', (
+    tester,
+  ) async {
+    service.checkResult = _check();
+    final monitor = await montarConMonitor(tester);
+
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_check_button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(monitor.actualizacionDisponible?.versionCode, 1103);
+  });
+
+  testWidgets('iniciar la descarga silencia el banner', (tester) async {
+    final monitor = await montarConMonitor(tester, chequeoPrevio: _check());
+    service.checkResult = _check();
+
+    expect(monitor.actualizacionDisponible, isNotNull);
+
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_download_button')),
+    );
+    await tester.pump();
+
+    expect(monitor.actualizacionDisponible, isNull);
   });
 }

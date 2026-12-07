@@ -4,18 +4,24 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/settings_theme.dart';
 import '../../../data/services/app_update_service.dart';
+import '../../providers/update_monitor.dart';
 import 'settings_progress_bar.dart';
 
 /// Control de actualización de la app, dentro de la tarjeta ACERCA DE.
 ///
-/// Manual: consulta al tocar "Buscar actualización". Si hay una versión nueva,
-/// ofrece "Actualizar ahora"; durante la descarga el botón desaparece y queda
-/// el progreso con "Cancelar" (la descarga aborta y vuelve a ofrecerse).
+/// Comparte con `UpdateMonitor` el chequeo automático: si ya hay una versión
+/// nueva, arranca ofreciendo "Actualizar ahora". La búsqueda manual sigue
+/// disponible con "Buscar actualización"; durante la descarga el botón
+/// desaparece y queda el progreso con "Cancelar" (la descarga aborta y vuelve
+/// a ofrecerse).
 class UpdateControl extends StatefulWidget {
   /// Servicio inyectable en tests; por defecto, el real.
   final AppUpdateService? service;
 
-  const UpdateControl({super.key, this.service});
+  /// Monitor global que comparte el resultado del chequeo automático.
+  final UpdateMonitor? monitor;
+
+  const UpdateControl({super.key, this.service, this.monitor});
 
   @override
   State<UpdateControl> createState() => _UpdateControlState();
@@ -49,6 +55,29 @@ class _UpdateControlState extends State<UpdateControl> {
       text: AppUpdateService.serverBaseUrl,
     );
     _loadBaseUrl();
+
+    // Si el chequeo automático ya encontró una versión, la tarjeta arranca
+    // mostrando "Actualizar ahora" sin repetir la consulta.
+    final check = widget.monitor?.ultimaConsulta;
+    if (check != null && check.available) {
+      _lastCheck = check;
+      _phase = _Phase.available;
+    }
+    widget.monitor?.addListener(_onMonitorChanged);
+  }
+
+  /// Aplica un resultado automático nuevo mientras la tarjeta está en reposo.
+  /// No pisa un chequeo, una descarga ni un error visibles para el operador.
+  void _onMonitorChanged() {
+    if (!mounted) return;
+    final check = widget.monitor?.ultimaConsulta;
+    if (check == null || !check.available) return;
+    if (_phase != _Phase.idle && _phase != _Phase.upToDate) return;
+    setState(() {
+      _lastCheck = check;
+      _phase = _Phase.available;
+      _message = '';
+    });
   }
 
   /// Lee la URL efectiva del teléfono. Tolerante a fallos: en tests no hay
@@ -125,6 +154,7 @@ class _UpdateControlState extends State<UpdateControl> {
     try {
       final result = await _service.check(baseUrl: base);
       if (!mounted) return;
+      widget.monitor?.registrar(result);
       setState(() {
         _lastCheck = result;
         if (result.available) {
@@ -153,6 +183,9 @@ class _UpdateControlState extends State<UpdateControl> {
       _message = '';
       _cancelToken = cancelToken;
     });
+    // El banner global no debe seguir ofreciendo la misma versión mientras
+    // la descarga está en curso.
+    widget.monitor?.silenciarActual();
     try {
       final path = await _service.downloadApk(
         check.apkUrl,
@@ -226,6 +259,7 @@ class _UpdateControlState extends State<UpdateControl> {
   void dispose() {
     // Si la pantalla se va a mitad de descarga, se corta el pedido.
     _cancelToken?.cancel('control desmontado');
+    widget.monitor?.removeListener(_onMonitorChanged);
     _urlController.dispose();
     super.dispose();
   }

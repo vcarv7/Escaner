@@ -511,6 +511,11 @@ La PC de la red interna sincroniza los assets del último release con
 primero las APKs y **al final** `latest.json`, para que ningún teléfono vea un
 manifiesto sin APKs, y no retrocede de `versionCode`.
 
+La app consulta ese `latest.json` sola al abrirse y al volver desde segundo
+plano; si el `versionCode` supera al instalado, muestra un aviso en todas las
+pantallas que lleva a **Configuración → Acerca de → Actualización**. La búsqueda
+manual sigue disponible ahí mismo.
+
 ### Publicar un release
 
 ```bash

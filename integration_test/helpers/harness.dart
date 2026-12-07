@@ -30,6 +30,7 @@ import 'package:escaner_1/presentation/providers/plan_provider.dart';
 import 'package:escaner_1/presentation/providers/puerta_provider.dart';
 import 'package:escaner_1/presentation/providers/scan_provider.dart';
 import 'package:escaner_1/presentation/providers/settings_provider.dart';
+import 'package:escaner_1/presentation/providers/update_monitor.dart';
 
 /// Personas del catálogo de prueba.
 const Persona ana = Persona(
@@ -448,6 +449,8 @@ class AppHarness {
     ChangeNotifierProvider<PuertaProvider>.value(value: puertaProvider),
     ChangeNotifierProvider<PlanProvider>.value(value: planProvider),
     Provider<ExportTarget>.value(value: exportTarget),
+    // Sin `start()`: el harness no consulta el servidor de actualizaciones.
+    ChangeNotifierProvider<UpdateMonitor>(create: (_) => UpdateMonitor()),
   ];
 
   Future<void> pump(WidgetTester tester) async {

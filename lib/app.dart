@@ -18,9 +18,11 @@ import 'presentation/providers/persona_provider.dart';
 import 'presentation/providers/puerta_provider.dart';
 import 'presentation/providers/plan_provider.dart';
 import 'presentation/providers/tarjeta_provider.dart';
+import 'presentation/providers/update_monitor.dart';
 import 'presentation/pages/home_page.dart';
+import 'presentation/widgets/update/update_banner_host.dart';
 
-class App extends StatelessWidget {
+class App extends StatefulWidget {
   /// Providers alternativos para tests de integración. Si es null se usa el
   /// conjunto real de la app.
   final List<SingleChildWidget>? providers;
@@ -29,6 +31,13 @@ class App extends StatelessWidget {
   final Widget? home;
 
   const App({super.key, this.providers, this.home});
+
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
   List<SingleChildWidget> _providersPorDefecto() => [
         ChangeNotifierProvider(create: (_) => ScanProvider()),
@@ -42,13 +51,16 @@ class App extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PuertaProvider()),
         ChangeNotifierProvider(create: (_) => PlanProvider()..init()),
         Provider<ExportTarget>(create: (_) => const ShareExportTarget()),
+        // Consulta silenciosa al abrir la app y al volver al primer plano.
+        ChangeNotifierProvider(create: (_) => UpdateMonitor()..start()),
       ];
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: providers ?? _providersPorDefecto(),
+      providers: widget.providers ?? _providersPorDefecto(),
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
         title: 'SIGA',
         theme: AppTheme.getTheme(),
         debugShowCheckedModeBanner: false,
@@ -73,10 +85,13 @@ class App extends StatelessWidget {
                 systemFactor * AppConstants.textScaleFactor,
               ),
             ),
-            child: child!,
+            child: UpdateBannerHost(
+              navigatorKey: _navigatorKey,
+              child: child!,
+            ),
           );
         },
-        home: home ?? const HomePage(),
+        home: widget.home ?? const HomePage(),
       ),
     );
   }

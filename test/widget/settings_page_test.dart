@@ -36,7 +36,7 @@ class _FakeAuth implements AuthProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Widget _montar({double textScale = 1.0}) {
+Widget _montar({double textScale = 1.0, GlobalKey? updateKey}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<SettingsProvider>(
@@ -56,7 +56,7 @@ Widget _montar({double textScale = 1.0}) {
             .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: const Scaffold(body: SettingsPage()),
+      home: Scaffold(body: SettingsPage(updateKey: updateKey)),
     ),
   );
 }
@@ -139,6 +139,25 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Buscar actualización'), findsOneWidget);
+  });
+
+  testWidgets('la sección de actualización está montada para el banner', (
+    tester,
+  ) async {
+    final updateKey = GlobalKey();
+    await tester.pumpWidget(_montar(updateKey: updateKey));
+    await tester.pump();
+
+    // El banner global necesita el contexto ya construido para hacer
+    // `ensureVisible` sin depender de que la lista lo cree al desplazarse.
+    expect(updateKey.currentContext, isNotNull);
+    expect(find.text('Buscar actualización'), findsOneWidget);
+
+    await Scrollable.ensureVisible(updateKey.currentContext!);
+    await tester.pumpAndSettle();
+
+    expect(find.text('ACERCA DE'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('entra a 320 dp con la escala 1.18', (tester) async {

@@ -16,6 +16,7 @@ import '../providers/settings_provider.dart';
 import '../providers/puerta_provider.dart';
 import '../providers/plan_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/update_monitor.dart';
 import '../widgets/scanner/scanner_widget.dart';
 import '../widgets/scanner/scan_flow.dart';
 import '../widgets/scanner/scanner_blockers.dart';
@@ -72,8 +73,11 @@ class _HomePageState extends State<HomePage> {
   Timer? _minLoaderTimer;
   StreamSubscription<AutoDeleteNotification>? _cleanupSubscription;
   final GlobalKey _syncKey = GlobalKey(debugLabel: 'sync_section');
+  final GlobalKey _updateKey = GlobalKey(debugLabel: 'update_section');
   AuthProvider? _auth;
   bool _eraAutenticado = false;
+  UpdateMonitor? _updateMonitor;
+  int _ultimaSolicitudActualizacion = 0;
 
   @override
   void initState() {
@@ -101,10 +105,29 @@ class _HomePageState extends State<HomePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_auth != null) return;
-    _auth = context.read<AuthProvider>();
-    _eraAutenticado = _auth!.isAuthenticated;
-    _auth!.addListener(_onAuthChanged);
+    if (_auth == null) {
+      _auth = context.read<AuthProvider>();
+      _eraAutenticado = _auth!.isAuthenticated;
+      _auth!.addListener(_onAuthChanged);
+    }
+    if (_updateMonitor == null) {
+      final monitor = context.read<UpdateMonitor>();
+      _updateMonitor = monitor;
+      _ultimaSolicitudActualizacion = monitor.solicitudesVer;
+      monitor.addListener(_onUpdateMonitorChanged);
+    }
+  }
+
+  /// El banner global pide abrir Configuración → Actualización. Se ignora
+  /// cualquier otra notificación del monitor (resultados de chequeo, etc.).
+  void _onUpdateMonitorChanged() {
+    final monitor = _updateMonitor;
+    if (monitor == null ||
+        monitor.solicitudesVer == _ultimaSolicitudActualizacion) {
+      return;
+    }
+    _ultimaSolicitudActualizacion = monitor.solicitudesVer;
+    _irAActualizacion();
   }
 
   /// Cualquier login correcto (chip, Cuenta o restauración) deja al operador
@@ -142,9 +165,28 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  /// Abre Configuración y baja hasta la tarjeta de actualización. Lo dispara
+  /// el botón "Ver" del banner global.
+  void _irAActualizacion() {
+    if (!mounted) return;
+    setState(() => _selectedIndex = 2);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _updateKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 250),
+          alignment: 0,
+        );
+      }
+    });
+  }
+
   @override
   void dispose() {
     _auth?.removeListener(_onAuthChanged);
+    _updateMonitor?.removeListener(_onUpdateMonitorChanged);
     _minLoaderTimer?.cancel();
     _cleanupSubscription?.cancel();
     super.dispose();
@@ -452,7 +494,11 @@ class _HomePageState extends State<HomePage> {
                     activo: _selectedIndex == 0,
                   ),
                   const ReportePage(),
-                  SettingsPage(syncKey: _syncKey),
+                  SettingsPage(
+                    syncKey: _syncKey,
+                    updateKey: _updateKey,
+                    updateMonitor: _updateMonitor,
+                  ),
                 ],
               ),
               // Reporte solo conserva Exportar, en un FAB compacto.
