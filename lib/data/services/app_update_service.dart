@@ -109,8 +109,9 @@ UpdateApk? archivoParaAbis(List<String> abis, Map<String, UpdateApk> files) {
 /// [serverBaseUrl]; si la IP de la PC cambia por DHCP, se puede corregir desde
 /// Ajustes y queda guardada en el teléfono (ver [setBaseUrl]).
 ///
-/// Nada es automático: la app solo consulta cuando el operador toca
-/// "Buscar actualización". Al migrar al servidor final solo cambia la
+/// La app consulta sola al abrir y al volver al primer plano (ver
+/// `UpdateMonitor`); la búsqueda manual de Ajustes sigue disponible para
+/// reintentar en el momento. Al migrar al servidor final solo cambia la
 /// constante y se elimina el campo de Ajustes.
 class AppUpdateService {
   /// URL oficial del servidor de actualizaciones (fase de prueba: la PC del

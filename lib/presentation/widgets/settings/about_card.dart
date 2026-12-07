@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/settings_theme.dart';
 import '../../../data/services/app_update_service.dart';
+import '../../providers/update_monitor.dart';
 import 'settings_card.dart';
 import 'update_control.dart';
 
@@ -13,7 +14,10 @@ class AboutCard extends StatefulWidget {
   /// control de actualización.
   final AppUpdateService? service;
 
-  const AboutCard({super.key, this.service});
+  /// Monitor global; si existe, comparte el chequeo automático con la tarjeta.
+  final UpdateMonitor? updateMonitor;
+
+  const AboutCard({super.key, this.service, this.updateMonitor});
 
   @override
   State<AboutCard> createState() => _AboutCardState();
@@ -68,7 +72,10 @@ class _AboutCardState extends State<AboutCard> {
             ],
           ),
           const SizedBox(height: 14),
-          UpdateControl(service: widget.service),
+          UpdateControl(
+            service: widget.service,
+            monitor: widget.updateMonitor,
+          ),
           const SizedBox(height: 14),
           const SettingsDivider(),
           const SizedBox(height: 10),

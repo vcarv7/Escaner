@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/settings_theme.dart';
+import '../providers/update_monitor.dart';
 import '../widgets/settings/about_card.dart';
 import '../widgets/settings/feedback_card.dart';
 import '../widgets/settings/import_card.dart';
@@ -16,36 +17,61 @@ class SettingsPage extends StatelessWidget {
   /// hasta ella después de un login correcto.
   final GlobalKey? syncKey;
 
-  const SettingsPage({super.key, this.syncKey});
+  /// Key de la sección ACERCA DE para que el banner de actualización pueda
+  /// desplazarse hasta ella.
+  final GlobalKey? updateKey;
+
+  /// Monitor compartido con el banner; opcional para los tests de la página.
+  final UpdateMonitor? updateMonitor;
+
+  const SettingsPage({
+    super.key,
+    this.syncKey,
+    this.updateKey,
+    this.updateMonitor,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
       color: SettingsTheme.background,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            children: [
-              Column(
-                key: syncKey,
+      // No se usa ListView: el banner debe poder hacer `ensureVisible` sobre
+      // la sección ACERCA DE, que con ListView podía no estar construida.
+      child: SingleChildScrollView(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: const [
-                  SettingsSectionHeader('Sincronización'),
-                  SyncCard(),
+                children: [
+                  Column(
+                    key: syncKey,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: const [
+                      SettingsSectionHeader('Sincronización'),
+                      SyncCard(),
+                    ],
+                  ),
+                  const SizedBox(height: SettingsTheme.sectionGap),
+                  const SettingsSectionHeader('Al escanear'),
+                  const FeedbackCard(),
+                  const SizedBox(height: SettingsTheme.sectionGap),
+                  const SettingsSectionHeader('Accesos'),
+                  ImportCard(onImportar: () => importarSolapines(context)),
+                  const SizedBox(height: SettingsTheme.sectionGap),
+                  Column(
+                    key: updateKey,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SettingsSectionHeader('Acerca de'),
+                      AboutCard(updateMonitor: updateMonitor),
+                    ],
+                  ),
                 ],
               ),
-              const SizedBox(height: SettingsTheme.sectionGap),
-              const SettingsSectionHeader('Al escanear'),
-              const FeedbackCard(),
-              const SizedBox(height: SettingsTheme.sectionGap),
-              const SettingsSectionHeader('Accesos'),
-              ImportCard(onImportar: () => importarSolapines(context)),
-              const SizedBox(height: SettingsTheme.sectionGap),
-              const SettingsSectionHeader('Acerca de'),
-              const AboutCard(),
-            ],
+            ),
           ),
         ),
       ),
