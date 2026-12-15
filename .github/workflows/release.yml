@@ -71,10 +71,21 @@ jobs:
           code="${{ steps.version.outputs.code }}"
           prev="$(mktemp)"
           if curl -fsSL "https://github.com/${{ github.repository }}/releases/latest/download/latest.json" -o "$prev"; then
-            prevcode="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["versionCode"])' "$prev")"
-            echo "Publicado: $prevcode | Nuevo: $code"
-            if [ "$code" -le "$prevcode" ]; then
-              echo "versionCode $code no supera al publicado ($prevcode). Sube el +N de pubspec.yaml." >&2
+            prevmax="$(python3 -c '
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          codes = [data.get("versionCode", 0)]
+          files = data.get("files") or {}
+          if isinstance(files, dict):
+              codes += [v.get("versionCode", 0) for v in files.values() if isinstance(v, dict)]
+          codes = [c for c in codes if isinstance(c, int)]
+          print(max(codes) if codes else 0)
+          ' "$prev")"
+            echo "Máximo publicado (incluye offsets split): $prevmax | Nuevo: $code"
+            if [ "$code" -le "$prevmax" ]; then
+              echo "versionCode $code no supera al máximo publicado ($prevmax)." >&2
+              echo "El APK universal debe superar el mayor código de las APK por ABI (x86_64 = base + 4000)." >&2
+              echo "Sube el +N de pubspec.yaml (por ejemplo, 0.12.3+5126)." >&2
               exit 1
             fi
           else
@@ -121,7 +132,9 @@ jobs:
       - name: Build release
         run: |
           set -euo pipefail
-          flutter build apk --release --no-pub --split-per-abi \
+          # Un solo APK universal: sin --split-per-abi. Incluye las tres ABIs
+          # para que actualice tanto teléfonos de 32/64 bits como el emulador.
+          flutter build apk --release --no-pub \
             --target-platform android-arm,android-arm64,android-x64
 
       - name: Assets y latest.json
@@ -134,44 +147,74 @@ jobs:
             echo "No se encontro aapt en el Android SDK." >&2
             exit 1
           fi
-          out=release-assets
-          mkdir -p "$out"
-          declare -A abis=(
-            [armeabi-v7a]=siga-armeabi-v7a.apk
-            [arm64-v8a]=siga-arm64-v8a.apk
-            [x86_64]=siga-x86_64.apk
-          )
-          files=""
+          src="build/app/outputs/flutter-apk/app-release.apk"
+          if [ ! -f "$src" ]; then
+            echo "Falta el APK universal ($src)." >&2
+            exit 1
+          fi
+          badging="$("$aapt" dump badging "$src")"
+          code="$(printf '%s\n' "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+          if [ -z "$code" ]; then
+            echo "No se pudo leer el versionCode del APK universal." >&2
+            exit 1
+          fi
+          expected="${{ steps.version.outputs.code }}"
+          if [ "$code" != "$expected" ]; then
+            echo "versionCode del APK ($code) no coincide con pubspec (+$expected)." >&2
+            exit 1
+          fi
+          min_sdk="$(printf '%s\n' "$badging" | sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p" | head -1)"
+          if [ "$min_sdk" != "24" ]; then
+            echo "minSdkVersion del APK ($min_sdk) no es 24 (Android 7.0)." >&2
+            exit 1
+          fi
+          target_sdk="$(printf '%s\n' "$badging" | sed -n "s/^targetSdkVersion:'\([0-9]*\)'.*/\1/p" | head -1)"
+          if [ -z "$target_sdk" ] || [ "$target_sdk" -lt 24 ]; then
+            echo "targetSdkVersion inválido ($target_sdk)." >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$badging" | grep -Fq "name='com.example.escaner_1'"; then
+            echo "El APK no usa el applicationId com.example.escaner_1." >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$badging" | grep -Fq "versionName='${{ steps.version.outputs.name }}'"; then
+            echo "El versionName del APK no coincide con pubspec." >&2
+            exit 1
+          fi
+          native="$(printf '%s\n' "$badging" | sed -n 's/^native-code: //p' | head -1)"
           for abi in armeabi-v7a arm64-v8a x86_64; do
-            src="build/app/outputs/flutter-apk/app-$abi-release.apk"
-            if [ ! -f "$src" ]; then
-              echo "Falta la APK para $abi ($src)." >&2
-              exit 1
-            fi
-            code="$("$aapt" dump badging "$src" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
-            if [ -z "$code" ]; then
-              echo "No se pudo leer el versionCode de $abi." >&2
-              exit 1
-            fi
-            cp "$src" "$out/${abis[$abi]}"
-            files+="\"$abi\":{\"file\":\"${abis[$abi]}\",\"versionCode\":$code},"
+            case "$native" in
+              *"$abi"*) ;;
+              *)
+                echo "El APK universal no incluye $abi (native-code: $native)." >&2
+                exit 1
+                ;;
+            esac
           done
+          out=release-assets
+          rm -rf "$out"
+          mkdir -p "$out"
+          cp "$src" "$out/siga.apk"
           notes="$(git log -1 --pretty=%s)"
-          python3 - "${{ steps.version.outputs.name }}" "${{ steps.version.outputs.code }}" \
-            "$notes" "{${files%,}}" "$out/latest.json" <<'PY'
+          python3 - "${{ steps.version.outputs.name }}" "$code" "$notes" "$out/latest.json" <<'PY'
           import json, sys
-          name, base, notes, files, dest = sys.argv[1:6]
-          json.dump(
-              {
-                  "versionCode": int(base),
-                  "versionName": name,
-                  "notes": notes,
-                  "files": json.loads(files),
+          name, code, notes, dest = sys.argv[1:5]
+          apk = {"file": "siga.apk", "versionCode": int(code)}
+          manifest = {
+              "versionCode": int(code),
+              "versionName": name,
+              "notes": notes,
+              "file": "siga.apk",
+              # Compatibilidad: las apps antiguas leen este mapa y eligen su ABI.
+              # No se puede quitar mientras haya instalaciones por ABI.
+              "files": {
+                  "armeabi-v7a": apk,
+                  "arm64-v8a": apk,
+                  "x86_64": apk,
               },
-              open(dest, "w"),
-              ensure_ascii=False,
-              indent=2,
-          )
+          }
+          with open(dest, "w") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
           PY
           echo "latest.json:"
           cat "$out/latest.json"
@@ -182,7 +225,7 @@ jobs:
           set -euo pipefail
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           signer="$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          for f in release-assets/siga-*.apk; do
+          for f in release-assets/*.apk; do
             echo "== $f"
             "$signer" verify --print-certs "$f" | head -2
           done

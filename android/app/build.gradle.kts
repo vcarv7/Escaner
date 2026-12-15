@@ -46,7 +46,8 @@ android {
 
     defaultConfig {
         applicationId = "com.example.escaner_1"
-        minSdk = flutter.minSdkVersion
+        // Android 7.0 (API 24): mínimo soportado por el APK universal.
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
