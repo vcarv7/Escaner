@@ -200,8 +200,17 @@ class _UpdateControlState extends State<UpdateControl> {
         _apkPath = path;
         _phase = _Phase.ready;
         _cancelToken = null;
+        _message = '';
       });
-      await _service.installApk(path);
+      final opened = await _service.installApk(path);
+      if (!mounted) return;
+      if (!opened) {
+        setState(() {
+          _message =
+              'Permite instalar apps desconocidas para SIGA y pulsa '
+              'Instalar de nuevo.';
+        });
+      }
     } on DioException catch (e) {
       if (!mounted) return;
       if (CancelToken.isCancel(e)) {
@@ -235,7 +244,14 @@ class _UpdateControlState extends State<UpdateControl> {
     final path = _apkPath;
     if (path == null) return;
     try {
-      await _service.installApk(path);
+      final opened = await _service.installApk(path);
+      if (!mounted) return;
+      setState(() {
+        _message = opened
+            ? ''
+            : 'Permite instalar apps desconocidas para SIGA y pulsa '
+                  'Instalar de nuevo.';
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -438,10 +454,10 @@ class _UpdateControlState extends State<UpdateControl> {
       case _Phase.available:
         final check = _lastCheck!;
         return [
-          // Solo el número de la nueva versión: sin notas ni commit messages.
+          // Solo el nombre de la nueva versión: sin notas ni commit messages.
+          // El versionCode no se muestra para no confundir con el salto 5126.
           Text(
-            'Nueva versión: ${check.manifest.versionName} '
-            '(${check.versionCode})',
+            'Nueva versión: ${check.manifest.versionName}',
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
@@ -525,6 +541,14 @@ class _UpdateControlState extends State<UpdateControl> {
             text:
                 'APK descargada. Confirma la instalación en el aviso de Android.',
           ),
+          if (_message.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _InfoRow(
+              icon: Icons.info_outline,
+              color: colorScheme.primary,
+              text: _message,
+            ),
+          ],
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,

@@ -72,3 +72,5 @@ pubspect.lock
 
 # Local tools/scripts (machine-specific IP/DNS, no se versionan)
 /tools/
+# Widget Preview related
+.widget_preview/

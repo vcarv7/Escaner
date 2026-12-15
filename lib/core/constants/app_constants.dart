@@ -1,5 +1,5 @@
 class AppConstants {
-  static const String appVersion = '0.12.2';
+  static const String appVersion = '0.12.3';
 
   /// Nombre de la app. Debe coincidir con `android:label` del manifest y con
   /// el título del login. Hay un test que verifica que no se desincronicen.
@@ -15,8 +15,7 @@ class AppConstants {
   /// el diseño: «XABAL.» cierra la primera línea y «SIGA» abre la segunda.
   static const String aboutUniversidad = '$universidad XABAL.';
   static const String aboutDerechos = 'SIGA Todos los derechos reservados.';
-  static const String desarrolladoPorEtiqueta =
-      'Producto desarrollado por: ';
+  static const String desarrolladoPorEtiqueta = 'Producto desarrollado por: ';
   static const String desarrolladoPorValor = 'Dirección de Informatización';
 
   /// Avisos al operador cuando no hay Personas sincronizadas. Al operador no

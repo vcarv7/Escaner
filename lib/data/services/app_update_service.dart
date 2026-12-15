@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// APK publicada para una arquitectura: archivo y su versionCode **real**
-/// (Flutter con split-per-abi agrega un offset por ABI: v7a +1000, arm64
-/// +2000, x64 +4000; ese es el que Android reporta como instalado).
+/// APK publicada: archivo y su versionCode **real**.
+///
+/// En los builds split antiguos, Flutter agrega un offset por ABI (v7a +1000,
+/// arm64 +2000, x64 +4000); en el APK universal el código es el `+N` del
+/// pubspec y es el que Android reporta como instalado.
 class UpdateApk {
   final String file;
   final int versionCode;
@@ -15,12 +17,21 @@ class UpdateApk {
   const UpdateApk({required this.file, required this.versionCode});
 }
 
-/// Manifiesto que el CI publica como `latest.json` junto a las APKs.
+/// Manifiesto que el CI publica como `latest.json` junto a la APK.
+///
+/// El formato actual publica una APK universal en `file` (con el `versionCode`
+/// de arriba). El mapa `files` se conserva para que las instalaciones antiguas
+/// por ABI sigan actualizando; sus entradas pueden apuntar al mismo APK
+/// universal.
 class UpdateManifest {
   final int versionCode;
   final String versionName;
 
-  /// APK por arquitectura: abi → archivo + versionCode real.
+  /// APK universal. null en manifiestos antiguos, que solo publican `files`.
+  final UpdateApk? universal;
+
+  /// APK por arquitectura: abi → archivo + versionCode real. Compatibilidad
+  /// con las apps instaladas antes del APK universal.
   final Map<String, UpdateApk> files;
   final String notes;
 
@@ -29,6 +40,7 @@ class UpdateManifest {
     required this.versionName,
     required this.files,
     required this.notes,
+    this.universal,
   });
 
   factory UpdateManifest.fromJson(Map<String, dynamic> json) {
@@ -49,9 +61,15 @@ class UpdateManifest {
         }
       }
     }
+    final topCode = (json['versionCode'] as num?)?.toInt() ?? 0;
+    final topFile = json['file'];
+    final universal = topFile is String && topFile.isNotEmpty && topCode > 0
+        ? UpdateApk(file: topFile, versionCode: topCode)
+        : null;
     return UpdateManifest(
-      versionCode: (json['versionCode'] as num?)?.toInt() ?? 0,
+      versionCode: topCode,
       versionName: json['versionName'] as String? ?? '',
+      universal: universal,
       files: files,
       notes: json['notes'] as String? ?? '',
     );
@@ -74,9 +92,8 @@ class UpdateCheck {
   final UpdateManifest manifest;
   final InstalledVersion installed;
 
-  /// versionCode real de la APK elegida para la ABI del teléfono (incluye el
-  /// offset del split: v7a +1000, arm64 +2000, x64 +4000). Es el que Android
-  /// reportará al instalar, así que es el que se muestra en el aviso.
+  /// versionCode real de la APK elegida (universal o split). Es el que Android
+  /// reportará al instalar, así que es el que decide si hay actualización.
   final int versionCode;
 
   final bool available;
@@ -91,9 +108,18 @@ class UpdateCheck {
   });
 }
 
+/// APK para el dispositivo: la universal si el manifiesto la publica; si no,
+/// la primera ABI que soporta (en su orden de preferencia) y que el manifiesto
+/// antiguo publica. null si no hay ninguna opción.
+UpdateApk? elegirApk(UpdateManifest manifest, List<String> abis) {
+  return manifest.universal ?? archivoParaAbis(abis, manifest.files);
+}
+
 /// APK para el dispositivo: la primera ABI que soporta (en su orden de
 /// preferencia) y que el manifiesto publica. null si el servidor no tiene
 /// ninguna de sus arquitecturas.
+///
+/// Se mantiene como fallback para los manifiestos antiguos, sin `file`.
 UpdateApk? archivoParaAbis(List<String> abis, Map<String, UpdateApk> files) {
   for (final abi in abis) {
     final apk = files[abi];
@@ -104,10 +130,13 @@ UpdateApk? archivoParaAbis(List<String> abis, Map<String, UpdateApk> files) {
 
 /// Actualizador de la app para la fase de prueba.
 ///
-/// El "servidor" es una PC de la red interna que sirve `latest.json` + las APK
+/// El "servidor" es una PC de la red interna que sirve `latest.json` + la APK
 /// (el pipeline del CI deja ahí cada build). La URL por defecto es
 /// [serverBaseUrl]; si la IP de la PC cambia por DHCP, se puede corregir desde
 /// Ajustes y queda guardada en el teléfono (ver [setBaseUrl]).
+///
+/// El manifiesto actual publica un APK universal en `file`; el mapa `files`
+/// por ABI se conserva para que las instalaciones antiguas sigan actualizando.
 ///
 /// La app consulta sola al abrir y al volver al primer plano (ver
 /// `UpdateMonitor`); la búsqueda manual de Ajustes sigue disponible para
@@ -183,6 +212,8 @@ class AppUpdateService {
   }
 
   /// ABIs del dispositivo en orden de preferencia (canal nativo).
+  ///
+  /// Solo se usa como fallback cuando el manifiesto no publica APK universal.
   Future<List<String>> deviceAbis() async {
     final list = await _channel.invokeListMethod<String>('getAbis');
     return list ?? const [];
@@ -194,9 +225,7 @@ class AppUpdateService {
   /// por las preferencias; si no se indica, se usa [getBaseUrl].
   Future<UpdateCheck> check({String? baseUrl}) async {
     final typed = (baseUrl ?? '').trim();
-    final base = typed.isEmpty
-        ? await getBaseUrl()
-        : normalizeBaseUrl(typed);
+    final base = typed.isEmpty ? await getBaseUrl() : normalizeBaseUrl(typed);
     final dio = Dio(
       BaseOptions(
         connectTimeout: const Duration(seconds: 6),
@@ -210,7 +239,12 @@ class AppUpdateService {
     }
     final manifest = UpdateManifest.fromJson(data);
     final installed = await installedVersion();
-    final apk = archivoParaAbis(await deviceAbis(), manifest.files);
+    // Si el servidor publica la APK universal no hace falta consultar las ABIs
+    // del teléfono. En manifiestos antiguos se elige la APK de la ABI y se usa
+    // su versionCode real (con el offset del split).
+    final apk = manifest.universal != null
+        ? elegirApk(manifest, const [])
+        : elegirApk(manifest, await deviceAbis());
     if (apk == null) {
       throw const FormatException(
         'El servidor no tiene una versión para este teléfono.',
@@ -220,8 +254,6 @@ class AppUpdateService {
     return UpdateCheck(
       manifest: manifest,
       installed: installed,
-      // Se compara el versionCode REAL de la APK para esta ABI (el build
-      // split suma offsets: v7a +1000, arm64 +2000…), no el base del pubspec.
       versionCode: apk.versionCode,
       available: apk.versionCode > installed.versionCode,
       apkUrl: '$base/${apk.file}',
@@ -259,8 +291,16 @@ class AppUpdateService {
   }
 
   /// Abre el instalador de Android para la APK descargada.
-  Future<void> installApk(String path) async {
-    await _channel.invokeMethod<bool>('installApk', {'path': path});
+  ///
+  /// Devuelve true si el instalador se abrió. Devuelve false si Android 8.0+
+  /// abrió primero la pantalla para permitir «Instalar apps desconocidas»;
+  /// en ese caso el operador debe conceder el permiso y pulsar «Instalar» de
+  /// nuevo.
+  Future<bool> installApk(String path) async {
+    final opened = await _channel.invokeMethod<bool>('installApk', {
+      'path': path,
+    });
+    return opened ?? false;
   }
 
   /// Normaliza una URL de servidor: sin espacios ni barras finales.

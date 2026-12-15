@@ -5,11 +5,11 @@ import 'core/utils/app_logger.dart';
 import 'data/services/tls/tls_trust.dart';
 import 'app.dart';
 
-Future<void> main() async {
-  // runZonedGuarded envuelve TODO, incluido ensureInitialized: el await de
-  // initPlatformTls() crea una zona nueva y Flutter exige que el binding y
-  // runApp se inicialicen en la misma.
-  await runZonedGuarded(() async {
+Future<void> main() async => // runZonedGuarded envuelve 
+    // TODO, incluido ensureInitialized: el await de
+    // initPlatformTls() crea una zona nueva y Flutter exige que el binding y
+    // runApp se inicialicen en la misma.
+  runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
 
     initAppLogger();
@@ -59,4 +59,3 @@ Future<void> main() async {
   }, (error, stack) {
     debugPrint('Uncaught error: $error\n$stack');
   });
-}

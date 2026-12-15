@@ -20,6 +20,7 @@ class FakeAppUpdateService extends AppUpdateService {
 
   final List<CancelToken?> cancelTokens = [];
   int installCalls = 0;
+  bool installResult = true;
 
   InstalledVersion installed = const InstalledVersion(
     versionCode: 2,
@@ -57,8 +58,9 @@ class FakeAppUpdateService extends AppUpdateService {
   }
 
   @override
-  Future<void> installApk(String path) async {
+  Future<bool> installApk(String path) async {
     installCalls++;
+    return installResult;
   }
 }
 
@@ -135,7 +137,7 @@ void main() {
       find.byKey(const ValueKey('settings_update_check_button')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Nueva versión: 0.9.1 (1103)'), findsOneWidget);
+    expect(find.text('Nueva versión: 0.9.1'), findsOneWidget);
     // Sin notas ni commit messages en el aviso.
     expect(find.text('Correcciones'), findsNothing);
 
@@ -254,9 +256,45 @@ void main() {
     expect(service.installCalls, 1);
   });
 
-  testWidgets('Acerca de muestra la versión con el código instalado', (
+  testWidgets('sin permiso de apps desconocidas avisa y deja reintentar', (
     tester,
   ) async {
+    service.checkResult = _check();
+    service.installResult = false;
+    await montar(tester);
+
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_check_button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_download_button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Permite instalar apps desconocidas'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settings_update_install_button')),
+      findsOneWidget,
+    );
+
+    service.installResult = true;
+    await tester.tap(
+      find.byKey(const ValueKey('settings_update_install_button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Permite instalar apps desconocidas'),
+      findsNothing,
+    );
+    expect(service.installCalls, 2);
+  });
+
+  testWidgets('Acerca de muestra solo el versionName', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -268,7 +306,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Versión'), findsOneWidget);
-    expect(find.text('${AppConstants.appVersion} (2)'), findsOneWidget);
+    expect(find.text(AppConstants.appVersion), findsOneWidget);
+    expect(find.text('${AppConstants.appVersion} (2)'), findsNothing);
     expect(find.text('Buscar actualización'), findsOneWidget);
     expect(find.text(AppConstants.aboutUniversidad), findsOneWidget);
   });
@@ -316,7 +355,7 @@ void main() {
   ) async {
     await montarConMonitor(tester, chequeoPrevio: _check());
 
-    expect(find.text('Nueva versión: 0.9.1 (1103)'), findsOneWidget);
+    expect(find.text('Nueva versión: 0.9.1'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('settings_update_download_button')),
       findsOneWidget,
@@ -332,7 +371,7 @@ void main() {
     await monitor.revisar();
     await tester.pump();
 
-    expect(find.text('Nueva versión: 0.9.1 (1103)'), findsOneWidget);
+    expect(find.text('Nueva versión: 0.9.1'), findsOneWidget);
   });
 
   testWidgets('la búsqueda manual comparte el resultado con el monitor', (
