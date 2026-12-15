@@ -7,9 +7,9 @@ import '../../providers/update_monitor.dart';
 import 'settings_card.dart';
 import 'update_control.dart';
 
-/// Tarjeta ACERCA DE: versión instalada (con su versionCode), actualización de
+/// Tarjeta ACERCA DE: versión instalada (solo versionName), actualización de
 /// la app y marca institucional.
-class AboutCard extends StatefulWidget {
+class AboutCard extends StatelessWidget {
   /// Servicio inyectable en tests; por defecto, el real. Se comparte con el
   /// control de actualización.
   final AppUpdateService? service;
@@ -20,36 +20,8 @@ class AboutCard extends StatefulWidget {
   const AboutCard({super.key, this.service, this.updateMonitor});
 
   @override
-  State<AboutCard> createState() => _AboutCardState();
-}
-
-class _AboutCardState extends State<AboutCard> {
-  late final AppUpdateService _service = widget.service ?? AppUpdateService();
-  String? _versionCode;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadVersionCode();
-  }
-
-  /// El versionCode lo reporta Android (PackageManager). Si el canal no está
-  /// disponible (tests), la fila queda solo con el nombre.
-  Future<void> _loadVersionCode() async {
-    try {
-      final installed = await _service.installedVersion();
-      if (!mounted) return;
-      setState(() => _versionCode = '${installed.versionCode}');
-    } catch (_) {
-      // Sin canal nativo: se omite el código.
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final version = _versionCode == null
-        ? AppConstants.appVersion
-        : '${AppConstants.appVersion} ($_versionCode)';
+    const version = AppConstants.appVersion;
 
     return SettingsCard(
       child: Column(
@@ -72,10 +44,7 @@ class _AboutCardState extends State<AboutCard> {
             ],
           ),
           const SizedBox(height: 14),
-          UpdateControl(
-            service: widget.service,
-            monitor: widget.updateMonitor,
-          ),
+          UpdateControl(service: service, monitor: updateMonitor),
           const SizedBox(height: 14),
           const SettingsDivider(),
           const SizedBox(height: 10),
