@@ -2,12 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_typography.dart';
 
 /// Tema SIGA.
-///
-/// Los tokens espejan el design system del frontend (`frontend-siga-preview`:
-/// `tailwind.config.ts` + `globals.css`). Si un color cambia allá, actualizarlo
-/// aquí: la app y la web deben verse igual.
-///
-/// La app es solo clara (como el frontend): no hay variante oscura.
+
 class AppTheme {
   static const String fontFamily = 'TitilliumWeb';
 
