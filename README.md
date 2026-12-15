@@ -37,6 +37,7 @@ decisiones de acceso equivocadas.
 - Flutter SDK con Dart `^3.10.7`
 - Android SDK (Android es la plataforma soportada)
 - JDK 17 en el PATH (lo exige `kotlinOptions.jvmTarget`)
+- Android 7.0 (API 24) o superior en el dispositivo
 - Acceso a la red corporativa de la UCI para hablar con el backend
 
 ## Instalación
@@ -384,50 +385,67 @@ clone limpio puede correr `flutter test` sin instalar nada.
 del APK es `SIGA-${buildType.name}.apk`, que `AppConstants.appVersion` coincide con
 la versión de `pubspec.yaml`, y que los textos al operador no dicen "catálogo".
 
+Gradle genera `SIGA-release.apk`; Flutter lo copia a
+`build/app/outputs/flutter-apk/app-release.apk`, que es la ruta que usa el CI.
+
 ## Versionado y branding
 
 La versión vive **solo** en `pubspec.yaml` con formato `x.y.z+build`:
 
 ```yaml
-version: 0.9.8+105
+version: 0.12.3+5126
 ```
 
 - El sufijo `+N` es el **`versionCode` real de Android**: Flutter lo usa en la APK
   y el CI publica ese mismo par en `latest.json` (el actualizador lo compara con el
-  instalado). **Debe subir en cada build publicado**; si no supera al publicado, el
-  pipeline falla antes de publicar.
-- El nombre (`x.y.z`) sube por release. `AppConstants.appVersion` (`0.9.8`) **debe
+  instalado). **Debe subir en cada build publicado**; si no supera al máximo
+  publicado, el pipeline falla antes de publicar.
+- El nombre (`x.y.z`) sube por release. `AppConstants.appVersion` (`0.12.3`) **debe
   coincidir con el nombre de la versión en `pubspec.yaml`**. El manifest y Gradle
   no pueden usar constantes Dart, así que el valor está duplicado a propósito y
   `app_branding_test.dart` verifica que no se desincronice.
-- Migración: el primer release con fuente única fue `0.9.8+105`, por encima de los
-  códigos 100+ que publicaba el esquema anterior del CI (IID+100).
+- **Salto al APK universal:** los builds split antiguos publicaban códigos con
+  offset por ABI (`v7a +1000`, `arm64 +2000`, `x64 +4000`). La última versión
+  split (0.12.2) dejó instalados códigos hasta **4125**. El primer APK universal
+  debe superar ese máximo: por eso `0.12.3+5126` (`126 + 5000`). A partir de ahí,
+  cada release sube `+1` (`5127`, `5128`…).
+- Requisito mínimo: **Android 7.0 (API 24)**. El APK universal incluye
+  `armeabi-v7a`, `arm64-v8a` y `x86_64`.
 - `main` es la rama de entrega (el pipeline compila y publica desde ahí); DevAll se
   mantiene sincronizada para que el nombre coincida.
 - El `android:label` del manifest debe ser `SIGA`.
 
-### Actualizaciones por arquitectura
+### APK universal y compatibilidad
 
-El CI compila con `--split-per-abi` y publica una APK por arquitectura en el
-servidor del actualizador: `armeabi-v7a`, `arm64-v8a` y `x86_64` (esta última
-solo para probar el flujo en el emulador). `latest.json` trae el mapa `files`
-(abi → archivo + `versionCode` real):
+El CI compila **un solo APK** con las tres arquitecturas y lo publica como
+`siga.apk`. `latest.json` describe ese APK de dos formas para que tanto la app
+nueva como las instalaciones antiguas por ABI puedan actualizar:
 
 ```json
-{ "versionCode": 105, "versionName": "0.9.8", "notes": "…",
+{
+  "versionCode": 5126,
+  "versionName": "0.12.3",
+  "notes": "chore(release): 0.12.3+5126",
+  "file": "siga.apk",
   "files": {
-    "armeabi-v7a": { "file": "siga-armeabi-v7a.apk", "versionCode": 1105 },
-    "arm64-v8a":   { "file": "siga-arm64-v8a.apk",   "versionCode": 2105 },
-    "x86_64":      { "file": "siga-x86_64.apk",      "versionCode": 4105 } } }
+    "armeabi-v7a": { "file": "siga.apk", "versionCode": 5126 },
+    "arm64-v8a":   { "file": "siga.apk", "versionCode": 5126 },
+    "x86_64":      { "file": "siga.apk", "versionCode": 5126 }
+  }
+}
 ```
 
-- Flutter agrega un **offset por ABI** al `versionCode` en los builds split
-  (v7a +1000, arm64 +2000, x64 +4000). El CI lee el código **real de cada APK**
-  con `aapt` y lo publica; la app compara ese código contra el instalado (no el
-  base del pubspec).
-- La app elige la primera ABI que soporta el dispositivo (canal nativo
-  `getAbis`). Si el servidor no publica ninguna de sus ABIs, avisa "El
-  servidor no tiene una versión para este teléfono.".
+- La app **nueva** lee `file` + `versionCode` de arriba y descarga `siga.apk`.
+- Las apps **antiguas** siguen leyendo `files`, eligen la entrada de su ABI y
+  descargan el mismo `siga.apk`. Por eso **`files` no se puede quitar** mientras
+  existan instalaciones por ABI.
+- El APK universal contiene las tres ABIs, usa el mismo `applicationId`, la misma
+  firma y un `versionCode` mayor: Android lo instala como **actualización** y
+  conserva los datos locales.
+- Si el servidor todavía publica un manifiesto antiguo (sin `file`), la app nueva
+  cae al mapa `files` y sigue funcionando.
+- La interfaz muestra solo el `versionName` (por ejemplo, `0.12.3`), no el
+  `versionCode`, para no confundir al operador con el salto 5126.
 
 ## Release (firma de producción)
 
@@ -456,7 +474,7 @@ suben: `android/key.properties` y `android/keystore/` están en `.gitignore`.
 3. Build de release:
 
    ```bash
-   flutter build apk --release          # SIGA-release.apk
+   flutter build apk --release          # build/app/outputs/flutter-apk/app-release.apk
    flutter build appbundle --release    # AAB para Google Play Store
    ```
 
@@ -469,8 +487,8 @@ suben: `android/key.properties` y `android/keystore/` están en `.gitignore`.
 
 ## CI/CD en GitHub
 
-El pipeline vive en `.github/workflows/release.yml`. Reemplaza al antiguo
-`.gitlab-ci.yml` (que corría en un runner Windows).
+El pipeline vive en `.github/workflows/release.yml`. El antiguo
+`.gitlab-ci.yml` se retiró; GitHub Actions es el único CI del proyecto.
 
 ### Disparadores
 
@@ -496,20 +514,29 @@ no se enmascara en los logs y el workflow no la lee (`vars.*` ≠ `secrets.*`).
 1. `flutter analyze` y `flutter test`.
 2. Reconstruye el keystore y `key.properties` desde los secretos y valida el
    tamaño del keystore y las 4 claves de firma.
-3. `flutter build apk --release --no-pub --split-per-abi` para
-   `armeabi-v7a`, `arm64-v8a` y `x86_64`.
-4. Lee con `aapt` el `versionCode` **real** de cada APK (offset por ABI),
-   renombra a `siga-<abi>.apk` y escribe `latest.json`.
-5. Verifica la firma con `apksigner`, sube los artefactos (90 días) y crea el
-   Release con los 4 assets.
+3. `flutter build apk --release --no-pub --target-platform
+   android-arm,android-arm64,android-x64` (sin `--split-per-abi`): un solo
+   `app-release.apk` universal.
+4. Lee con `aapt` el `versionCode` real del APK, comprueba que coincide con el
+   `+N` de `pubspec.yaml`, que `minSdkVersion` es 24 y que están las tres ABIs.
+5. Renombra el APK a `siga.apk`, escribe `latest.json` con `file` y `files`
+   (las tres ABIs apuntan al mismo APK) y verifica la firma con `apksigner`.
+6. Sube los artefactos (90 días) y crea el Release con `siga.apk` +
+   `latest.json`.
 
 ### Servidor de actualizaciones
 
-La PC de la red interna sincroniza los assets del último release con
-`~/tools/siga-apk-sync.sh` (timer de systemd cada 5 minutos) y los sirve en
-`http://10.8.46.252:8090` con `python3 -m http.server`. La sincronización copia
-primero las APKs y **al final** `latest.json`, para que ningún teléfono vea un
-manifiesto sin APKs, y no retrocede de `versionCode`.
+La PC de la red interna sincroniza el último release con
+`~/tools/siga-apk-sync.sh` (timer de systemd cada 5 minutos) y lo sirve en
+`http://10.8.46.252:8090` con `python3 -m http.server`. La sincronización:
+
+- descarga `latest.json` y los APK que referencia (`siga.apk`);
+- valida el manifiesto y no retrocede de `versionCode` (compara el máximo,
+  incluidos los offsets de los splits antiguos);
+- copia primero los APK y **al final** `latest.json`;
+- crea los alias `siga-armeabi-v7a.apk`, `siga-arm64-v8a.apk` y
+  `siga-x86_64.apk` como copias del universal, para que los enlaces manuales
+  antiguos sigan funcionando.
 
 La app consulta ese `latest.json` sola al abrirse y al volver desde segundo
 plano; si el `versionCode` supera al instalado, muestra un aviso en todas las
@@ -519,15 +546,16 @@ manual sigue disponible ahí mismo.
 ### Publicar un release
 
 ```bash
-# 1. Subir el +N en pubspec.yaml y el nombre en app_constants.dart
+# 1. Subir el +N en pubspec.yaml (por encima del máximo publicado) y el nombre
+#    en app_constants.dart. Primer universal: 0.12.3+5126.
 # 2. Commit y tag
-git commit -am "chore(release): 0.12.1+124"
-git tag v0.12.1
+git commit -am "chore(release): 0.12.3+5126"
+git tag v0.12.3
 git push origin main --tags
 ```
 
 El job falla si el tag no coincide con `pubspec.yaml` o si el `versionCode` no
-supera al del release anterior.
+supera al máximo del release anterior (incluidos los códigos con offset por ABI).
 
 ## Permisos y plataforma
 
@@ -539,11 +567,18 @@ supera al del release anterior.
 <uses-permission android:name="android.permission.CAMERA" />
 <uses-permission android:name="android.permission.VIBRATE" />
 <uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 <uses-feature android:name="android.hardware.camera" android:required="true" />
 ```
 
 Además apunta a `@xml/network_security_config`, que es quien carga la CA
 corporativa.
+
+El actualizador usa `REQUEST_INSTALL_PACKAGES` para abrir el instalador. En
+Android 8.0+ la app comprueba `canRequestPackageInstalls()`; si todavía no está
+permitido **Instalar apps desconocidas** para SIGA, abre esa pantalla y la UI
+pide conceder el permiso y pulsar **Instalar** de nuevo. En Android 7.x el
+instalador muestra el ajuste global de orígenes desconocidos.
 
 ### iOS (no configurado)
 
