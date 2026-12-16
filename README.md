@@ -528,7 +528,7 @@ no se enmascara en los logs y el workflow no la lee (`vars.*` ≠ `secrets.*`).
 
 La PC de la red interna sincroniza el último release con
 `~/tools/siga-apk-sync.sh` (timer de systemd cada 5 minutos) y lo sirve en
-`http://10.8.46.252:8090` con `python3 -m http.server`. La sincronización:
+`http://10.8.46.251:8090` con `python3 -m http.server`. La sincronización:
 
 - descarga `latest.json` y los APK que referencia (`siga.apk`);
 - valida el manifiesto y no retrocede de `versionCode` (compara el máximo,
