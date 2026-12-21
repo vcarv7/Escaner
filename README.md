@@ -468,8 +468,10 @@ suben: `android/key.properties` y `android/keystore/` están en `.gitignore`.
    keyPassword=TU_PASSWORD
    ```
 
-   Gradle **falla explícitamente** si falta cualquiera de los cuatro campos, en
-   lugar de compilar sin firmar.
+   Gradle **falla explícitamente** si falta `key.properties` o cualquiera de los
+   cuatro campos al compilar release, en lugar de compilar sin firmar. Los
+   builds debug (`flutter run`, `flutter build apk --debug`) no necesitan
+   `key.properties` y usan la firma de debug.
 
 3. Build de release:
 
@@ -479,8 +481,9 @@ suben: `android/key.properties` y `android/keystore/` están en `.gitignore`.
    ```
 
    La configuración `signingConfigs.release` ya está en
-   `android/app/build.gradle.kts` y lee `android/key.properties`. El build de
-   release activa `isMinifyEnabled` y `isShrinkResources` con R8.
+   `android/app/build.gradle.kts` y lee `android/key.properties` solo cuando
+   está completo. El build de release activa `isMinifyEnabled` y
+   `isShrinkResources` con R8.
 
 > **Guarda el keystore en un lugar seguro.** Si se pierde, no podrás actualizar la
 > app con la misma firma.

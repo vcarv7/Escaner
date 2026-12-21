@@ -16,6 +16,20 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+val requiredSigningKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val missingSigningKeys = requiredSigningKeys.filter {
+    (keystoreProperties[it] as? String).isNullOrBlank()
+}
+val releaseSigningError: String? = when {
+    !keystorePropertiesFile.exists() ->
+        "No existe android/key.properties: el build de release necesita la firma " +
+            "de producción. Configúrala según el README."
+    missingSigningKeys.isNotEmpty() ->
+        "key.properties: ${missingSigningKeys.joinToString(", ") { "'$it' no definido" }}. " +
+            "Completa android/key.properties con la firma de producción."
+    else -> null
+}
+
 android {
     namespace = "com.example.escaner_1"
     compileSdk = flutter.compileSdkVersion
@@ -27,20 +41,13 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            val storeFileValue = keystoreProperties["storeFile"] as? String
-            if (storeFileValue.isNullOrBlank()) {
-                throw GradleException(
-                    "key.properties: 'storeFile' no definido. Genera el keystore y completa android/key.properties"
-                )
+        if (releaseSigningError == null) {
+            create("release") {
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
             }
-            storeFile = file(storeFileValue)
-            storePassword = keystoreProperties["storePassword"] as? String
-                ?: throw GradleException("key.properties: 'storePassword' no definido")
-            keyAlias = keystoreProperties["keyAlias"] as? String
-                ?: throw GradleException("key.properties: 'keyAlias' no definido")
-            keyPassword = keystoreProperties["keyPassword"] as? String
-                ?: throw GradleException("key.properties: 'keyPassword' no definido")
         }
     }
 
@@ -55,7 +62,9 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            if (releaseSigningError == null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -88,4 +97,13 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Los builds de release (APK, AAB, instalación, etc.) deben fallar de forma
+// explícita si falta la firma de producción; nunca deben salir sin firmar ni
+// firmados con la clave de debug. Los builds debug no se bloquean.
+gradle.taskGraph.whenReady {
+    if (releaseSigningError != null && allTasks.any { it.name.contains("Release") }) {
+        throw GradleException(releaseSigningError)
+    }
 }
